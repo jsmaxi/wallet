@@ -1,6 +1,6 @@
 # 07 — Priorities, phases and open decisions
 
-Proposed 2026-12-20; reordered the same day after the owner chose **passkey smart account first, classic as fallback**. Phases are ordered by dependency and edge, not dated. Nothing is built yet.
+Proposed 2026-12-20; reordered the same day after the owner chose **passkey smart account first, classic as fallback**, and again after **hackathon first** (Phase H below, detail in `09-hackathon-plan.md`). Phases are ordered by dependency and edge, not dated. Nothing is built yet.
 
 ## The edge, in one line each
 
@@ -54,9 +54,19 @@ Parity features (swap, discover, earn) are needed but are not the reason someone
 
 ## Phases
 
+### Phase H — Hackathon prototype (testnet only; comes first)
+
+- Full plan, scope cut order and conditions: `09-hackathon-plan.md`
+- Demo on the web at phone size: passkey → smart account → sponsored send, sign-review with risk flags, spending limit, wallet sheet
+- Minimal stateless backend: `/sponsor`, `/faucet`, `/config`
+- Deferred on purpose: legal, stores, permanent domain, audit, own relayer, classic accounts, mainnet
+- Exit: a judge creates a wallet from a link in under 30 seconds and sees a risky transaction explained and a limit enforced on-chain
+- Afterwards: continue → Phase 0; hackathon wallets are not migrated
+
 ### Phase 0 — Foundations (decisions and spikes; no user-facing product)
 
 - Owner decisions below — above all the **name and permanent domain** (passkeys bind to it forever)
+- Settle every item tagged `before code` in `08-open-topics.md` (dedicated passkey domain, target user, budget and team, trademark and licence checks, prior-art code study, UX flows)
 - Monorepo scaffold, lint/type/test tooling, dependency policy (exact pins, install scripts off, release-age delay)
 - **Spike A — smart-account client on React Native:** create a passkey natively and sign a testnet transfer through the hosted relayer (kit adapter vs own thin client)
 - **Spike B — `WalletSheet`** prototype on a real device (the riskiest UI piece)
@@ -72,6 +82,7 @@ Parity features (swap, discover, earn) are needed but are not the reason someone
 - Pipeline v1: simulate every transaction, plain-language preview for wallet-built transactions
 - Backend v0: `/sponsor` (relayer front with fee caps, allow-lists, quotas), `/config`
 - Recovery v1: second passkey, recovery-code signer; lockout guards
+- Compromised-device guard v1: on-device root / jailbreak detection, block create / import / sign, view-only fallback (attestation-backed check follows in phase 3)
 - Stellar Expert links; basic activity from RPC events
 - Exit: a tester onboards in under 30 seconds without a seed phrase and sends/receives on testnet; cost per user measured
 
@@ -118,10 +129,24 @@ Parity features (swap, discover, earn) are needed but are not the reason someone
 ### Made
 
 - **Account model (owner, 2026-12-20):** passkey smart account first, classic as fallback. Recommended form: smart is the default action, classic is a secondary link and addable any time — no equal-choice screen in onboarding
+- **Compromised devices (owner, 2026-12-20):** detect rooted / jailbroken phones and prevent wallet use on them (details in `06-architecture.md`, Security architecture)
+- **Hackathon first (owner, 2026-12-20):** build a testnet prototype for a hackathon; legal and other heavy topics later if the project continues (`09-hackathon-plan.md`)
+- **First users (owner, 2026-12-20):** Stellar DeFi users, mostly USA, worldwide, English first
+- **Disclaimers (owner, 2026-12-20):** "not audited, use at your own risk" and "not associated with SDF", for now
+- **Brand v1 (2026-12-20):** logo, wordmark, colours in `brand/` and `10-brand.md` — awaiting owner feedback
 
 ### Still needed from the owner
 
-1. **Client stack** — recommended: React Native + Expo + TypeScript monorepo (questions on Mac, native features and security answered in `06-architecture.md`)
+**For the hackathon**
+
+- **Hackathon facts** — which one, deadline, rules, judging criteria, team size (sets the cut in `09-hackathon-plan.md`)
+- **Go-ahead to install** the tools listed in `09-hackathon-plan.md`, and a hosting account for the demo backend
+- **Brand feedback** — keep, adjust or redo the logo direction (`10-brand.md`)
+- **Wallet sheet meaning** (item 5 below) — it is in the demo, so confirm before the UI is drawn
+
+**If the project continues past the hackathon** (not needed now)
+
+1. **Client stack** — recommended: React Native + Expo + TypeScript monorepo (questions on Mac, native features and security answered in `06-architecture.md`). The hackathon demo uses the same Expo project on the web, with a plain web app as fallback if the day-one spike fails — that choice does not settle this one
 2. **Name and permanent domain** — the passkey rpId is fixed forever once the first passkey exists. Name/trademark/domain availability for "JAYX" has **not** been checked (not searched, to keep the name private) — owner to check or approve a search
 3. **Backend host** — recommended: Cloudflare Workers (stateless, no user database)
 4. **Compatibility rail** — companion classic address per smart wallet (recommended to prototype) vs third-party relay vs muxed-only
@@ -142,6 +167,9 @@ Parity features (swap, discover, earn) are needed but are not the reason someone
 - Portfolio API pricing (Alchemy, OBSRVR); Rozo fee card; Zenex and XOXNO audits
 - EAS Build quotas and terms; Apple organisation-enrolment requirements
 - MiCA treatment of fee-earning swaps in a non-custodial wallet (lawyer, not research)
+- "Varial" as Freighter's new name — a second research pass found it only in a search summary and the repository is still `stellar/freighter` → confirm from a primary source before using the name anywhere public
+- Whether the hosted testnet Friendbot funds `C…` addresses (docs say yes, code is off by default) — one test call settles it
+- Who keeps the smart-account kit's shared mainnet deployments (account code, verifiers) alive
 
 ## Main risks
 

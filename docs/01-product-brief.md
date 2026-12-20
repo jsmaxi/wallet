@@ -4,12 +4,22 @@ Distilled from `prompts/001-initial.txt` (2026-12-20). This is the owner's inten
 
 ## Identity
 
-- Working name: **JAYX Wallet** (not final; name/trademark/domain availability not yet checked)
+- Working name: **JAYX Wallet** (not final; name/trademark/domain availability not yet checked — deferred until after the hackathon)
 - Category: modern neobank-style, mobile-first wallet on the Stellar network
 - Slogan candidate: **Move Freely. Stay Sovereign.**
-- Symbols: cardinal (red) and jay (blue) birds
+- Symbols: cardinal (red) and jay (blue) birds → logo v1 in `brand/`, notes in `10-brand.md`
 - Type: Space Grotesk, Inter (suggested split: Space Grotesk for display, Inter for text)
 - Tone: simple, clean, modern, professional, international — "more premium than rebellious"
+
+## Owner inputs, 2026-12-20 (second round)
+
+- **First users:** Stellar DeFi users. Mostly in the USA, supported worldwide. English is the primary language
+  - → default assets XLM + USDC; DeFi-first surfaces (sign-review, approvals, Discover) matter more than remittance or newcomer education
+  - → US-heavy audience raises the bar for anything that earns fees or touches fiat (swap partner fee, ramps) — keep those off until legal review
+- **Hackathon first.** The project is built for a hackathon before anything else; legal and other heavy topics are resolved later if the project continues → `09-hackathon-plan.md`
+- **Disclaimers (for now), shown in the app and the README:**
+  - "Not audited. Use at your own risk."
+  - "Not associated with the Stellar Development Foundation."
 
 ## Principles
 

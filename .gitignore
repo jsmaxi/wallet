@@ -105,5 +105,4 @@ $RECYCLE.BIN/
 # ── AI tooling and owner prompts (local-only) ─────────────────
 CLAUDE.md
 prompts/
-.claude/settings.local.json
-.claude/worktrees/
+.claude/

@@ -167,6 +167,71 @@ Owner's direction (2026-12-20): **smart account is the default; classic is the f
 - Wallet-backend pattern: fee-bump, channel accounts, indexer, WebSocket confirmations
 - A backend-held recovery key that can rotate signers is a catastrophic single point of failure → never give our backend unilateral recovery power; use timelocks and user-cancellable recovery
 
+## Lifecycle in practice — how others handle upgrades, expiry and lock-out
+
+Second research pass, 2026-12-20. Repository files were read directly; web pages through a summarising fetch. Not re-checked by a human; nothing was tested on-chain.
+
+### Upgrades
+
+| Project | Approach |
+|---|---|
+| **smart-account-kit** | Client knows several account versions (accepted WASM hashes, each mapped to its signing-digest scheme). `kit.upgrade()` upgrades in place and refuses unknown targets. Reference relayer allow-lists older hashes so upgraded wallets keep sponsorship. Rule: **keep the same verifier contract** — a new verifier address is a different signer, existing passkeys stop matching |
+| **Manatee** (OZ 0.8.0 wrapper, mainnet beta) | Owner-signed upgrade operation; no admin on any contract. No second version yet. New shared code = new "generation" = **new addresses**. Client keeps a list of known code hashes and warns on unknown code |
+| **nido** | Account-owned and **time-locked**: schedule → about 7 days → execute, cancellable; protected accounts also need the recovery condition. Users paste a code hash in an "Account upgrades" panel. Accounts from an older factory are **not migrated** — users create a new account and move funds themselves |
+| **passkey-kit** | Self-authorised `upgrade`. Legacy wallets need a purpose-built intermediate version, then a separate `migrate_signers` step. Its docs warn that the wrong path leaves a wallet "bricked and its funds are locked" |
+| **OpenZeppelin** | Left to the implementer. Migration is deliberately not standardised and must run in a separate transaction after the upgrade. Clients written for 0.7 cannot authorise a 0.8 account |
+| **Meridian Pay** | No upgrade function at all |
+| **Crossmint** | Two phases: swap the code (wallet temporarily locked), then migrate signer storage and unlock |
+
+### Expiry (TTL), archival and restore
+
+- Network facts: persistent entries live at least ≈ 120 days and can be extended to ≈ 180; **anyone may extend any entry, no authorisation needed**; extending a contract instance also extends its code; an automatic restore does not extend the TTL
+- **Manatee:** every signature extends the account's own instance only. Shared code and verifiers are kept alive by the operator with a daily script (≈ 269 XLM / year); its docs say every wallet stops working once the shared code is archived. The client restores a user's archived entries inside the user's transaction, paid from the wallet's relay account, and has an end-to-end test on a fast-archiving network
+- **passkey-kit:** contract pre-pays rent to the maximum on every signature; a separate funded key restores entries. Reality on mainnet: old code entries and many wallets are archived, and a wallet whose only signers were evicted cannot authorise its own upgrade
+- **nido:** a permissionless `renew` exists but nothing calls it on a schedule; idle accounts can still archive; restoring all recovery state in one transaction exceeds the network write limit; no live archival drill has been run — listed as open gates before mainnet
+- **smart-account-kit:** no TTL or restore handling in the client; the reference relayer **rejects** transactions that need a restore; no keeper
+- **Meridian Pay:** extends the instance to 30 days on each signature
+- **OpenZeppelin:** entries are extended when read; no guidance
+
+### Lock-out guards
+
+- nido: refuses a rule set without a policy-free admin rule · Manatee: protected "keeper" rule, and the constructor requires a permanent default rule · passkey-kit: errors for removing the last signer / last admin signer
+- OpenZeppelin: none — its docs say the account is then locked permanently
+
+### What we take from it
+
+- **Nobody has this fully solved**; the two projects closest to production (Manatee, passkey-kit) both carry an operator cost and documented failure cases. It is a real mainnet gate, not a detail
+- Use the kit's model: in-place, user-signed upgrade + a client allow-list of code hashes; never change the verifier address; refuse and explain unknown code
+- Lock-out guard in the client from the first build. A contract-level guard needs a wrapper contract of our own (Manatee's route) → **new decision before mainnet:** plain OZ account via the kit (no contract of ours, no on-chain guard) vs our own audited wrapper
+- Expiry: extend the account on each use; accept simulation-marked restores and show the cost; make sure **our** relayer does not reject returning users who need a restore; run and budget a keeper for shared code and verifiers; rehearse on a fast-archiving local network
+- Open: who keeps the kit's shared deployments alive on mainnet **(unverified)**
+- **Hackathon:** none of this bites within a few weeks (entries live ≥ 120 days). Pin the code hash, do no upgrades, keep a redeploy script for a testnet reset
+
+## First funding — how a new wallet gets its first money
+
+Same research pass and caveats.
+
+### Testnet
+
+- **What every project does:** Friendbot funds a throwaway `G…` account, which sends its XLM into the smart account with a token-contract `transfer`. The kit ships this as `fundWallet()`; passkey-kit's demo, nido and Manatee ("Get test XLM") do the same
+- **Friendbot straight to `C…`:** SDF docs say it can; the code path exists but is switched off by default; whether the hosted Friendbot has it on is **(unverified)**, and the kit's source still says it cannot → do not rely on it
+- → **Hackathon:** "Get test funds" button = the kit's `fundWallet()` route. No faucet backend needed for XLM; a test stablecoin still needs our own mint
+
+### Mainnet (for later — options, not a decision)
+
+A classic payment cannot target a `C…` address; the sender must call the token contract's `transfer`.
+
+1. **From a wallet that can pay `C…`:** Freighter (also `W…` since 2026-10-30), xBull (since v1.31.0). LOBSTR **(unverified)**. MetaMask, Ledger, Trezor: nothing found
+2. **A per-wallet relay `G…` address the user controls** (Manatee): the user sends XLM there from an exchange or any wallet; the app sweeps it into the smart account, keeping the reserve and a small fee float. Non-custodial, no backend. Also carries **outgoing** exchange payments with a memo → best fit for our "companion classic address"
+3. **Third-party forwarder:** Rozo binds a fixed `G…` to a `C…` (beta; operated by Rozo; forwards USDC only — XLM and other assets go to manual review; 0.1 % fee, min 0.05 USDC). Latch (community-fund project) **(unverified)**
+4. **Cross-chain:** Rozo Funding API pays out to `C…` from other chains (`05-integrations.md`)
+5. **Treasury top-up or invite voucher** (nido: fixed one-time top-up, default 5 XLM; invite codes) → sybil target; nido itself calls mainnet first funding "the hardest part" and has not chosen
+6. **Pre-funded addresses / airdrop** (Meridian Pay) — suits events, not an open wallet
+7. **Exchange withdrawal straight to `C…`:** assume **no** today. A discussion participant reports exchanges pay only `G…` **(unverified per exchange)**; the Protocol 30 guide asks exchanges to add `W…` withdrawals and names none that have
+8. **Card on-ramp to `C…`:** no source either way for MoonPay or Transak → via the relay address until confirmed
+
+- **Hazard to design against:** a smart account cannot attach a memo. A reported case: a deposit an exchange could not match was not credited and the funds were lost → sign-review rule: destination requires a memo (SEP-29) and the sender is a `C…` account → **block**, or route through the relay address with the memo
+
 ## Sources
 
 - https://github.com/OpenZeppelin/stellar-contracts/tree/main/packages/accounts · https://docs.openzeppelin.com/stellar-contracts/accounts/smart-account · https://www.openzeppelin.com/news/stellar-contracts-rc-v0.7.0-audit
@@ -175,3 +240,6 @@ Owner's direction (2026-12-20): **smart account is the default; classic is the f
 - https://stellar.org/blog/ecosystem/building-meridian-pay-smart-wallet-on-stellar · https://cheesecakelabs.com/blog/building-a-passkey-enabled-smart-wallet-on-the-stellar-network/
 - https://github.com/stellar/stellar-protocol/blob/master/core/cap-0087.md · https://developers.stellar.org/docs/build/quantum-readiness · https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan
 - https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0030.md · https://github.com/tupui/stellar-stratum · https://www.rfc-editor.org/rfc/rfc9591
+- Lifecycle and funding pass: https://github.com/nidohq/nido · https://github.com/lightsail-network/manatee-wallet · https://github.com/stellar/friendbot/pull/21 · https://github.com/stellar/freighter/pull/3047 · https://github.com/Creit-Tech/xBull-Wallet/issues/17 · https://github.com/orgs/stellar/discussions/1763
+- https://developers.stellar.org/docs/learn/fundamentals/contract-development/storage/state-archival · https://developers.stellar.org/docs/build/guides/transactions/send-and-receive-c-accounts · https://developers.stellar.org/docs/networks · https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide
+- https://docs.openzeppelin.com/stellar-contracts/utils/upgradeable · https://docs.crossmint.com/sdk-reference/wallets/typescript/classes/StellarWallet · https://docs.rozo.ai/integration/api-doc/bridge-api/stellar-exchange-deposits-withdrawals.md

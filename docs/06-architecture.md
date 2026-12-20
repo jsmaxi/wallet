@@ -62,6 +62,7 @@ Proposed 2026-12-20. Nothing here is built or installed yet. Items marked **DECI
 - Incoming funds are swept to the smart account when the app is open; non-custodial throughout
 - Cost: the 1 XLM classic minimum balance, taken from the first deposit
 - Alternatives: Rozo's beta "fixed G address", or muxed-only sends where the exchange supports them
+- Prior art (2026-12-20 research): Manatee ships exactly this as a per-wallet relay account — sweep in, memo payments out, no backend; Rozo's fixed address forwards USDC only. Details in `03-accounts-passkeys-sponsorship.md`, "First funding"
 
 ### Comparison
 
@@ -91,6 +92,7 @@ Proposed 2026-12-20. Nothing here is built or installed yet. Items marked **DECI
 - Why: native passkeys, Keychain/Keystore, biometrics, QR, NFC and push are first-class; the whole Stellar surface is TypeScript-first (stellar-sdk, smart-account-kit, Wallets Kit, Soroswap/Blend/Reflector clients); Varial, Phantom and Rainbow ship on it, so hard problems have public prior art
 - Rejected: PWA + Capacitor/Tauri (passkeys in WebViews are fragile, storage not hardware-backed) · Flutter (cannot reuse the TS kits, single-vendor Stellar SDK) · fully native (best security, too costly for a small team + separate web app)
 - Risks: fast Expo cadence; polyfill ordering for stellar-sdk on Hermes; large npm tree; web build has weaker key storage than native; react-native-passkeys is 0.x from one maintainer
+- **Hackathon build (2026-12-20):** the same Expo project, web target first, demoed in a phone browser; plain web app as fallback if the day-one spike fails. `packages/core` stays framework-free either way. Details in `09-hackathon-plan.md`; this does not settle the production stack
 
 ### Stack questions answered (2026-12-20; platform facts from general knowledge, not re-verified today)
 
@@ -280,6 +282,13 @@ prompts/             owner prompts
 - Passkey accounts: the private key stays in the platform authenticator; the app only ever sees signatures
 - Classic seeds: generated on device with the OS CSPRNG, held in hardware-backed storage, biometric-gated, and used inside a small native key vault module (Swift/Kotlin) so the seed does not enter the JS runtime; never in logs, analytics, crash reports or clipboard without an explicit, timed action
 - **One key per account** (security notice #1899: no key reuse across accounts)
+- **Compromised devices (owner requirement, 2026-12-20): detect rooted / jailbroken phones and prevent wallet use on them**
+  - Two layers: on-device checks at launch and before every signature (root/jailbreak indicators, hooking frameworks, debugger, emulator in release builds) + OS attestation verified by our backend (Play Integrity on Android, App Attest on iOS)
+  - Prevent = no wallet creation, no key import, no signing; sponsored fees refused without a valid attestation
+  - Detection is best-effort — determined attackers can hide root — so it lowers risk, it does not remove it; say so honestly in the security page
+  - Never strand funds: a blocked user keeps a view-only screen and clear instructions to move to a clean device (synced passkey, second passkey, recovery code, or recovery phrase)
+  - To settle: handling of false positives (custom ROMs, developer devices) and whether testnet builds are exempt for development
+  - Mobile only — there is no equivalent check for the web build
 - Signing code is never delivered over-the-air; OTA updates disabled or limited to non-signing assets
 - Screens with secrets block screenshots/screen recording (where the OS allows) and blur in the app switcher
 - Supply chain: exact pins, frozen lockfile, install scripts disabled, release-age delay, minimal dependencies, SBOM per release, reproducible builds as a goal
@@ -300,3 +309,4 @@ prompts/             owner prompts
 - Light + dark; WCAG AA contrast; dynamic type; RTL-ready; i18n from day one
 - Red is a brand colour **and** the conventional danger colour → reserve a distinct semantic "block" treatment (icon + label + pattern), never colour alone
 - Banking verbs in copy; chain jargon one level down
+- **Edge-to-edge** layout with safe-area insets read in one place; bottom is the default dock on phones because side and top edges belong to system gestures → `11-ui-ux.md` (full mobile UI/UX checklist); brand tokens → `10-brand.md`
