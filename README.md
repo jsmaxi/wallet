@@ -9,14 +9,14 @@
 
 **Move freely. Stay sovereign.**
 
-A non-custodial, mobile-first wallet for the Stellar network: passkey smart accounts by default, and a plain-language view of every transaction before you sign it.
+A non-custodial, mobile-first wallet for the Stellar network: passkey smart accounts by default.
 
 ## Status
 
 - **Hackathon prototype, early build.** The engine basics and an app skeleton exist. There are no wallet features yet.
 - **Not audited. Use at your own risk.**
 - **Testnet only.** Do not send real funds.
-- **Not associated with, endorsed by or sponsored by the Stellar Development Foundation.** JAYX is an independent project.
+- **Not associated with the Stellar Development Foundation.**
 
 ## Documentation
 

@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slice 1 built and tested locally; slice 0 written and pre-checked, waiting for its first run in the cloud environment** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 and 1 done** (see "Progress"). Next: slice 2, account.
 
 ## Goal
 
@@ -82,7 +82,7 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 | TypeScript | Type checks | Dev only |
 
 - No state library, no data-fetching library, no UI kit, no styling library in this step: React state plus one small store written by hand
-- Tests for `packages/core` use **Node's built-in test runner and type stripping** → no test framework to install Confirmed locally on Node 22 (flag `--experimental-strip-types`; on by default from 22.18). It dictates the code style in core: imports carry the `.ts` file name, `import type` for types, no enums or namespaces ([Node docs](https://nodejs.org/api/typescript.html)). **(Unverified that the app's bundler accepts imports with the `.ts` file name — first cloud run of slice 0; a resolver fallback is in `apps/mobile/README.md`)**
+- Tests for `packages/core` use **Node's built-in test runner and type stripping** → no test framework to install Confirmed locally on Node 22 (flag `--experimental-strip-types`; on by default from 22.18). It dictates the code style in core: imports carry the `.ts` file name, `import type` for types, no enums or namespaces ([Node docs](https://nodejs.org/api/typescript.html)). The app's bundler accepted the same source in the first cloud run of slice 0 (default bundler settings; the resolver fallback in `apps/mobile/README.md` was not needed)
 
 ## Slices, in order
 
@@ -107,7 +107,7 @@ Each ends in something that runs and a check that can fail.
 
 ## Progress
 
-- **Slice 1 — done 2026-12-20.** `packages/core/src`: `address` (own strkey code), `amount`, `network`, `errors`. 38 unit tests pass locally with Node alone
+- **Slice 1 — done 2026-12-20.** `packages/core/src`: `address` (own strkey code), `amount`, `network`, `errors`. 38 unit tests pass locally with Node alone, and the same 38 pass in the cloud environment (Linux)
   - Address tests use all 10 valid and all 20 invalid examples from the specification ([SEP-23](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0023.md)), plus: every single-character change of an address is caught
   - Accepted as a destination: `G…` and `C…`. Named and refused: secret key (with a warning), `M…` / `W…` (not supported yet), other key kinds, checksum failures ("mistyped or cut off")
   - Typed input is forgiving where it is safe: spaces, line breaks and lower case are accepted, because the checksum still decides
@@ -115,9 +115,13 @@ Each ends in something that runs and a check that can fail.
   - **The rounding rule:** extra decimals are cut off for display, never rounded up → a balance is never shown larger than it is
   - Errors: cancelled prompt, prompt refused because the page was not in front, device refusal, no passkey support, network, faucet, not signed in, invalid input, unknown — each with "what happened", "what to do" and "safe to retry"
   - Not built yet from the module table: memo-needing destinations (needs a network lookup → slice 5)
-- **Slice 0 — written 2026-12-20, cloud run pending.** Root workspace files, `apps/mobile` (same pinned versions as step C) with one check screen: engine values, SDK and kit present in the bundle, where the code was loaded from, passkey availability, and two fields to try the address and amount rules
+- **Slice 0 — done 2026-12-20 (passed in the cloud environment).** Root workspace files, `apps/mobile` (same pinned versions as step C) with one check screen: engine values, SDK and kit present in the bundle, where the code was loaded from, passkey availability, and two fields to try the address and amount rules
   - Pre-checked in a local browser harness (libraries from a CDN, engine source with types removed): all checks pass, messages for wrong input appear, phone width has no sideways scroll, no console errors
-  - Still to prove in the cloud environment: install with pnpm, the bundler resolving `packages/core` from source, lockfile created. Steps in `apps/mobile/README.md`
+  - Cloud environment so far: the pinned pnpm version is active through Corepack (the image needs `sudo corepack enable`)
+  - Cloud run, dev server on the forwarded HTTPS address: all seven checks OK — engine in the bundle, address and amount rules, SDK and kit present, **all code from the app's own address**, passkeys usable there. Verdict "Workspace works"
+  - Proven by that run: pnpm workspace install with install scripts blocked and the release-age delay; the Expo bundler resolving `packages/core` from TypeScript source through the workspace link
+  - Also passed there: the static export (`pnpm build:web` wrote `dist/`) and the type check for both packages (`pnpm typecheck`, no errors). Lockfile committed
+  - Not done: opening the exported build in a browser (`pnpm serve:web`)
 
 ## Where things run
 
@@ -156,7 +160,7 @@ Each ends in something that runs and a check that can fail.
 
 - Sign-in again without an indexer (slice 2) **(unverified)**
 - Pre-fetching rule ids through the kit's public surface (slice 4) **(unverified)**
-- pnpm workspace + the Expo bundler resolving `packages/core` from source, with `.ts` file names in imports (slice 0) **(unverified for SDK 58 — first cloud run)**
+- ~~pnpm workspace + the Expo bundler resolving `packages/core` from source~~ → works (slice 0, 2026-12-20)
 - Node refuses to remove types from files under `node_modules` → anything that runs core under Node (later: `services/api`) must import it by path or bundle it, not through the workspace link ([Node docs](https://nodejs.org/api/typescript.html))
 - Kit is unaudited and pre-1.0: pin exactly, one adapter, upgrade deliberately
 - Testnet reset wipes wallets → Welcome must handle "your wallet no longer exists" plainly; the test token must be redeployable by one script

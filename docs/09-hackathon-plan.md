@@ -220,7 +220,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 
 0. Read the rules; owner lifts "no installs" for the listed tools; create host account
 1. **Spike (1 day):** step A, passkey check page with no third-party code → bare page → passkey → smart account → sponsored transfer on testnet, first in browser-only mode (see "The spike environment"). Expo-web vs plain web is then decided in an isolated environment
-2. **Core:** build → simulate → decode → preview pipeline; send / receive; faucet; balances → planned in `12-core-plan.md`; **started 2026-12-20** (engine basics tested, workspace skeleton awaiting its first cloud run)
+2. **Core:** build → simulate → decode → preview pipeline; send / receive; faucet; balances → planned in `12-core-plan.md`; **started 2026-12-20** (slices 0 and 1 done: engine basics tested, workspace builds and runs in the cloud environment)
 3. **Edge:** external XDR + risk rules; spending limit; recovery signer + lock-out guard
 4. **Shell:** brand (`brand/`, `10-brand.md`), wallet sheet, About, disclaimers; UI/UX top picks from `11-ui-ux.md`
 5. **Submission:** demo script, 2–3 minute video, README with screenshots, live link, list of testnet contract IDs and transaction hashes as proof

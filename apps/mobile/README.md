@@ -13,14 +13,14 @@ The wallet app: an Expo project with the web target. Right now it shows one chec
 3. In its terminal, from the repository root:
 
    ```sh
-   corepack enable
+   sudo corepack enable
    pnpm --version
    pnpm install
    pnpm test
    pnpm web
    ```
 
-   `pnpm --version` should print the version named in the root `package.json`.
+   `sudo` is needed because the image keeps its command links in a system folder. `pnpm --version` should print the version named in the root `package.json`.
 
 4. Open the **Ports** tab, find port **8081** and open it in the browser. Leave the port **private**
 5. Check the list, try an address and an amount, then press **Copy report**
@@ -41,7 +41,7 @@ Then open port **8082** from the Ports tab.
 
 ## Known things to try
 
-- **`corepack enable` reports an error**: skip it and run `pnpm --version`. If pnpm is present it switches to the version named in `package.json` by itself
+- **`sudo corepack enable` reports an error**: run every command through Corepack instead, for example `corepack pnpm install`. That needs no command links
 - **The install stops on a version that is "too new"**: the workspace skips versions published in the last two days. Copy the message. It names the package
 - **"Unable to resolve" a file ending in `.ts` inside `packages/core`**: the engine imports its own files with the full file name so that its tests run without a build step. If the bundler rejects that, create `metro.config.js` next to this file:
 
