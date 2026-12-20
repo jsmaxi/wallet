@@ -1,6 +1,6 @@
 # 01 — Product brief
 
-Distilled from `prompts/001-initial.txt` (2026-12-20). This is the owner's intent, not a decision log — decisions live in `06-architecture.md` and `07-roadmap.md`.
+Distilled from the owner's initial brief (2026-12-20). This is the owner's intent, not a decision log — decisions live in `06-architecture.md` and `07-roadmap.md`.
 
 ## Identity
 
@@ -83,4 +83,4 @@ Distilled from `prompts/001-initial.txt` (2026-12-20). This is the owner's inten
 - Existing wallets: Stellar Wallets Kit, Freighter, xBull v1/v2, Albedo, LOBSTR, Ledger/Trezor, WalletConnect, MetaMask, GhostSig, Hana, Scopuly, Rabet, Blux, nido, Manatee
 - Smart accounts: OpenZeppelin `stellar-contracts/packages/accounts`, `stellar/smart-account-kit`, `stellar/passkey-kit`, `stellar/stellar-demo-wallet`, Meridian Pay article, Cheesecake Labs article
 - Concepts to understand: passkeys, smart accounts, WebAuthn, PRF, passkeys on ML-DSA
-- Tooling (not installed — see working rules): Raven MCP, Stellar Docs MCP, `stellar/stellar-dev-skill`, `developers.stellar.org/llms.txt`
+- Ecosystem developer tooling (not installed): Raven MCP, Stellar Docs MCP, `stellar/stellar-dev-skill`, `developers.stellar.org/llms.txt`

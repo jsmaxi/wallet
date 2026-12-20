@@ -77,6 +77,12 @@ The project is **hackathon-first, testnet-only** (`09-hackathon-plan.md`). That 
 - **Audit plan and bug bounty** — `before mainnet`: scope (signing path, native key vault, relayer, any contract of ours), budget, who; security.txt and disclosure address from the first public build
 - **Phishing and impersonation** — `before mainnet`: fake apps and sites, fake support. Official-links page, in-app warnings, store monitoring
 - **Compromised device, stolen unlocked phone** — covered for root/jailbreak; add app lock timeout and per-signature user verification settings
+- **Public-repo hygiene** — ongoing (owner, 2026-12-20: the repo will be public, so every tracked file is treated as published):
+  - Never in tracked files: secrets, seeds, API keys, personal details, local machine paths, private links, third-party account or project identifiers, values copied from real test runs (passkey identifiers, keys), unfixed security findings
+  - Commit with a no-reply address, not a personal one; check the history before the repo is made public
+  - Testnet contract addresses and published library settings are public by nature and fine to record
+  - Security problems found later: report privately first (a `SECURITY.md` with a contact route is needed before mainnet), publish after the fix
+  - Before each commit: read the diff for the items above; later add an automated secret scan in CI
 - **AI-assisted development hygiene** — ongoing: no real keys or mainnet secrets in prompts or tool calls; human review of all signing-path code; treat MCP servers and plugins as dependencies
 
 ## D. Product gaps

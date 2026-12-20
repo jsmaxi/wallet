@@ -184,6 +184,6 @@ Parity features (swap, discover, earn) are needed but are not the reason someone
 
 ## When installs are allowed (commands for the owner; nothing run so far)
 
-- Lowest-risk first step (read-only docs access, no sign-in): `claude mcp add --transport http --scope user stellar-docs "https://developers.stellar.org/mcp"`
+- Lowest-risk first step (read-only docs access, no sign-in): connect the Stellar docs server at `https://developers.stellar.org/mcp`
 - Toolchain for phase 0: Node ≥ 22.13, pnpm, Android Studio, then the Expo scaffold; Rust + `stellar-cli` only when contracts are needed
 - Raven MCP and `stellar-dev-skill` are optional; the skill repo notes it is AI-generated and still under manual review

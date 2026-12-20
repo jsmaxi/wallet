@@ -52,6 +52,7 @@ Researched 2026-12-20. Tags: **[M]** measured that day on mainnet via public RPC
 - Gives a 32-byte secret per credential + salt
 - Support: iOS/iPadOS 18.4+ (18.0–18.3 had a data-loss bug), macOS 15+, Android/Google Password Manager, Windows Hello (after Feb 2026 update), 1Password; Bitwarden partial; Dashlane/NordPass no ([Corbado](https://www.corbado.com/blog/passkeys-prf-webauthn))
 - Reports of mismatched PRF output across synced/hybrid flows **(unverified)** → test matrix before relying on it
+- Own test, 2026-12-20 (Windows Hello): PRF returned a stable 32-byte value on two runs without being requested at creation; an **empty** PRF request at creation made Windows Hello refuse the passkey (`UnknownError`) → details in `09-hackathon-plan.md`
 - **Do not use PRF as the sole key path** (advice from a WebAuthn spec co-editor). Use **envelope encryption**: random data key encrypts the seed; one wrapping key per passkey (PRF → HKDF); passphrase wrap as fallback
 - Deriving the Ed25519 seed directly from PRF (GhostSig-style) is feasible but: key in app memory each time, coverage gaps, deleting the passkey loses the key → not our default
 

@@ -273,8 +273,8 @@ packages/
   ui/                design tokens (colour, type, motion), primitives, WalletSheet
   config/            shared tsconfig, eslint, prettier
 contracts/           Soroban (Rust) — empty until needed
+spikes/              throwaway experiments, one folder each; not part of the app (first: passkey-check/)
 docs/                these notes
-prompts/             owner prompts
 ```
 
 ## Security architecture

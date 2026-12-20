@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page may run its own inline code and nothing else: no network requests, no outside files. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230B1426'/%3E%3Cpath d='M2.5 4l6 4-3 4h-2l3-4z' fill='%23F2495C'/%3E%3Cpath d='M7.5 4l6 4-3 4h-2l3-4z' fill='%234C8DFF'/%3E%3C/svg%3E">
+<title>Passkey check</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #F3F5F9; --card: #FFFFFF; --ink: #0B1426; --muted: #4A566B; --line: #DCE1EA;
+  --red: #D7263D; --blue: #1F64E5; --ok: #0F7A4D; --ok-bg: #E3F4EC; --bad-bg: #FBE6E9; --info-bg: #E6EEFD; --warn: #8A5A00; --warn-bg: #FBF0D9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0B1426; --card: #141F36; --ink: #F3F5F9; --muted: #B4BED0; --line: #2A3854;
+    --red: #F2495C; --blue: #4C8DFF; --ok: #4FD39A; --ok-bg: #12352A; --bad-bg: #3A1820; --info-bg: #17294D; --warn: #F0C36A; --warn-bg: #3A2E12;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-direction: column; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: 0.08em; font-size: 14px; color: var(--muted); text-transform: uppercase; }
+h1 { margin: 0; font-size: 34px; line-height: 1.15; letter-spacing: -0.01em; }
+h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+p { margin: 0; }
+.lead { color: var(--muted); max-width: 62ch; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.step { display: flex; align-items: baseline; gap: 10px; }
+.num { flex: none; font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.hint { color: var(--muted); font-size: 15px; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 10px 18px; border-radius: 12px; border: 1px solid transparent; background: var(--blue); color: #FFFFFF; cursor: pointer; }
+@media (prefers-color-scheme: dark) { button { color: #0B1426; } }
+button.quiet { background: transparent; color: var(--ink); border-color: var(--line); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+ul.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+ul.rows:empty { display: none; }
+ul.rows li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; align-items: start; }
+.badge { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-align: center; border-radius: 6px; padding: 3px 0; margin-top: 2px; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.fail { background: var(--bad-bg); color: var(--red); }
+.badge.info { background: var(--info-bg); color: var(--blue); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.label { font-weight: 600; }
+.detail { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+code { font: 14px/1.4 Consolas, "Cascadia Mono", monospace; overflow-wrap: anywhere; }
+.verdict { font-size: 18px; font-weight: 600; }
+.check { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); font-size: 15px; min-height: 44px; padding: 8px 0; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--blue); }
+textarea { width: 100%; min-height: 220px; resize: vertical; font: 13px/1.5 Consolas, "Cascadia Mono", monospace; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+footer { color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 0 188 128" width="44" height="30" aria-hidden="true"><path fill-rule="evenodd" fill="var(--red)" d="M-5.85 16.51Q-20 0 -1.91 12.06L96.96 77.97Q100 80 97.41 82.59L52.88 127.12Q52 128 50.76 128L15.24 128Q8 128 13.12 122.88L50.04 85.96Q52 84 50.19 81.89ZM40.8 59a6.2 6.2 0 1 0 12.4 0a6.2 6.2 0 1 0 -12.4 0Z"/><path fill-rule="evenodd" fill="var(--blue)" d="M62.15 16.51Q48 0 66.09 12.06L164.96 77.97Q168 80 165.41 82.59L120.88 127.12Q120 128 118.76 128L83.24 128Q76 128 81.12 122.88L118.04 85.96Q120 84 118.19 81.89ZM108.8 59a6.2 6.2 0 1 0 12.4 0a6.2 6.2 0 1 0 -12.4 0Z"/></svg>
+    <span>JAYX · spike step A</span>
+  </div>
+  <h1>Passkey check</h1>
+  <p class="lead">Checks whether this browser and device can create and use the kind of passkey the wallet needs. Everything runs inside this page. It loads no outside code and sends nothing anywhere.</p>
+</header>
+
+<section aria-labelledby="h-env">
+  <div class="step"><span class="num">Start</span><h2 id="h-env">This browser</h2></div>
+  <ul class="rows" id="rows-env" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-create">
+  <div class="step"><span class="num">Step 1</span><h2 id="h-create">Create a passkey</h2></div>
+  <p class="hint">Your device asks for a PIN, fingerprint or face. Creating again replaces the earlier test passkey.</p>
+  <div class="actions"><button type="button" id="btn-create" disabled>Create test passkey</button></div>
+  <label class="check"><input type="checkbox" id="opt-prf"> <span>Also ask for PRF when creating (optional; some browser and device pairs refuse the passkey when asked)</span></label>
+  <ul class="rows" id="rows-create" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-sign">
+  <div class="step"><span class="num">Step 2</span><h2 id="h-sign">Sign with it</h2></div>
+  <p class="hint">Signs a random 32-byte value, the same size the wallet signs for a transaction, and checks the signature in this page.</p>
+  <div class="actions"><button type="button" id="btn-sign" disabled>Sign and verify</button></div>
+  <ul class="rows" id="rows-sign" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-again">
+  <div class="step"><span class="num">Step 3</span><h2 id="h-again">Sign in again</h2></div>
+  <p class="hint">Asks the device which passkeys it has for this address, without naming one. This is how the wallet finds your account when you come back.</p>
+  <div class="actions"><button type="button" id="btn-again" disabled>Find my passkey</button></div>
+  <ul class="rows" id="rows-again" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-prf">
+  <div class="step"><span class="num">Optional</span><h2 id="h-prf">Secret from the passkey (PRF)</h2></div>
+  <p class="hint">Not needed for the wallet's main path. It matters later for encrypted backups. Run it twice to see whether the result repeats.</p>
+  <div class="actions"><button type="button" id="btn-prf" class="quiet" disabled>Test PRF</button></div>
+  <ul class="rows" id="rows-prf" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-result">
+  <div class="step"><span class="num">Result</span><h2 id="h-result">Verdict</h2></div>
+  <p class="verdict" id="verdict" aria-live="polite">Run steps 1 and 2 to get a verdict.</p>
+  <label class="hint" for="report">Report (no secrets in it: a public key and identifiers of a throwaway test passkey are shortened)</label>
+  <textarea id="report" readonly spellcheck="false"></textarea>
+  <div class="actions">
+    <button type="button" id="btn-copy" class="quiet">Copy report</button>
+    <button type="button" id="btn-forget" class="quiet">Forget test data in this page</button>
+    <span class="hint" id="copy-note" aria-live="polite"></span>
+  </div>
+</section>
+
+<footer>
+  <p>What this does not test: creating the wallet account on Stellar and paying its fees. That is the next step of the spike.</p>
+  <p>Removing the test passkey: on Windows open Settings, Accounts, Passkeys, find the entry for this page's address and delete it. "Forget test data" above only clears what this page remembers.</p>
+  <p>Unaudited test page. Not affiliated with the Stellar Development Foundation.</p>
+</footer>
+</main>
+
+<script>
+'use strict';
+
+// ── small helpers ───────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+const enc = new TextEncoder();
+const u8 = (buf) => (buf instanceof Uint8Array ? buf : new Uint8Array(buf));
+const hex = (buf) => Array.from(u8(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+const b64u = (buf) => btoa(String.fromCharCode(...u8(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const sha256 = async (buf) => new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const short = (s, n = 16) => (s.length > n ? `${s.slice(0, n)}… (${s.length} chars)` : s);
+function concat(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+function uuid(bytes) {
+  const h = hex(bytes);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+// ── passkey data formats ────────────────────────────────────────────
+/** Authenticator data: 32-byte hash of the site name, 1 flag byte, 4-byte counter, then optional key data. */
+function parseAuthData(buf) {
+  const ad = u8(buf);
+  if (ad.length < 37) throw new Error('authenticator data is too short');
+  const flags = ad[32];
+  const out = {
+    rpIdHash: ad.slice(0, 32),
+    userPresent: !!(flags & 0x01), userVerified: !!(flags & 0x04),
+    backupEligible: !!(flags & 0x08), backedUp: !!(flags & 0x10),
+    hasKeyData: !!(flags & 0x40),
+    signCount: new DataView(ad.buffer, ad.byteOffset + 33, 4).getUint32(0),
+  };
+  if (out.hasKeyData && ad.length >= 55) {
+    out.aaguid = uuid(ad.slice(37, 53));
+    out.credentialIdLength = (ad[53] << 8) | ad[54];
+  }
+  return out;
+}
+/** Passkeys sign in DER format; the browser's checker and the Stellar contract both want plain r‖s (64 bytes). */
+function derToRaw(buf) {
+  const der = u8(buf);
+  let i = 0;
+  if (der[i++] !== 0x30) throw new Error('signature is not DER encoded');
+  const len = der[i++];
+  if (len & 0x80) i += len & 0x7f;
+  const readInt = () => {
+    if (der[i++] !== 0x02) throw new Error('signature is not DER encoded');
+    const n = der[i++];
+    let v = der.slice(i, i + n); i += n;
+    while (v.length > 32 && v[0] === 0) v = v.slice(1);
+    if (v.length > 32) throw new Error('signature value is too long for P-256');
+    const out = new Uint8Array(32); out.set(v, 32 - v.length);
+    return out;
+  };
+  const r = readInt(), s = readInt();
+  return { r, s, raw: concat(r, s) };
+}
+function rawToDer(raw) { // only used by the self-test
+  const int = (v) => {
+    let j = 0; while (j < v.length - 1 && v[j] === 0) j++;
+    v = v.slice(j);
+    if (v[0] & 0x80) v = concat(Uint8Array.of(0), v);
+    return concat(Uint8Array.of(0x02, v.length), v);
+  };
+  const body = concat(int(raw.slice(0, 32)), int(raw.slice(32)));
+  return concat(Uint8Array.of(0x30, body.length), body);
+}
+// The Stellar contract only accepts the "low" form of a signature; the wallet library flips high ones.
+const P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551n;
+const isLowS = (s) => BigInt('0x' + hex(s)) <= P256_ORDER / 2n;
+
+const importPublicKey = (spki) => crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']);
+
+/** Checks one signing answer the way a server (or a contract) would. */
+async function verifyAssertion({ publicKey, authenticatorData, clientDataJSON, signature, challenge, rpId, origin }) {
+  const ad = u8(authenticatorData), cdj = u8(clientDataJSON);
+  const parsed = parseAuthData(ad);
+  const client = JSON.parse(new TextDecoder().decode(cdj));
+  const sig = derToRaw(signature);
+  const signed = concat(ad, await sha256(cdj));
+  return {
+    signatureValid: await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, sig.raw, signed),
+    challengeMatches: client.challenge === b64u(challenge),
+    originMatches: client.origin === origin,
+    typeMatches: client.type === 'webauthn.get',
+    siteMatches: sameBytes(parsed.rpIdHash, await sha256(enc.encode(rpId))),
+    userVerified: parsed.userVerified,
+    lowS: isLowS(sig.s),
+    parsed,
+  };
+}
+
+/** Proves the checking code in this page works, with a key made in the page. No prompt. */
+async function selfTest() {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const rpId = 'self.test', origin = 'https://self.test';
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  const authenticatorData = concat(await sha256(enc.encode(rpId)), Uint8Array.of(0x05), Uint8Array.of(0, 0, 0, 1));
+  const clientDataJSON = enc.encode(JSON.stringify({ type: 'webauthn.get', challenge: b64u(challenge), origin }));
+  const raw = u8(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, concat(authenticatorData, await sha256(clientDataJSON))));
+  const signature = rawToDer(raw);
+  const good = await verifyAssertion({ publicKey: pair.publicKey, authenticatorData, clientDataJSON, signature, challenge, rpId, origin });
+  const tampered = authenticatorData.slice(); tampered[36] ^= 1;
+  const bad = await verifyAssertion({ publicKey: pair.publicKey, authenticatorData: tampered, clientDataJSON, signature, challenge, rpId, origin });
+  const roundTrip = sameBytes(derToRaw(signature).raw, raw);
+  return good.signatureValid && good.challengeMatches && good.originMatches && good.siteMatches && good.userVerified && !bad.signatureValid && roundTrip;
+}
+
+// ── page state and output ───────────────────────────────────────────
+const RP_ID = location.hostname;
+const USER_ID = enc.encode('jayx-passkey-check-user-1');
+const PRF_SALT = enc.encode('jayx-passkey-check prf salt v1');
+const STORE_KEY = 'passkey-check/v1';
+const KNOWN_PROVIDERS = {
+  '08987058-cadc-4b81-b6e1-30de50dcbe96': 'Windows Hello (key held in the security chip)',
+  '9ddd1817-af5a-4672-a2b9-3e3dd95000a9': 'Windows Hello (key held in the protected system area)',
+  '6028b017-b1d4-4c02-b4b3-afcdafc96bb2': 'Windows Hello (key held in software)',
+  'ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4': 'Google Password Manager',
+};
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch { return null; } },
+  set(v) { try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch { /* private mode: keep in memory only */ } },
+  clear() { try { localStorage.removeItem(STORE_KEY); } catch { /* nothing stored */ } },
+};
+let saved = store.get();          // { id, spki, transports, prfMark }
+const results = { env: [], create: [], sign: [], again: [], prf: [] };
+const outcome = { envReady: false, created: null, signed: null, again: null };
+const WORD = { ok: 'OK', fail: 'FAIL', info: 'INFO', warn: 'NOTE' };
+
+function row(section, status, label, detail = '') {
+  results[section].push([status, label, detail]);
+  const li = document.createElement('li');
+  const badge = document.createElement('span'); badge.className = `badge ${status}`; badge.textContent = WORD[status];
+  const body = document.createElement('div');
+  const l = document.createElement('div'); l.className = 'label'; l.textContent = label;
+  body.append(l);
+  if (detail) { const d = document.createElement('div'); d.className = 'detail'; d.textContent = detail; body.append(d); }
+  li.append(badge, body);
+  $(`rows-${section}`).append(li);
+  writeReport();
+}
+function reset(section) { results[section] = []; $(`rows-${section}`).replaceChildren(); }
+
+function writeReport() {
+  const titles = { env: 'This browser', create: 'Step 1: create', sign: 'Step 2: sign', again: 'Step 3: sign in again', prf: 'Optional: PRF' };
+  const lines = ['Passkey check report', `Page: ${location.origin}`, `When: ${new Date().toISOString()}`, `Verdict: ${$('verdict').textContent}`];
+  for (const [key, title] of Object.entries(titles)) {
+    if (!results[key].length) continue;
+    lines.push('', title);
+    for (const [status, label, detail] of results[key]) lines.push(`  [${WORD[status]}] ${label}${detail ? ' — ' + detail : ''}`);
+  }
+  $('report').value = lines.join('\n');
+}
+function setVerdict() {
+  let text = 'Run steps 1 and 2 to get a verdict.';
+  if (!outcome.envReady) text = 'Not ready: fix the items marked FAIL under "This browser" first.';
+  else if (outcome.created === false) text = 'Not working yet: the passkey could not be created. See step 1.';
+  else if (outcome.signed === false) text = 'Not working yet: signing or checking the signature failed. See step 2.';
+  else if (outcome.created && outcome.signed && outcome.again === false) text = 'Core works. Signing in again without naming the passkey failed. See step 3.';
+  else if (outcome.created && outcome.signed && outcome.again) text = 'Ready: this device can create the passkey, sign with it and find it again.';
+  else if (outcome.created && outcome.signed) text = 'Core works: passkey created and signature verified. Step 3 is still open.';
+  else if (outcome.created) text = 'Passkey created. Now run step 2.';
+  $('verdict').textContent = text;
+  writeReport();
+}
+function explain(err) {
+  const name = err && err.name ? err.name : 'Error';
+  const hints = {
+    NotAllowedError: 'Cancelled, timed out or blocked. If no device prompt appeared, check that a PIN is set up (Windows: Settings, Accounts, Sign-in options).',
+    NotSupportedError: 'The device cannot make the key type the wallet needs (ES256, also called P-256).',
+    SecurityError: 'This page address may not use passkeys. Open it as http://localhost with the port shown by the server.',
+    InvalidStateError: 'The device says a passkey for this test account already exists and would not replace it.',
+    AbortError: 'The request was stopped before it finished.',
+    UnknownError: 'The browser or device refused without giving a reason. Often it dislikes one of the optional settings.',
+    ConstraintError: 'The device cannot meet a requirement (a passkey stored on the device, with PIN or biometrics).',
+  };
+  return `${name}: ${hints[name] || (err && err.message) || 'unknown error'}`;
+}
+function refreshButtons() {
+  $('btn-create').disabled = !outcome.envReady;
+  $('btn-sign').disabled = !(outcome.envReady && saved);
+  $('btn-again').disabled = !(outcome.envReady && saved);
+  $('btn-prf').disabled = !(outcome.envReady && saved);
+}
+async function busy(button, work) {
+  const label = button.textContent;
+  button.disabled = true; button.textContent = 'Waiting for your device…';
+  try { await work(); } finally { button.textContent = button.dataset.label || label; refreshButtons(); setVerdict(); }
+}
+
+// ── start: what this browser offers ─────────────────────────────────
+async function checkEnvironment() {
+  reset('env');
+  const isNumber = /^[\d.]+$/.test(RP_ID) || RP_ID.includes(':');
+  let ready = true;
+  if (location.protocol === 'file:') {
+    row('env', 'fail', 'Opened as a file', 'Passkeys do not work on a file opened from disk. Start the small server next to this page and open http://localhost with its port.');
+    ready = false;
+  } else if (isNumber) {
+    row('env', 'fail', `Address uses a number (${RP_ID})`, `Passkeys are tied to a name. Open http://localhost:${location.port} instead.`);
+    ready = false;
+  } else {
+    row('env', 'ok', `Address: ${location.origin}`, `Passkeys made here are tied to the name "${RP_ID}".`);
+  }
+  if (window.isSecureContext) row('env', 'ok', 'Secure page', 'localhost and HTTPS addresses qualify.');
+  else { row('env', 'fail', 'Not a secure page', 'Passkeys need https:// or http://localhost.'); ready = false; }
+  if (!window.PublicKeyCredential || !navigator.credentials) {
+    row('env', 'fail', 'No passkey support in this browser');
+    ready = false;
+  } else {
+    row('env', 'ok', 'Passkey support present');
+    try {
+      const builtIn = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      if (builtIn) row('env', 'ok', 'Built-in authenticator ready', 'On Windows this is Windows Hello (PIN, fingerprint or face).');
+      else { row('env', 'fail', 'No built-in authenticator ready', 'On Windows, set up a Windows Hello PIN: Settings, Accounts, Sign-in options. Then reload.'); ready = false; }
+    } catch (err) { row('env', 'warn', 'Could not ask about the built-in authenticator', explain(err)); }
+    if (PublicKeyCredential.getClientCapabilities) {
+      try {
+        const caps = await PublicKeyCredential.getClientCapabilities();
+        const say = (v) => (v === true ? 'yes' : v === false ? 'no' : 'not reported');
+        row('env', 'info', 'What the browser reports', `passkeys on this device: ${say(caps.passkeyPlatformAuthenticator)} · phone as passkey: ${say(caps.hybridTransport)} · PRF: ${say(caps['extension:prf'])}`);
+      } catch { /* optional information */ }
+    }
+  }
+  try {
+    if (await selfTest()) row('env', 'ok', 'Page self-test passed', 'The signature-checking code in this page works in this browser.');
+    else { row('env', 'fail', 'Page self-test failed', 'The checking code gave a wrong answer; results below cannot be trusted.'); ready = false; }
+  } catch (err) { row('env', 'fail', 'Page self-test could not run', explain(err)); ready = false; }
+  row('env', 'info', 'Browser', navigator.userAgent);
+  if (saved) row('env', 'info', 'A test passkey from an earlier visit is remembered', 'Steps 2 and 3 can use it, or create a new one.');
+  outcome.envReady = ready;
+  refreshButtons(); setVerdict();
+}
+
+// ── step 1: create ──────────────────────────────────────────────────
+// Each failed try moves one step down this list; the next click uses the simpler settings.
+const CREATE_VARIANTS = [
+  { say: 'standard settings', extras: true, builtInOnly: true },
+  { say: 'no optional extras', extras: false, builtInOnly: true },
+  { say: 'no optional extras, any authenticator (built-in, phone or security key)', extras: false, builtInOnly: false },
+];
+let createStep = 0;
+let failedTries = [];
+function createOptions(variant, askPrf) {
+  const publicKey = {
+    rp: { name: 'JAYX passkey check', id: RP_ID },
+    user: { id: USER_ID, name: 'jayx-passkey-check', displayName: 'JAYX passkey check' },
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],            // ES256 only: the key type the Stellar verifier accepts
+    authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
+    attestation: 'none',
+    timeout: 120000,
+  };
+  if (variant.builtInOnly) publicKey.authenticatorSelection.authenticatorAttachment = 'platform';
+  if (variant.extras) {
+    publicKey.extensions = { credProps: true };
+    // Asked with a value on purpose: an empty PRF request makes Windows Hello refuse the whole passkey.
+    if (askPrf) publicKey.extensions.prf = { eval: { first: PRF_SALT } };
+  }
+  return publicKey;
+}
+async function createPasskey() {
+  reset('create'); reset('sign'); reset('again'); reset('prf');
+  outcome.created = null; outcome.signed = null; outcome.again = null;
+  const variant = CREATE_VARIANTS[createStep];
+  const askPrf = variant.extras && $('opt-prf').checked;
+  const tried = variant.say + (askPrf ? ' + PRF' : '');
+  for (const [what, why] of failedTries) row('create', 'warn', `Earlier try failed: ${what}`, why);
+  let cred;
+  try {
+    cred = await navigator.credentials.create({ publicKey: createOptions(variant, askPrf) });
+  } catch (err) {
+    const why = explain(err);
+    const userStopped = err && (err.name === 'NotAllowedError' || err.name === 'AbortError');
+    row('create', 'fail', `Passkey was not created (${tried})`, why);
+    if (!userStopped) {
+      failedTries.push([tried, why]);
+      if (askPrf) { $('opt-prf').checked = false; row('create', 'info', 'Press the button again', 'The PRF option is now switched off for the next try.'); }
+      else if (createStep < CREATE_VARIANTS.length - 1) { createStep += 1; row('create', 'info', 'Press the button again', `The next try uses: ${CREATE_VARIANTS[createStep].say}.`); }
+      else row('create', 'info', 'No simpler settings left to try', 'Copy the report so the cause can be looked at.');
+    }
+    $('btn-create').dataset.label = createStep > 0 ? 'Try again with simpler settings' : 'Create test passkey';
+    outcome.created = false;
+    return;
+  }
+  if (createStep > 0) row('create', 'warn', `Worked only with: ${tried}`, 'The wallet has to allow for this on this browser and device.');
+  failedTries = []; createStep = 0; $('btn-create').dataset.label = 'Create test passkey';
+  const res = cred.response;
+  let good = true;
+  row('create', 'ok', 'Passkey created', `Identifier ${short(b64u(cred.rawId))}`);
+
+  const alg = res.getPublicKeyAlgorithm ? res.getPublicKeyAlgorithm() : null;
+  if (alg === -7) row('create', 'ok', 'Key type is ES256 (P-256)', 'This is the type the wallet account can verify on Stellar.');
+  else { row('create', 'fail', 'Key type is not ES256', `Reported algorithm: ${alg}`); good = false; }
+
+  let spki = null;
+  try {
+    spki = res.getPublicKey ? res.getPublicKey() : null;
+    if (!spki) throw new Error('the browser did not return the public key');
+    const key = await importPublicKey(spki);
+    const point = u8(await crypto.subtle.exportKey('raw', key));
+    row('create', 'ok', 'Public key readable', `${point.length} bytes, starts ${hex(point.slice(0, 6))}… (this is what the account stores)`);
+  } catch (err) { row('create', 'fail', 'Public key could not be read', explain(err)); good = false; }
+
+  try {
+    const ad = parseAuthData(res.getAuthenticatorData());
+    if (ad.userVerified) row('create', 'ok', 'You were verified', 'PIN, fingerprint or face was checked by the device.');
+    else { row('create', 'fail', 'Device did not verify you'); good = false; }
+    const where = ad.aaguid ? (KNOWN_PROVIDERS[ad.aaguid] || 'not in this page\'s short list') : 'not reported';
+    row('create', 'info', `Stored by: ${where}`, ad.aaguid ? `Provider code ${ad.aaguid}` : '');
+    row('create', ad.backupEligible ? 'info' : 'info', ad.backupEligible ? 'Can sync to your other devices' : 'Stays on this device', ad.backupEligible ? (ad.backedUp ? 'Reported as already backed up.' : 'Not backed up yet.') : 'Losing this device loses this passkey, so the wallet needs a second way in.');
+  } catch (err) { row('create', 'warn', 'Device details not available in this browser', explain(err)); }
+
+  const transports = res.getTransports ? res.getTransports() : [];
+  if (transports.length) row('create', 'info', `Reached through: ${transports.join(', ')}`, '"internal" means built into this device.');
+  const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+  if (ext.credProps && typeof ext.credProps.rk === 'boolean') row('create', ext.credProps.rk ? 'ok' : 'warn', ext.credProps.rk ? 'Findable later without a saved identifier' : 'Not stored as a findable passkey', ext.credProps.rk ? '' : 'Step 3 may fail.');
+  if (askPrf) row('create', 'info', `PRF at creation: ${ext.prf && typeof ext.prf.enabled === 'boolean' ? (ext.prf.enabled ? 'offered' : 'not offered') : 'not reported'}`, 'Not needed for the wallet\'s main path.');
+
+  outcome.created = good;
+  if (good && spki) { saved = { id: b64u(cred.rawId), spki: b64u(spki), transports }; store.set(saved); }
+}
+
+// ── steps 2 and 3: sign ─────────────────────────────────────────────
+async function signAndVerify(section, discover) {
+  reset(section);
+  const challenge = crypto.getRandomValues(new Uint8Array(32));
+  const request = { challenge, rpId: RP_ID, userVerification: 'required', timeout: 120000 };
+  if (!discover) request.allowCredentials = [{ type: 'public-key', id: unb64u(saved.id), transports: saved.transports && saved.transports.length ? saved.transports : undefined }];
+  let cred;
+  try { cred = await navigator.credentials.get({ publicKey: request }); }
+  catch (err) { row(section, 'fail', 'No signature came back', explain(err)); return false; }
+
+  if (b64u(cred.rawId) !== saved.id) {
+    row(section, 'fail', 'A different passkey answered', 'This page can only check the passkey it created in step 1. Create a new one and try again.');
+    return false;
+  }
+  if (discover) {
+    row(section, 'ok', 'Device found the passkey by itself');
+    const handle = cred.response.userHandle ? u8(cred.response.userHandle) : null;
+    if (handle && sameBytes(handle, USER_ID)) row(section, 'ok', 'Account identifier returned', 'The wallet can look up your account from this.');
+    else row(section, 'warn', 'Account identifier missing or different', 'The wallet would need another way to look up the account.');
+  }
+  let v;
+  try {
+    v = await verifyAssertion({
+      publicKey: await importPublicKey(unb64u(saved.spki)),
+      authenticatorData: cred.response.authenticatorData, clientDataJSON: cred.response.clientDataJSON, signature: cred.response.signature,
+      challenge, rpId: RP_ID, origin: location.origin,
+    });
+  } catch (err) { row(section, 'fail', 'Signature could not be checked', explain(err)); return false; }
+
+  row(section, v.signatureValid ? 'ok' : 'fail', v.signatureValid ? 'Signature is valid' : 'Signature is NOT valid', 'Checked against the public key from step 1.');
+  row(section, v.challengeMatches ? 'ok' : 'fail', v.challengeMatches ? 'Signed exactly the value this page asked for' : 'Signed a different value');
+  row(section, v.originMatches && v.siteMatches && v.typeMatches ? 'ok' : 'fail', v.originMatches && v.siteMatches && v.typeMatches ? 'Bound to this page address' : 'Address binding does not match');
+  row(section, v.userVerified ? 'ok' : 'fail', v.userVerified ? 'You were verified for this signature' : 'Device did not verify you');
+  row(section, 'info', v.lowS ? 'Signature is in "low" form' : 'Signature is in "high" form', v.lowS ? 'Accepted by the Stellar contract as is.' : 'Normal. The wallet library converts it before sending; a different passkey or try can give either form.');
+  return v.signatureValid && v.challengeMatches && v.originMatches && v.siteMatches && v.typeMatches && v.userVerified;
+}
+
+// ── optional: PRF ───────────────────────────────────────────────────
+async function testPrf() {
+  reset('prf');
+  let cred;
+  try {
+    cred = await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: RP_ID, userVerification: 'required', timeout: 120000,
+        allowCredentials: [{ type: 'public-key', id: unb64u(saved.id), transports: saved.transports && saved.transports.length ? saved.transports : undefined }],
+        extensions: { prf: { eval: { first: PRF_SALT } } },
+      },
+    });
+  } catch (err) { row('prf', 'fail', 'Request failed', explain(err)); return; }
+  const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+  const first = ext.prf && ext.prf.results && ext.prf.results.first;
+  if (!first) { row('prf', 'warn', 'No PRF result', 'This passkey or browser does not offer it here. Some devices only give it when it was asked for at creation (the tick box in step 1). The wallet does not depend on it.'); return; }
+  const out = u8(first);
+  const mark = hex((await sha256(out)).slice(0, 6));   // a fingerprint of the result; the result itself is never shown or stored
+  row('prf', out.length === 32 ? 'ok' : 'warn', `PRF returned ${out.length} bytes`, `Fingerprint ${mark}`);
+  if (saved.prfMark) row('prf', saved.prfMark === mark ? 'ok' : 'fail', saved.prfMark === mark ? 'Same result as last time' : 'Different result from last time', saved.prfMark === mark ? 'It can be used to derive a stable key.' : 'It could not be used to unlock a backup.');
+  else row('prf', 'info', 'First run', 'Run again to see whether the result repeats.');
+  saved.prfMark = mark; store.set(saved);
+}
+
+// ── wiring ──────────────────────────────────────────────────────────
+$('btn-create').addEventListener('click', (e) => busy(e.currentTarget, createPasskey));
+$('btn-sign').addEventListener('click', (e) => busy(e.currentTarget, async () => { outcome.signed = await signAndVerify('sign', false); if (outcome.created === null) outcome.created = true; }));
+$('btn-again').addEventListener('click', (e) => busy(e.currentTarget, async () => { outcome.again = await signAndVerify('again', true); }));
+$('btn-prf').addEventListener('click', (e) => busy(e.currentTarget, testPrf));
+$('btn-forget').addEventListener('click', () => {
+  store.clear(); saved = null; createStep = 0; failedTries = []; $('btn-create').dataset.label = 'Create test passkey'; $('btn-create').textContent = 'Create test passkey';
+  for (const s of ['create', 'sign', 'again', 'prf']) reset(s);
+  outcome.created = null; outcome.signed = null; outcome.again = null;
+  refreshButtons(); setVerdict();
+  $('copy-note').textContent = 'Forgotten here. The passkey itself is still on the device until you delete it there.';
+});
+$('btn-copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('report').value); $('copy-note').textContent = 'Copied.'; }
+  catch { $('report').focus(); $('report').select(); $('copy-note').textContent = 'Select-all done. Press Ctrl+C to copy.'; }
+});
+checkEnvironment();
+</script>
+</body>
+</html>

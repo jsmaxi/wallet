@@ -83,17 +83,52 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 - Passkeys need HTTPS (or `localhost` on the dev machine). To test on a phone, deploy to a real HTTPS host early; that host name becomes the (throwaway) passkey domain
 - **Root / jailbreak blocking** (owner requirement) applies to native builds; a browser has no equivalent check. Not in the web demo; required again the moment a native build is handed out beyond judges
 
-## The spike on this machine — Windows, contracts, safety (owner questions, 2026-12-20)
+## The spike environment — Windows, contracts, safety (2026-12-20)
 
 ### Windows browser + Windows Hello
 
-- **Expected to work, not yet tested on the owner's PC.** The spike is a web page; Chrome, Edge and Firefox on Windows pass passkey requests to Windows Hello (PIN, fingerprint or face) *(general knowledge)*
+- **Works on Windows** (confirmed by the runs under step A below). The spike is a web page; Chrome, Edge and Firefox on Windows pass passkey requests to Windows Hello (PIN, fingerprint or face) *(general knowledge)*
 - `http://localhost` counts as a secure context, so passkeys work there without HTTPS. The passkey is bound to the name `localhost` → throwaway *(general knowledge)*
-- The account's verifier needs a P-256 (ES256) key. Windows' passkey APIs support elliptic-curve algorithms since Windows 11 22H2 ([Microsoft](https://learn.microsoft.com/en-us/windows/security/identity-protection/hello-for-business/webauthn-apis)); owner is on Windows 11 Pro
+- The account's verifier needs a P-256 (ES256) key. Windows' passkey APIs support elliptic-curve algorithms since Windows 11 22H2 ([Microsoft](https://learn.microsoft.com/en-us/windows/security/identity-protection/hello-for-business/webauthn-apis))
 - A Windows Hello passkey stays on that PC — it does not sync to a phone *(general knowledge)*. Fine for the spike; phone testing needs an HTTPS host and a passkey made on the phone
 - PRF is **not** needed: the kit does not use it (`03`). Windows Hello PRF exists only after the Feb 2026 update
-- Claude's in-app browser cannot stand in for this: the Windows Hello prompt must be approved by the owner in their own Edge / Chrome
-- **Cheapest proof (step A):** a one-file check page with no third-party code — create an ES256 passkey, sign a challenge, verify the signature in the page. Zero installs. Not written yet
+- An automated or embedded test browser cannot stand in for this: the Windows Hello prompt must be approved by a person in a regular browser
+- **Cheapest proof (step A):** a one-file check page with no third-party code — create an ES256 passkey, sign a challenge, verify the signature in the page. Zero installs
+  - **Written 2026-12-20:** `spikes/passkey-check/index.html` + `serve.mjs` (Node built-ins only; serves that one page on `127.0.0.1`). Run `node spikes/passkey-check/serve.mjs`, open `http://localhost:4174` in a browser on the same computer
+  - Browsers *(general knowledge; what was confirmed is in the runs below — the page reports its own result per browser)*: Edge, Chrome and Brave share one engine and all hand passkeys to Windows Hello; Firefox on Windows does too. Chrome may offer Google Password Manager first — pick Windows Hello to test Windows Hello. Safari on an iPhone or Mac is tested later from an HTTPS address (the page needs no change for that: it takes its passkey name from the address it is opened on)
+  - A Windows Hello passkey is shared by every browser on the PC, but each browser remembers its own test data → run steps 1–3 again in each browser tested; one browser is enough for the spike, one Chromium browser plus Firefox is a fuller check
+  - Steps in the page: browser checks → create → sign and verify → sign in again without naming the passkey → optional PRF. Also reports whether the passkey syncs, where it is stored and whether the signature is in "low" form. Ends in a verdict and a copyable report
+  - The page blocks all network use by its own content-security policy
+  - **First real run (Firefox on Windows, 2026-12-20): creation failed with `UnknownError`.** Most likely cause: the page asked for the PRF extension with an empty request, which Windows Hello is reported to reject for the whole passkey ([Mozilla accounts note](https://mozilla.github.io/fxa/storybooks/pr-20786/)) (confirmed by the second run). The simulated passkey could not catch this — it accepts anything
+  - Page changed the same day: creation no longer asks for PRF (the wallet's main path does not use it); PRF at creation is an opt-in tick box and is sent with a value; if creation fails for a reason other than a cancel, the next click retries with simpler settings (no extras → any authenticator) and the report says which settings worked
+  - **Second run (Firefox on Windows, 2026-12-20): all steps pass, first try.** Verdict "Ready". From the page's report:
+    - ES256 key created by Windows Hello, user verified, findable without a saved identifier; provider reported as Windows Hello
+    - Passkey **stays on this device** (not synced) → confirms the wallet needs a second way in (second passkey or recovery code is in the Should scope)
+    - Both signatures came back in **"high" form** → the conversion to low form before sending to the contract is needed in practice, not just in theory (the kit does it; our own client would have to)
+    - Sign-in without naming the passkey returned the account identifier
+    - PRF returned 32 bytes, identical on two runs, **although PRF was not asked for at creation** — matches the community reports for Windows Hello; one device only
+    - Removing the empty PRF request was the only change between the failed and the passing run → the cause is confirmed for that setup
+  - **Third run (Edge on Windows, 2026-12-20): all steps pass.** Same provider (Windows Hello), passkey stays on device, PRF stable on two runs. One signature came back in low form and one in high form → either can occur on the same passkey, so the conversion must always run
+  - **Fourth run (a second Chromium-based browser on Windows, 2026-12-20): all steps pass**, same provider, both signatures in low form, PRF stable
+  - → Step A holds for Firefox, Edge and a second Chromium browser on Windows. Not yet run: any phone (needs an HTTPS address)
+  - → **Step A is done.** Next: the bare spike page (passkey → smart account → sponsored transfer), browser-only mode first
+  - → **Lesson for the wallet:** never send optional passkey extensions the flow does not need; if PRF is ever requested at creation, send it with a value and be ready to retry without it
+  - Before the real runs the page was exercised with a **simulated** passkey in an automated browser (all paths, plus tampered signature, wrong passkey, cancelled prompt). A simulated passkey accepts anything, so it does not replace a real-device run
+
+### Step B — feasibility of the browser-only spike (checked 2026-12-20 from the kit's public package and repo; nothing run yet)
+
+- `smart-account-kit` 0.11.1: Apache-2.0, browser module, three dependencies (`@stellar/stellar-sdk` ^17.4, `@simplewebauthn/browser` ^13.3, `smart-account-kit-bindings` 0.6.0) ([npm](https://www.npmjs.com/package/smart-account-kit))
+- Public CDNs already serve it as a ready browser module at a pinned version (esm.sh, jsDelivr) → a page can import it with no install and no bundler. Whether it then *runs* correctly is the thing the spike tests **(unverified)**
+- Testnet settings are published in the kit's demo config ([`demo/.env.example`](https://github.com/stellar/smart-account-kit/blob/main/demo/.env.example)): account code hash `c514d35e…b9e1` (stellar-accounts v0.8.0), WebAuthn verifier `CC7EKIHQ…OM3F`, native XLM token contract `CDLZFC3S…CYSC`, and a **spending-limit policy already deployed** (`CC3CEYQA…YPA5`) → no `stellar-cli` needed for the Should scope either
+- Fees: the kit's default deployer key is public and sign-only, so something else must pay. Three routes in the kit's README:
+  - a relayer (`relayerUrl`) — SDF runs a public testnet proxy for the demo, but it answered **403 to a request from a `localhost` page**, so assume it only serves its own demo site **(unverified beyond that one probe)**
+  - `createWallet(…, { autoSubmit: false })` and submit the returned payload from any funded account
+  - **a dedicated deployer key** (`deployerSecret`) that pays the fees — for the spike: a throwaway testnet key generated in the page and funded by Friendbot. No relayer, no API key, nothing secret in the repo. Wallet addresses then differ from default-deployer ones → fine for a throwaway
+- → Spike order: first prove passkey → account → transfer with the throwaway fee payer (the wallet itself pays nothing); put a real relayer behind our own `/sponsor` afterwards
+- The kit's own README states the SDK, demo and relayer proxy are **unaudited** and the deployed account code is a later revision than the audited one → matches our disclaimer; keep testnet only
+- The kit accepts a custom WebAuthn implementation "primarily for testing" → the spike can be exercised with a simulated passkey before a real run with Windows Hello
+
+- **Step B page drafted 2026-12-20, NOT working yet:** `spikes/smart-account/index.html` + `serve.mjs` (port 4176). Loads the kit through an import map from esm.sh with fixed versions (kit 0.11.1, bindings 0.6.0, stellar-sdk 17.5.0, simplewebauthn 13.3.0); fee payer = throwaway testnet key funded by Friendbot. First load in a test browser failed at library load with `TypeError: r.clone is not a function` — not diagnosed (suspects: the import-map / "external" esm.sh build giving two copies of the SDK, or SDK 17.5.0 vs the kit's tested 17.4.x). Next tries: esm.sh default build without the import map; jsDelivr `+esm`; pin SDK 17.4.0. Nothing on testnet was created. Not ready to run until it loads
 
 ### Soroban contracts
 
@@ -104,8 +139,8 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 ### Where third-party code runs — keeping the PC safe
 
 - Two different exposures:
-  - **Node side** — install scripts, bundler, dev server. Runs with the owner's file access → this is what needs isolating
-  - **Page side** — library code inside the browser tab. Confined by the browser: cannot read the disk. The passkey's private key stays inside Windows Hello / the TPM; a page can only ask for a signature, which the owner approves each time. Testnet only → nothing of value to take
+  - **Node side** — install scripts, bundler, dev server. Runs with the developer's file access → this is what needs isolating
+  - **Page side** — library code inside the browser tab. Confined by the browser: cannot read the disk. The passkey's private key stays inside Windows Hello / the TPM; a page can only ask for a signature, which the user approves each time. Testnet only → nothing of value to take
 - Sponsorship needs a relayer endpoint: the kit takes an optional `relayerUrl`, and Stellar's own tutorial keeps the relayer API key behind a small server route ([Stellar docs](https://developers.stellar.org/docs/build/apps/guestbook/setup-passkeys)). The key is a secret even on testnet: typed in at run time or kept in the host's secret store, never in the repo
 
 | # | Where the dependencies run | Installed on the PC | Windows Hello | Notes |
@@ -134,7 +169,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 ## Chain pieces
 
 - **No contract of our own** if possible: audited OpenZeppelin account + WebAuthn verifier as deployed for the kit on testnet, pinned by WASM hash
-- Spending-limit policy: use an existing testnet deployment if the kit provides one; otherwise deploy the audited OZ policy WASM ourselves (needs `stellar-cli`) **(unverified which applies)**
+- Spending-limit policy: the kit's demo config lists a testnet deployment (see "Step B" above) → use it; no deployment of our own needed **(to confirm when first called)**
 - Test stablecoin: our own test asset minted by the faucet (simplest), or Circle's testnet USDC if its faucet can pay a `C…` address **(unverified)**
 - Data: balances and simulation from Stellar RPC; activity from RPC events (short retention is fine for a demo)
 - **Testnet resets** wipe everything *(general knowledge)* → check the reset calendar against demo day; keep a redeploy / re-fund script
@@ -142,7 +177,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 ## Work order (dates added once the deadline is known)
 
 0. Read the rules; owner lifts "no installs" for the listed tools; create host account
-1. **Spike (1 day):** step A, passkey check page with no third-party code → bare page → passkey → smart account → sponsored transfer on testnet, first in browser-only mode (see "The spike on this machine"). Expo-web vs plain web is then decided in an isolated environment
+1. **Spike (1 day):** step A, passkey check page with no third-party code → bare page → passkey → smart account → sponsored transfer on testnet, first in browser-only mode (see "The spike environment"). Expo-web vs plain web is then decided in an isolated environment
 2. **Core:** build → simulate → decode → preview pipeline; send / receive; faucet; balances
 3. **Edge:** external XDR + risk rules; spending limit; recovery signer + lock-out guard
 4. **Shell:** brand (`brand/`, `10-brand.md`), wallet sheet, About, disclaimers; UI/UX top picks from `11-ui-ux.md`

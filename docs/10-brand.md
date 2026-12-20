@@ -5,7 +5,7 @@ Drawn 2026-12-20 from the owner's reference sketch (wordmark above a red and a b
 ## What exists
 
 - `brand/` — 11 SVG files (list below). Pure paths, no fonts or raster images inside, so they render the same everywhere
-- Brand sheet on a Claude design canvas (private to the owner's Claude account; link in `CLAUDE.md`): primary logo, stacked logo on dark, symbol at sizes + app icon, colour and type, one phone screen showing the brand in use
+- Brand sheet (private design canvas, not in the repo): primary logo, stacked logo on dark, symbol at sizes + app icon, colour and type, one phone screen showing the brand in use
 - No PNG exports yet (stores need a 1024 px PNG; export from the SVG when a build tool is allowed)
 
 ## The idea
@@ -76,6 +76,7 @@ Honest limits:
 | `jayx-wordmark.svg` | Name alone; takes the text colour |
 | `jayx-app-icon.svg` | App icon (two birds on Ink) |
 | `jayx-favicon.svg` | Favicon / tiny icon (one cardinal on Ink) |
+| `preview.html` | Working sheet from drawing v1 at several sizes, on light and dark, plus lockups, wordmark, icons and mono. Self-contained; opens in any browser; not used by the app |
 
 ## Usage rules
 

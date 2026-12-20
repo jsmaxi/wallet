@@ -87,7 +87,7 @@ Researched 2026-12-20 (live registries, public APIs, DefiLlama, official docs). 
 - Metadata JSON via `token_uri` (https / ipfs) → fetch through our proxy, sanitise, never auto-load remote content from unknown collections
 - OpenZeppelin `stellar-tokens` implements it; classic-asset NFTs follow SEP-39. No dominant Soroban marketplace **(unverified)**
 
-## AI / dev tooling (not installed — owner's rule)
+## Ecosystem developer tooling (not installed)
 
 - **Stellar Docs MCP** (`developers.stellar.org/mcp`) — read-only docs search, no sign-in
 - **Raven MCP** (`raven.stellar.org/mcp`) — hosted, OAuth; docs + live ecosystem data
