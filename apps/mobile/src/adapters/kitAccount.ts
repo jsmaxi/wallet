@@ -12,6 +12,15 @@ import { findWalletCreation } from './stellar';
 
 const APP_NAME = 'JAYX Wallet';
 
+// The kit builds the passkey's user ID from this label, a timestamp and a random number, and a
+// user ID may be at most 64 bytes. 24 plain characters always fit. The kit adds the date and
+// time to the name shown in the device prompt, so the label does not need one.
+const MAX_LABEL = 24;
+function shortLabel(label: string): string {
+  const plain = label.replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_LABEL).trim();
+  return plain || 'Wallet';
+}
+
 function fromBase64Url(text: string): Uint8Array {
   const binary = globalThis.atob(text.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
@@ -117,7 +126,7 @@ export function createKitAccount(feePayer: FeePayer): AccountPort {
         }
       }
       // The passkey prompt opens first, before any network request.
-      const created = await kit.createWallet(APP_NAME, label, { autoSubmit: false });
+      const created = await kit.createWallet(APP_NAME, shortLabel(label), { autoSubmit: false });
       return deploy(created.credentialId, created.contractId, created.relayerPayload);
     },
 

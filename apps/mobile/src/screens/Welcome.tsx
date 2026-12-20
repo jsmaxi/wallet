@@ -8,10 +8,8 @@ import { Body, Button, Card, ErrorNotice, Heading, Hint, Progress, Screen, Title
 
 type Readiness = 'preparing' | 'ready' | ExplainedError;
 
-function passkeyLabel(): string {
-  const when = new Date().toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  return `Testnet wallet, ${when}`;
-}
+// Shown in the device prompt and in the device's passkey list. The date and time are added for us.
+const PASSKEY_LABEL = 'Testnet wallet';
 
 export function Welcome({ state, onBuildCheck }: { state: SessionState; onBuildCheck: () => void }) {
   // The account that pays the network fees is made ready before "Create wallet" can be pressed,
@@ -40,7 +38,7 @@ export function Welcome({ state, onBuildCheck }: { state: SessionState; onBuildC
         <Button
           label="Create wallet" kind="primary"
           disabled={readiness !== 'ready' || busy} busy={state.busy === 'creating'}
-          onPress={() => void session.create(passkeyLabel())}
+          onPress={() => void session.create(PASSKEY_LABEL)}
         />
         {state.busy === 'creating' ? (
           <Progress>Creating your wallet on the test network. This takes about ten seconds.</Progress>
