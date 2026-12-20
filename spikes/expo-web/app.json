@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Expo web spike",
+    "slug": "expo-web-spike",
+    "version": "0.0.1",
+    "userInterfaceStyle": "automatic",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}

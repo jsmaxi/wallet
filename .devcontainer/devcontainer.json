@@ -1,0 +1,13 @@
+{
+  "name": "wallet-spikes",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "containerEnv": {
+    "EXPO_NO_TELEMETRY": "1",
+    "DO_NOT_TRACK": "1"
+  },
+  "forwardPorts": [8081, 8082],
+  "portsAttributes": {
+    "8081": { "label": "Expo dev server", "onAutoForward": "notify" },
+    "8082": { "label": "Expo static build", "onAutoForward": "notify" }
+  }
+}

@@ -98,7 +98,7 @@ a { color: var(--blue); }
 
 <section aria-labelledby="h-send">
   <div class="step"><span class="num">Step 4</span><h2 id="h-send">Send a payment</h2></div>
-  <p class="hint">Sends 1 test XLM from the wallet to the fee-payer account. Your device asks you to approve it with the passkey.</p>
+  <p class="hint">Sends 1 test XLM from the wallet to the fee-payer account. Your device asks you to approve it with the passkey a few seconds after you press the button: keep this window in front until then.</p>
   <div class="actions"><button type="button" id="btn-send" disabled>Send 1 XLM</button></div>
   <ul class="rows" id="rows-send" aria-live="polite"></ul>
 </section>
@@ -163,6 +163,7 @@ const store = {
 let saved = store.get() || {};      // { payerSecret, payerPublic, contractId, credentialId }
 let lib = null;                     // loaded libraries
 let kit = null;
+let balances = null;                // last known { wallet, payer }, so step 4 can open the device prompt without extra waiting
 
 function row(section, status, label, detail = '', link = '') {
   results[section].push([status, label, detail + (link ? ` ${link}` : '')]);
@@ -220,6 +221,7 @@ const say = (err) => {
   const code = err && err.code ? `[${err.code}] ` : '';
   const text = `${name}${code}${(err && err.message) || String(err)}`.slice(0, 600);
   const cancelled = (err && err.name === 'NotAllowedError') || /timed out or was not allowed/i.test(text);
+  if (/request is not allowed/i.test(text)) return `The browser refused to open the passkey prompt, most likely because this tab was not in front at that moment. Nothing was sent. Press the button again and keep this window in front until the device prompt appears. (${text})`;
   return cancelled ? `The device prompt was cancelled or timed out. Nothing was sent; click the button to try again. (${text})` : text;
 };
 const short = (s) => (s && s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s);
@@ -236,6 +238,9 @@ async function walletBalance() {
   const server = new lib.rpc.Server(RPC_URL);
   const res = await server.getSACBalance(saved.contractId, lib.Asset.native(), PASSPHRASE);
   return res && res.balanceEntry ? Number(res.balanceEntry.amount) / 1e7 : 0;
+}
+async function rememberBalances() {
+  try { balances = { wallet: await walletBalance(), payer: await payerBalance() }; } catch { balances = null; }
 }
 function makeKit() {
   kit = new lib.SmartAccountKit({
@@ -286,6 +291,7 @@ async function start() {
           const balance = await walletBalance();
           row('env', 'info', `Wallet balance: ${balance.toFixed(2)} test XLM`);
           if (balance > 0) done.fund = true;
+          await rememberBalances();
         }
         else { row('env', 'warn', 'A wallet address is remembered but its session has ended', 'Create a new wallet in step 2.'); saved.contractId = null; store.set(saved); }
       }
@@ -302,7 +308,7 @@ async function preparePayer() {
     const t0 = performance.now();
     const res = await fetch(`${FRIENDBOT_URL}/?addr=${pair.publicKey()}`);
     if (!res.ok) throw new Error(`the faucet answered ${res.status}`);
-    saved = { payerSecret: pair.secret(), payerPublic: pair.publicKey() };
+    saved = { payerSecret: pair.secret(), payerPublic: pair.publicKey() }; balances = null;
     store.set(saved); makeKit();
     row('payer', 'ok', `Fee payer created and filled in ${seconds(t0)}`, saved.payerPublic, `${EXPLORER}/account/${saved.payerPublic}`);
     row('payer', 'info', `Fee payer balance: ${(await payerBalance()).toFixed(2)} test XLM`);
@@ -329,6 +335,7 @@ async function createWallet() {
   if (sub && sub.hash) row('create', 'info', 'Creation transaction', sub.hash, `${EXPLORER}/tx/${sub.hash}`);
   row('create', 'info', 'Wallet address starts with C', 'It is a smart account: a contract controlled by your passkey, with no seed phrase.');
   try { row('create', 'info', `Wallet balance: ${(await walletBalance()).toFixed(2)} test XLM`, 'Empty, and it still exists: creating it cost the wallet nothing.'); } catch (err) { row('create', 'warn', 'Balance could not be read', say(err)); }
+  await rememberBalances();
   done.create = true;
 }
 
@@ -341,6 +348,7 @@ async function fundWallet() {
     if (!res || res.success === false) { row('fund', 'fail', 'No test funds arrived', say(res && res.error)); done.fund = false; return; }
     row('fund', 'ok', `Test funds arrived in ${seconds(t0)}`, res.hash || '', res.hash ? `${EXPLORER}/tx/${res.hash}` : '');
     row('fund', 'info', `Wallet balance: ${(await walletBalance()).toFixed(2)} test XLM`);
+    await rememberBalances();
     done.fund = true;
   } catch (err) { row('fund', 'fail', 'No test funds arrived', say(err)); done.fund = false; }
 }
@@ -348,8 +356,8 @@ async function fundWallet() {
 // ── step 4 ──────────────────────────────────────────────────────────
 async function sendPayment() {
   reset('send'); done.send = null;
-  let before = null, payerBefore = null;
-  try { before = await walletBalance(); payerBefore = await payerBalance(); } catch { /* shown as unknown below */ }
+  if (!balances) await rememberBalances();      // normally known already: the less waiting before the device prompt, the better
+  const before = balances ? balances.wallet : null, payerBefore = balances ? balances.payer : null;
   const t0 = performance.now();
   let res;
   try { res = await kit.transfer(NATIVE_TOKEN, saved.payerPublic, SEND_AMOUNT); }
@@ -358,6 +366,7 @@ async function sendPayment() {
   row('send', 'ok', `Sent ${SEND_AMOUNT} test XLM in ${seconds(t0)}`, res.hash, `${EXPLORER}/tx/${res.hash}`);
   try {
     const after = await walletBalance(), payerAfter = await payerBalance();
+    balances = { wallet: after, payer: payerAfter };
     row('send', 'info', `Wallet balance: ${before.toFixed(7)} → ${after.toFixed(7)} test XLM`);
     const walletPaid = before - after - SEND_AMOUNT;
     if (Math.abs(walletPaid) < 1e-7) row('send', 'ok', 'The wallet paid no fee', `It went down by exactly ${SEND_AMOUNT}.`);
@@ -372,10 +381,10 @@ async function sendPayment() {
 $('btn-payer').addEventListener('click', (e) => busy(e.currentTarget, 'Asking the faucet…', preparePayer));
 $('btn-create').addEventListener('click', (e) => busy(e.currentTarget, 'Waiting for your device, then the network…', createWallet));
 $('btn-fund').addEventListener('click', (e) => busy(e.currentTarget, 'Asking the faucet…', fundWallet));
-$('btn-send').addEventListener('click', (e) => busy(e.currentTarget, 'Waiting for your device, then the network…', sendPayment));
+$('btn-send').addEventListener('click', (e) => busy(e.currentTarget, 'Preparing… keep this window in front', sendPayment));
 $('btn-forget').addEventListener('click', async () => {
   try { if (kit) await kit.disconnect(); } catch { /* nothing to disconnect */ }
-  store.clear(); saved = {}; kit = null;
+  store.clear(); saved = {}; kit = null; balances = null;
   for (const s of ['payer', 'create', 'fund', 'send']) { reset(s); done[s] = null; }
   refreshButtons(); setVerdict();
   $('copy-note').textContent = 'Forgotten here. The passkey is still on the device until you delete it there.';

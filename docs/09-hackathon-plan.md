@@ -147,7 +147,23 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
     - 1 XLM sent; the wallet went down by exactly 1; the fee payer paid ~0.153 XLM → same fee as the simulated run, so the figure is stable across two measurements
     - Times include the person answering the device prompt: create ~16 s, send ~14 s. Libraries took ~12 s on the first, uncached load from the CDN → a real build must ship its own bundle
     - Not yet run: other browsers, any phone
+  - **Second real-device run, same day: step 4 failed with `[5002] CredentialsContainer request is not allowed`**; steps 1–3 passed. The page had not changed since the passing run
+    - Firefox refuses a passkey request when the page is not the active, focused tab at that moment ([Firefox source](https://sources.debian.org/src/firefox/149.0-1/dom/credentialmanagement/CredentialsContainer.cpp)). On send, the kit first talks to the network (token details, build, simulate) and only then asks for the passkey → a gap of several seconds in which a switch to another window makes the request fail **(most likely cause; not reproduced on the device)**
+    - Nothing was sent; pressing the button again is safe
+    - Page changed: balances are read ahead of time instead of between the press and the prompt (measured gap now ~2.7 s, all of it inside the kit), the step says to keep the window in front, and this error gets a plain-words explanation. Same change in `spikes/expo-web/`
+    - → **Lesson for the wallet:** do all preparation (build, simulate, decode for the review screen) *before* the user presses Confirm, so the passkey prompt opens at once; treat this error as "try again", never as a failed payment
+  - **Fee, more data:** a second transfer from the same wallet cost the fee payer ~0.0013 XLM, against ~0.153 XLM for the first (three first transfers measured, one second transfer) → the first transfer carries a one-time cost **(cause unverified — likely first-use storage)**. Budget sponsorship per new wallet and per transfer separately
   - → **Step B is done: passkey → smart account → fee-paid transfer works on testnet with a real device passkey, with no code installed locally and no contract of our own.** Still open from this step: a real relayer instead of the throwaway fee payer; the cost per sponsored transfer
+
+### Step C — the same flow under Expo web (prepared 2026-12-20, not yet run)
+
+- Question: does the flow still work when the kit is bundled by Expo (Metro) and drawn with React Native components on the web? Decides Expo-web vs plain web app
+- Project: `spikes/expo-web/` — Expo SDK 58.1.4, React 19.3.0, React Native 0.88.2, react-native-web 0.21.4, kit 0.11.1, stellar-sdk 17.5.0, all fixed at the top level; one screen (`App.tsx`) with the four steps, a verdict and a report. Steps to run are in its `README.md`
+- **Runs in a GitHub Codespace** (`.devcontainer/devcontainer.json`: Node 22 image, telemetry off, ports 8081 / 8082) → nothing is installed on a personal computer. The passkey prompt still happens in the tester's own browser, on the Codespace's HTTPS address
+- Written without installing anything, so **the bundling itself is untested** — that is the point of the run. Checked beforehand: config files parse; the screen's code runs end to end on testnet in a browser harness (react-native-web and the libraries from a CDN, simulated passkey), including the cancelled-prompt path and a phone-width layout
+- Known risks, with the first thing to try in the README: the kit's optional wallet-adapter import (inside a `try`, so Metro should skip it **(unverified)**); the dev server behind the Codespace's forwarded address (fallback: export the static build and serve it)
+- The page reports which addresses it loaded code from → a real Expo build must show only its own
+- Residual risk: a Codespace can write to the repo it was opened from → install scripts are blocked (`.npmrc`), do not push from it unread, delete it after the test. No lockfile yet → deeper dependencies float
 
 ### Soroban contracts
 
