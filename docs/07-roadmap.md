@@ -133,7 +133,7 @@ Parity features (swap, discover, earn) are needed but are not the reason someone
 - **Hackathon first (owner, 2026-12-20):** build a testnet prototype for a hackathon; legal and other heavy topics later if the project continues (`09-hackathon-plan.md`)
 - **First users (owner, 2026-12-20):** Stellar DeFi users, mostly USA, worldwide, English first
 - **Disclaimers (owner, 2026-12-20):** "not audited, use at your own risk" and "not associated with SDF", for now
-- **Brand v1 (2026-12-20):** logo, wordmark, colours in `brand/` and `10-brand.md` — awaiting owner feedback
+- **Brand v1 (2026-12-20):** logo, wordmark, colours in `brand/` and `10-brand.md` — **kept as is** (owner, 2026-12-20, after reviewing six alternative symbols)
 
 ### Still needed from the owner
 
@@ -141,7 +141,6 @@ Parity features (swap, discover, earn) are needed but are not the reason someone
 
 - **Hackathon facts** — which one, deadline, rules, judging criteria, team size (sets the cut in `09-hackathon-plan.md`)
 - **Go-ahead to install** the tools listed in `09-hackathon-plan.md`, and a hosting account for the demo backend
-- **Brand feedback** — keep, adjust or redo the logo direction (`10-brand.md`)
 - **Wallet sheet meaning** (item 5 below) — it is in the demo, so confirm before the UI is drawn
 
 **If the project continues past the hackathon** (not needed now)

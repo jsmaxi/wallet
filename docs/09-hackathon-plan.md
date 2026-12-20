@@ -83,6 +83,45 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 - Passkeys need HTTPS (or `localhost` on the dev machine). To test on a phone, deploy to a real HTTPS host early; that host name becomes the (throwaway) passkey domain
 - **Root / jailbreak blocking** (owner requirement) applies to native builds; a browser has no equivalent check. Not in the web demo; required again the moment a native build is handed out beyond judges
 
+## The spike on this machine — Windows, contracts, safety (owner questions, 2026-12-20)
+
+### Windows browser + Windows Hello
+
+- **Expected to work, not yet tested on the owner's PC.** The spike is a web page; Chrome, Edge and Firefox on Windows pass passkey requests to Windows Hello (PIN, fingerprint or face) *(general knowledge)*
+- `http://localhost` counts as a secure context, so passkeys work there without HTTPS. The passkey is bound to the name `localhost` → throwaway *(general knowledge)*
+- The account's verifier needs a P-256 (ES256) key. Windows' passkey APIs support elliptic-curve algorithms since Windows 11 22H2 ([Microsoft](https://learn.microsoft.com/en-us/windows/security/identity-protection/hello-for-business/webauthn-apis)); owner is on Windows 11 Pro
+- A Windows Hello passkey stays on that PC — it does not sync to a phone *(general knowledge)*. Fine for the spike; phone testing needs an HTTPS host and a passkey made on the phone
+- PRF is **not** needed: the kit does not use it (`03`). Windows Hello PRF exists only after the Feb 2026 update
+- Claude's in-app browser cannot stand in for this: the Windows Hello prompt must be approved by the owner in their own Edge / Chrome
+- **Cheapest proof (step A):** a one-file check page with no third-party code — create an ES256 passkey, sign a challenge, verify the signature in the page. Zero installs. Not written yet
+
+### Soroban contracts
+
+- **Used from the first click, written by us: none.** The wallet account *is* a Soroban contract, but creating a wallet deploys an instance of the audited OpenZeppelin account code that is already on testnet; the passkey verifier is already deployed too (see Chain pieces) **(unverified until the spike runs)**
+- No Rust, no `stellar-cli`, no contract build for the spike or for the Must scope
+- First points where contract tooling could be needed: spending-limit policy, only if no testnet deployment exists (Should); ML-DSA verifier (Stretch)
+
+### Where third-party code runs — keeping the PC safe
+
+- Two different exposures:
+  - **Node side** — install scripts, bundler, dev server. Runs with the owner's file access → this is what needs isolating
+  - **Page side** — library code inside the browser tab. Confined by the browser: cannot read the disk. The passkey's private key stays inside Windows Hello / the TPM; a page can only ask for a signature, which the owner approves each time. Testnet only → nothing of value to take
+- Sponsorship needs a relayer endpoint: the kit takes an optional `relayerUrl`, and Stellar's own tutorial keeps the relayer API key behind a small server route ([Stellar docs](https://developers.stellar.org/docs/build/apps/guestbook/setup-passkeys)). The key is a secret even on testnet: typed in at run time or kept in the host's secret store, never in the repo
+
+| # | Where the dependencies run | Installed on the PC | Windows Hello | Notes |
+|---|---|---|---|---|
+| 1 | **Browser only** — libraries loaded into the page from a version-pinned CDN address; page served by a zero-dependency Node script | nothing | yes (`localhost`) | No third-party code runs in Node at all. May fail if the kit will not load unbundled **(unverified)**. Proves the chain flow, does not answer Expo-vs-web |
+| 2 | **Cloud dev environment** (GitHub Codespaces — repo is already on GitHub): install and dev server in a cloud VM, port forwarded to the PC's browser | nothing | yes (forwarded HTTPS address) | Real toolchain, fully off the PC. Free monthly quota for personal accounts *(general knowledge — check current limits)*. Passkey binds to the forwarded host name → throwaway |
+| 3 | **Build on the host** (Vercel): push → host installs and builds → test on its HTTPS address | nothing | yes, and on the phone | Works, but every change is push + build, and nothing can be run or tested before pushing. Use one stable project address — per-deployment preview addresses each get their own passkeys. No secrets in the build environment |
+| 4 | **Local container** (Docker / dev container), browser on Windows through forwarded `localhost` | Docker Desktop (needs WSL 2) | yes | Good isolation if only the project folder is mounted. Plain WSL 2 is weaker: it can see the Windows drives by default *(general knowledge)* |
+| 5 | **Windows Sandbox** | a Windows feature | no | The sandbox is not `localhost` for the host browser and has no Windows Hello inside **(unverified)** → poor fit |
+| 6 | **Directly on the PC**, hardened | pnpm + packages | yes | Fastest loop, least isolation |
+
+- Hardening wherever an install runs (2, 3, 4, 6): pnpm ≥ 10 — dependency install scripts are off by default and need an allow-list; `minimumReleaseAge` so freshly published versions are skipped; exact versions, committed lock file, frozen install; fewest packages (plain Vite pulls far fewer than Expo) ([pnpm](https://pnpm.io/supply-chain-security), [Socket](https://socket.dev/blog/pnpm-10-0-0-blocks-lifecycle-scripts-by-default))
+- "Test only once deployed" (3) is safe for the PC but slow and blind; (2) gives the same safety with a normal edit-run loop
+- **Recommended order:** step A check page (no third-party code) → spike in mode 1 → if the kit will not load that way, mode 2 → UI work stays in mode 2, with mode 3 for the shared demo link. Mode 6 only if the owner chooses it
+- Owner mentioned **Vercel** as host (2026-12-20). It can serve the page and the small `/sponsor` function from one project, so it can replace Cloudflare Workers for the demo — to confirm at step 0
+
 ## Minimal backend (one small worker, stateless)
 
 - `/sponsor` — takes the user-signed auth entries, simulates, caps the fee, submits through the hosted OpenZeppelin Channels relayer on testnet, or from our own funded testnet account. Start from the kit's reference `relayer-proxy`
@@ -90,7 +129,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 - `/faucet` — only for the test stablecoin: mints a fixed amount to a wallet address, rate-limited (dropped if the stablecoin is cut)
 - `/config` — contract IDs, WASM hashes, network passphrase, minimum app version
 - No user database. Secrets (relayer key, faucet key) only in the host's secret store
-- Host: Cloudflare Workers recommended (free tier is enough for a demo) — needs an account created by the owner
+- Host: Cloudflare Workers recommended (free tier is enough for a demo) — needs an account created by the owner. Vercel is an equal alternative the owner has mentioned (page + function in one project)
 
 ## Chain pieces
 
@@ -103,7 +142,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 ## Work order (dates added once the deadline is known)
 
 0. Read the rules; owner lifts "no installs" for the listed tools; create host account
-1. **Spike (1 day):** bare page → passkey → smart account → sponsored transfer on testnet. Decides Expo-web vs plain web
+1. **Spike (1 day):** step A, passkey check page with no third-party code → bare page → passkey → smart account → sponsored transfer on testnet, first in browser-only mode (see "The spike on this machine"). Expo-web vs plain web is then decided in an isolated environment
 2. **Core:** build → simulate → decode → preview pipeline; send / receive; faucet; balances
 3. **Edge:** external XDR + risk rules; spending limit; recovery signer + lock-out guard
 4. **Shell:** brand (`brand/`, `10-brand.md`), wallet sheet, About, disclaimers; UI/UX top picks from `11-ui-ux.md`
@@ -118,6 +157,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 - Backend: `wrangler` as a project dev-dependency (not global)
 - **Not** needed for the web demo: Android Studio, Xcode / a Mac, Rust, `stellar-cli` (unless we deploy the policy ourselves), EAS
 - Exact commands are given when the owner says installs are allowed
+- Step A (check page) and a browser-only spike need **none** of the above; a cloud dev environment needs none on the PC
 
 ## After the hackathon
 

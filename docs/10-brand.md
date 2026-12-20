@@ -87,7 +87,7 @@ Honest limits:
 
 ## Next
 
-- Owner feedback on the direction (bird read vs chevron read, wordmark weight)
+- **Decided 2026-12-20: the owner keeps the v1 logo as it is.** Six alternative symbols were drawn the same day and set aside; their boards remain on the design canvas (row "Symbol options, round 2"), nothing from them is in the repo
 - Trademark / name check before mainnet (`08-open-topics.md`)
 - PNG and store assets, splash screen, motion (the two birds sliding in is a natural loading animation)
 - Semantic colours, spacing scale and components → design system for `packages/ui`
