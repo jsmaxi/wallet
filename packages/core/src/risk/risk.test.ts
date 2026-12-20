@@ -64,6 +64,7 @@ test('the recipient kinds map to the right level', () => {
   assert.deepEqual(codes({ recipient: 'contract' }), ['caution:recipient-unknown-contract']);
   assert.deepEqual(codes({ recipient: 'missing-contract' }), ['caution:recipient-nothing-there']);
   assert.deepEqual(codes({ recipient: 'missing-account' }), ['caution:recipient-new-account']);
+  assert.deepEqual(codes({ recipient: 'memo-account' }), ['block:recipient-needs-memo']);
   assert.deepEqual(codes({ recipient: 'unknown' }), ['caution:recipient-not-checked']);
 });
 

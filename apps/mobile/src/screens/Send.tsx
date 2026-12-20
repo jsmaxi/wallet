@@ -1,0 +1,302 @@
+// Send: who to pay, how much, a review built from the network's preview, the passkey, the result.
+// The screen only shows what the engine's pipeline produced. It decides nothing about the payment itself.
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Linking } from 'react-native';
+import {
+  TESTNET, checkAmount, checkRecipient, explorerLink, formatUnits, inGroups, nativeToken, parseAddress, truncateMiddle, wholeBalanceText, worstLevel,
+} from '@jayx/core';
+import type { Pipeline, PipelineState, RecipientKind, Wallet } from '@jayx/core';
+import { lastPasskeyRequestAt, paidAddresses, pipelineOf } from '../wallet';
+import { useBalances } from '../useBalances';
+import {
+  Amount, Button, Card, Check, ErrorNotice, Field, Heading, Hint, Mono, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
+} from '../ui';
+
+const IDLE: PipelineState = { phase: 'idle', prepared: null, result: null, error: null, refreshed: false };
+
+const RECIPIENT: Record<RecipientKind, string> = {
+  'account': 'An existing account',
+  'missing-account': 'An account that does not exist yet',
+  'memo-account': 'An account that needs a memo with every payment',
+  'wallet': 'A smart wallet of the kind this app creates',
+  'token': 'A token contract',
+  'contract': 'A contract the wallet does not recognise',
+  'missing-contract': 'A contract address with nothing at it yet',
+  'unknown': 'Could not be checked',
+};
+
+type Step = 'recipient' | 'amount' | 'payment';
+
+const token = nativeToken(TESTNET);
+const nowMs = (): number => globalThis.performance.now();
+
+export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void }) {
+  const [step, setStep] = useState<Step>('recipient');
+  const [to, setTo] = useState('');
+  const [amount, setAmount] = useState('');
+  const [pasteNote, setPasteNote] = useState('');
+  const [secretNote, setSecretNote] = useState('');
+  const [read, setRead] = useState(false);
+  const [details, setDetails] = useState(false);
+  const [timing, setTiming] = useState<{ prepareMs: number | null; promptMs: number | null }>({ prepareMs: null, promptMs: null });
+  const [recent] = useState(() => paidAddresses(wallet.address).slice(0, 4));
+
+  // One pipeline for as long as this screen is open.
+  const [pipeline, setPipeline] = useState<Pipeline | null>(null);
+  useEffect(() => {
+    const made = pipelineOf(wallet.address);
+    setPipeline(made);
+    return () => { made.dispose(); setPipeline(null); };
+  }, [wallet.address]);
+  const subscribe = useCallback((listener: () => void) => (pipeline ? pipeline.subscribe(listener) : () => {}), [pipeline]);
+  const getState = useCallback(() => (pipeline ? pipeline.getState() : IDLE), [pipeline]);
+  const state = useSyncExternalStore(subscribe, getState, getState);
+
+  const { funds } = useBalances(wallet.address);
+  const held = funds.status === 'ready' ? funds.items.find((item) => item.token.contract === token.contract)?.units ?? null : null;
+
+  const recipient = checkRecipient(to, wallet.address);
+  const amountCheck = checkAmount(amount, token, held);
+  const prepared = state.prepared;
+  const busy = state.phase === 'signing' || state.phase === 'submitting';
+  const worst = prepared ? worstLevel(prepared.risks) : null;
+
+  // How long Prepare took, from the press to "ready".
+  const prepareStarted = useRef<number | null>(null);
+  useEffect(() => {
+    if (state.phase === 'ready' && prepareStarted.current !== null) {
+      const took = nowMs() - prepareStarted.current;
+      prepareStarted.current = null;
+      setTiming((old) => ({ ...old, prepareMs: took }));
+    }
+  }, [state.phase]);
+
+  // A secret key must never stay on the screen or in memory: the field is emptied at once.
+  function onRecipientText(text: string) {
+    const parsed = parseAddress(text);
+    if (!parsed.ok && parsed.problem === 'secret-key') {
+      setTo('');
+      setSecretNote(`${parsed.message} The field was emptied.`);
+    } else {
+      setTo(text);
+      if (text.trim() !== '') setSecretNote('');
+    }
+    setPasteNote('');
+  }
+
+  async function paste() {
+    try {
+      const text: unknown = await (globalThis as any).navigator.clipboard.readText();
+      onRecipientText(typeof text === 'string' ? text.trim() : '');
+    } catch {
+      setPasteNote('The clipboard could not be read. Paste into the field instead.');
+    }
+  }
+
+  function onReview() {
+    if (!pipeline || !recipient.ok || !amountCheck.ok) return;
+    prepareStarted.current = nowMs();
+    setTiming({ prepareMs: null, promptMs: null });
+    setDetails(false);
+    setRead(false); // a new review starts unread
+    setStep('payment');
+    void pipeline.prepare({ token, to: recipient.address, units: amountCheck.units });
+  }
+
+  function onConfirm() {
+    if (!pipeline) return;
+    const before = lastPasskeyRequestAt();
+    const pressedAt = nowMs();
+    // Nothing may run between the press and this call: it opens the device prompt.
+    void pipeline.confirm();
+    const requestedAt = lastPasskeyRequestAt();
+    if (requestedAt !== null && requestedAt !== before) setTiming((old) => ({ ...old, promptMs: requestedAt - pressedAt }));
+  }
+
+  function change() {
+    pipeline?.reset();
+    setStep('amount');
+  }
+
+  function another() {
+    pipeline?.reset();
+    setTo('');
+    setAmount('');
+    setTiming({ prepareMs: null, promptMs: null });
+    setStep('recipient');
+  }
+
+  if (step === 'recipient') {
+    return (
+      <Screen>
+        <Title>Send</Title>
+        <Hint>Step 1 of 3. Who to pay.</Hint>
+        <Card>
+          <Field label="Recipient address" value={to} onChangeText={onRecipientText} placeholder="G… or C…" tall />
+          <TextButton label="Paste from the clipboard" onPress={() => void paste()} />
+          {pasteNote ? <Hint>{pasteNote}</Hint> : null}
+          {secretNote ? <Problem>{secretNote}</Problem> : null}
+          {!recipient.ok && recipient.problem !== 'empty' ? <Problem>{recipient.message}</Problem> : null}
+          {recipient.ok ? (
+            <>
+              <Hint>{recipient.kind === 'account' ? 'An account address.' : 'A contract address: a smart wallet or another contract.'} Compare the start and the end with what you were given.</Hint>
+              <Mono>{inGroups(recipient.address).join(' ')}</Mono>
+            </>
+          ) : null}
+          <Button label="Continue" kind="primary" disabled={!recipient.ok} onPress={() => setStep('amount')} />
+          <Button label="Cancel" kind="quiet" onPress={onClose} />
+        </Card>
+        {recent.length > 0 ? (
+          <Card>
+            <Heading>Paid before</Heading>
+            <Hint>Addresses this wallet has paid from this browser, the latest first.</Hint>
+            {recent.map((address) => (
+              <TextButton key={address} label={truncateMiddle(address, 8, 8)} onPress={() => onRecipientText(address)} />
+            ))}
+          </Card>
+        ) : null}
+      </Screen>
+    );
+  }
+
+  if (step === 'amount') {
+    return (
+      <Screen>
+        <Title>Send</Title>
+        <Hint>Step 2 of 3. How much.</Hint>
+        <Card>
+          <Row label="TO">{recipient.ok ? truncateMiddle(recipient.address, 6, 6) : ''}</Row>
+          <TextButton label="Change the recipient" onPress={() => setStep('recipient')} />
+          <Field label={`Amount in ${token.symbol}`} value={amount} onChangeText={setAmount} placeholder="0" decimal big />
+          <Hint>
+            {held === null
+              ? (funds.error ? 'The balance could not be read. The amount is checked again in the next step.' : 'Reading the balance.')
+              : `Available: ${formatUnits(held, token.decimals)} ${token.symbol}. The network fee is paid for you.`}
+          </Hint>
+          {held !== null && held > 0n ? <TextButton label="Use the whole balance" onPress={() => setAmount(wholeBalanceText(held, token))} /> : null}
+          {!amountCheck.ok && amountCheck.problem !== 'empty' ? <Problem>{amountCheck.message}</Problem> : null}
+          <Button label="Review" kind="primary" disabled={!recipient.ok || !amountCheck.ok || !pipeline} onPress={onReview} />
+          <Button label="Cancel" kind="quiet" onPress={onClose} />
+        </Card>
+      </Screen>
+    );
+  }
+
+  // The payment itself: being prepared, ready for review, being signed and sent, done, or failed.
+  if (state.phase === 'done' && state.result && prepared) {
+    const hash = state.result.hash;
+    return (
+      <Screen>
+        <Title>Sent</Title>
+        <Amount value={formatUnits(prepared.intent.units, prepared.intent.token.decimals)} unit={prepared.intent.token.symbol} />
+        <Hint>Confirmed on the test network in ledger {state.result.ledger}.</Hint>
+        <Card>
+          <Row label="TO">{truncateMiddle(prepared.intent.to, 6, 6)}</Row>
+          <Mono>{inGroups(prepared.intent.to).join(' ')}</Mono>
+          <Row label="NETWORK FEE">Free for you</Row>
+          <Button label="Done" kind="primary" onPress={onClose} />
+          <Button label="View on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'tx', hash))} />
+          <Button label="Send another" kind="quiet" onPress={another} />
+          <TextButton label={details ? 'Hide details' : 'Details'} onPress={() => setDetails(!details)} />
+          {details ? (
+            <>
+              <Row label="TRANSACTION">{truncateMiddle(hash, 8, 8)}</Row>
+              {timing.prepareMs !== null ? <Hint>Preparing took {(timing.prepareMs / 1000).toFixed(1)} seconds.</Hint> : null}
+              {timing.promptMs !== null ? <Hint>The passkey request reached the browser {timing.promptMs.toFixed(1)} ms after the press.</Hint> : null}
+            </>
+          ) : null}
+        </Card>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <Title>{state.phase === 'failed' ? 'Not sent' : 'Review'}</Title>
+      {state.phase === 'failed' ? null : <Hint>Step 3 of 3. Check it, then confirm with your passkey.</Hint>}
+
+      {state.error ? <ErrorNotice error={state.error} /> : null}
+      {state.refreshed ? <Notice>The review was out of date and has been prepared again. Check it and confirm once more.</Notice> : null}
+
+      {state.phase === 'preparing' || state.phase === 'idle' ? (
+        <Card>
+          <Progress>Asking the network what this payment would do. This takes a few seconds.</Progress>
+        </Card>
+      ) : null}
+
+      {state.phase === 'failed' ? (
+        <Card>
+          {state.error?.kind === 'not-confirmed' ? (
+            <>
+              <Hint>Look at the wallet's latest activity before you send this again. If the payment is listed there, it went through.</Hint>
+              <Button label="View the wallet on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))} />
+            </>
+          ) : null}
+          {state.error?.safeToRetry ? (
+            <Button label="Try again" kind="primary" disabled={!recipient.ok || !amountCheck.ok} onPress={onReview} />
+          ) : null}
+          <Button label="Change the payment" kind={state.error?.kind === 'not-confirmed' || state.error?.safeToRetry ? 'secondary' : 'primary'} onPress={change} />
+          <Button label="Back to the wallet" kind="quiet" onPress={onClose} />
+        </Card>
+      ) : null}
+
+      {prepared && (state.phase === 'ready' || busy) ? (
+        <>
+          {prepared.summary.transfer ? (
+            <>
+              <Hint>YOU SEND</Hint>
+              <Amount
+                value={formatUnits(prepared.summary.transfer.units, prepared.summary.transfer.token?.decimals ?? 0)}
+                unit={prepared.summary.transfer.token?.symbol ?? 'units of an unlisted token'}
+              />
+            </>
+          ) : null}
+          <Card>
+            {prepared.summary.transfer ? (
+              <>
+                <Row label="TO">{truncateMiddle(prepared.summary.transfer.to, 6, 6)}</Row>
+                <Mono>{inGroups(prepared.summary.transfer.to).join(' ')}</Mono>
+              </>
+            ) : (
+              <Row label="WHAT IT DOES">The wallet cannot explain this transaction.</Row>
+            )}
+            <Row label="RECIPIENT IS">{RECIPIENT[prepared.recipient]}</Row>
+            <Row label="NETWORK FEE">Free for you</Row>
+            <Hint>These figures come from the network's own preview of the transaction, not from what was typed.</Hint>
+            <TextButton label={details ? 'Hide details' : 'Details'} onPress={() => setDetails(!details)} />
+            {details ? (
+              <>
+                <Row label="YOUR PASSKEY APPROVES">{prepared.summary.approvals.length > 0 ? prepared.summary.approvals.join('\n') : 'Nothing'}</Row>
+                <Row label="FEE PAID BY">
+                  The {prepared.feePaidBy === 'development' ? 'test fee account' : 'sponsor'}, about {formatUnits(prepared.resourceFee, token.decimals)} {token.symbol}
+                </Row>
+                <Row label="SIGNATURE VALID UNTIL">Ledger {prepared.expiresAtLedger}, about five minutes after the review was made</Row>
+              </>
+            ) : null}
+          </Card>
+
+          {prepared.risks.map((risk) => <RiskNote key={risk.code} risk={risk} />)}
+
+          <Card>
+            {prepared.blocked ? (
+              <Hint>This payment cannot be confirmed. Change it or go back.</Hint>
+            ) : (
+              <>
+                {worst === 'caution' ? (
+                  <Check label="I have read the cautions and checked the address." checked={read} onChange={setRead} disabled={busy} />
+                ) : null}
+                {state.phase === 'ready' ? (
+                  <Button label="Confirm with passkey" kind="primary" disabled={worst === 'caution' && !read} onPress={onConfirm} />
+                ) : null}
+              </>
+            )}
+            {state.phase === 'signing' ? <Progress>Waiting for your device.</Progress> : null}
+            {state.phase === 'submitting' ? <Progress>Signed. Sending to the network. This takes a few seconds. Keep this page open.</Progress> : null}
+            <Button label="Change the payment" kind={prepared.blocked ? 'primary' : 'secondary'} disabled={busy} onPress={change} />
+            <Button label="Cancel" kind="quiet" disabled={busy} onPress={onClose} />
+          </Card>
+        </>
+      ) : null}
+    </Screen>
+  );
+}

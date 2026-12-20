@@ -12,6 +12,24 @@ import type {
 /** An error with a name the engine's error explainer recognises. */
 const named = (name: string, message: string): Error => Object.assign(new Error(message), { name });
 
+const BUSY = /queue full|retry later|too many requests|rate limit/i;
+
+/**
+ * The public test network sometimes answers "busy, retry later" to a read or a preview.
+ * Such a call changed nothing, so it is simply made again: two more tries, a little apart.
+ */
+export async function retryWhenBusy<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      const busy = BUSY.test(String((error as { message?: unknown } | null)?.message ?? error));
+      if (!busy || attempt >= 2) throw error;
+      await new Promise((resolve) => { setTimeout(resolve, 700 * (attempt + 1)); });
+    }
+  }
+}
+
 let server: rpc.Server | undefined;
 const rpcServer = (): rpc.Server => (server ??= new rpc.Server(TESTNET.rpcUrl));
 
@@ -103,7 +121,7 @@ export async function tokenBalance(tokenContract: string, owner: string): Promis
     .addOperation(new Contract(tokenContract).call('balance', Address.fromString(owner).toScVal()))
     .setTimeout(30)
     .build();
-  const simulation = await rpcServer().simulateTransaction(transaction);
+  const simulation = await retryWhenBusy(() => rpcServer().simulateTransaction(transaction));
   if (rpc.Api.isSimulationError(simulation)) throw new Error(`The balance could not be read: ${simulation.error}`);
   const value = simulation.result?.retval;
   if (!value) throw new Error('The balance could not be read: the network returned no value.');
@@ -252,7 +270,7 @@ export async function buildTransfer(tokenContract: string, from: string, to: str
     functionName: 'transfer',
     args: [Address.fromString(from).toScVal(), Address.fromString(to).toScVal(), nativeToScVal(units, { type: 'i128' })],
   }));
-  const transaction = await contract.AssembledTransaction.buildWithOp(
+  const transaction = await retryWhenBusy(() => contract.AssembledTransaction.buildWithOp(
     Operation.invokeHostFunction({ func, auth: [] }),
     {
       contractId: tokenContract,
@@ -262,7 +280,7 @@ export async function buildTransfer(tokenContract: string, from: string, to: str
       method: 'transfer',
       parseResultXdr: (value: xdr.ScVal) => value as unknown,
     },
-  );
+  ));
   const simulation = transaction.simulation;
   if (!simulation) throw named('SimulationFailed', 'The network returned no preview.');
   if (rpc.Api.isSimulationError(simulation)) throw named('SimulationFailed', simulation.error);
@@ -296,9 +314,25 @@ export function signedCall(transaction: BuiltTransfer['transaction']): HostCall 
 }
 
 /** What is at an address. Never throws: an address that cannot be checked is 'unknown'. */
+/**
+ * Does this account ask for a memo with every payment? Exchanges mark their accounts this way
+ * with a data entry named "config.memo_required" (SEP-29). Any such entry counts, whatever its value.
+ */
+async function asksForMemo(address: string): Promise<boolean> {
+  const key = xdr.LedgerKey.data(new xdr.LedgerKeyData({
+    accountId: Keypair.fromPublicKey(address).xdrAccountId(),
+    dataName: 'config.memo_required',
+  }));
+  const found = await rpcServer().getLedgerEntries(key);
+  return found.entries.length > 0;
+}
+
 export async function describeRecipient(address: string): Promise<RecipientKind> {
   try {
-    if (address.startsWith('G')) return (await accountExists(address)) ? 'account' : 'missing-account';
+    if (address.startsWith('G')) {
+      const [exists, memo] = await Promise.all([accountExists(address), asksForMemo(address)]);
+      return !exists ? 'missing-account' : memo ? 'memo-account' : 'account';
+    }
     if (TESTNET.tokens.some((token) => token.contract === address)) return 'token';
     let entry: Awaited<ReturnType<rpc.Server['getContractData']>>;
     try {

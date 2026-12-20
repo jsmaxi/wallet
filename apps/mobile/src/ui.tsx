@@ -102,19 +102,48 @@ export function Progress({ children }: { children: ReactNode }) {
 /** A labelled text field. */
 export function Field(props: {
   label: string; value: string; onChangeText: (text: string) => void;
-  placeholder?: string; tall?: boolean; decimal?: boolean; disabled?: boolean;
+  placeholder?: string; tall?: boolean; decimal?: boolean; big?: boolean; disabled?: boolean;
 }) {
   return (
     <View>
       <Text style={styles.fieldLabel}>{props.label}</Text>
       <TextInput
-        style={[styles.field, props.tall ? styles.fieldTall : null, props.disabled ? styles.fieldOff : null]}
+        style={[styles.field, props.tall ? styles.fieldTall : null, props.big ? styles.fieldBig : null, props.disabled ? styles.fieldOff : null]}
         value={props.value} onChangeText={props.onChangeText} editable={!props.disabled}
         placeholder={props.placeholder} placeholderTextColor={colors.dim} accessibilityLabel={props.label}
         autoCapitalize={props.decimal ? 'none' : 'characters'} autoCorrect={false} spellCheck={false}
         inputMode={props.decimal ? 'decimal' : 'text'} multiline={props.tall}
       />
     </View>
+  );
+}
+
+/** A small action that sits next to other content: paste, change, details. */
+export function TextButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.link, disabled && styles.buttonOff]}>
+      <Text style={styles.linkText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Says why what was typed cannot be used. */
+export function Problem({ children }: { children: ReactNode }) {
+  return <Text style={styles.problem} accessibilityLiveRegion="polite">{children}</Text>;
+}
+
+/** A statement the person ticks to say they have read it. */
+export function Check({ label, checked, onChange, disabled = false }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} disabled={disabled}
+      onPress={() => onChange(!checked)} style={[styles.check, disabled && styles.buttonOff]}
+    >
+      <View style={[styles.checkBox, checked && styles.checkBoxOn]}>
+        <Text style={styles.checkMark}>{checked ? '\u2713' : ''}</Text>
+      </View>
+      <Text style={styles.checkLabel}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -194,7 +223,14 @@ const styles = StyleSheet.create({
   fieldLabel: { color: colors.soft, fontSize: 13, fontWeight: '600', marginTop: 14 },
   field: { color: colors.text, backgroundColor: colors.ink, borderColor: colors.field, borderWidth: 1, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 12, marginTop: 6, fontSize: 16, minHeight: 48 },
   fieldTall: { minHeight: 96 },
+  fieldBig: { fontSize: 28, fontWeight: '700', paddingVertical: 14 },
   fieldOff: { opacity: 0.6 },
+  problem: { color: colors.bad, fontSize: 14, lineHeight: 20, marginTop: 8 },
+  check: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginTop: 12 },
+  checkBox: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: colors.soft, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  checkBoxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  checkMark: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', lineHeight: 20 },
+  checkLabel: { color: colors.text, fontSize: 15, lineHeight: 21, flex: 1 },
   row: { marginTop: 12 },
   rowLabel: { color: colors.faint, fontSize: 12, fontWeight: '600', letterSpacing: 0.6 },
   rowValue: { color: colors.text, fontSize: 16, marginTop: 2 },

@@ -90,6 +90,7 @@ test('named failures from the payment path are told apart', () => {
   const kind = (name: string) => explainError(Object.assign(new Error('x'), { name })).kind;
   assert.equal(kind('OwnAddress'), 'own-address');
   assert.equal(kind('NotEnoughFunds'), 'not-enough-funds');
+  assert.equal(kind('AccountNotOpened'), 'account-not-opened');
   assert.equal(kind('SimulationFailed'), 'would-fail');
   assert.equal(kind('TransactionFailed'), 'failed-on-network');
   assert.equal(kind('OutcomeUnknown'), 'not-confirmed');
@@ -99,7 +100,7 @@ test('only an unconfirmed transaction is described as possibly still going throu
   const unconfirmed = explainError(Object.assign(new Error('x'), { name: 'OutcomeUnknown' }));
   assert.equal(unconfirmed.safeToRetry, false);
   assert.match(unconfirmed.action, /may still go through/);
-  for (const name of ['OwnAddress', 'NotEnoughFunds', 'SimulationFailed']) {
+  for (const name of ['OwnAddress', 'NotEnoughFunds', 'AccountNotOpened', 'SimulationFailed']) {
     assert.match(explainError(Object.assign(new Error('x'), { name })).action, /Nothing was sent/);
   }
   assert.match(explainError(Object.assign(new Error('x'), { name: 'TransactionFailed' })).action, /Nothing was moved/);
@@ -115,4 +116,14 @@ test('a closed prompt and a refused prompt are told apart, also when their brows
   // A library that wraps the error keeps the wording but not the name.
   assert.equal(explainError(named('SmartAccountError', `The device prompt was closed: ${wording}`, 5002)).kind, 'prompt-cancelled');
   assert.equal(explainError(named('SmartAccountError', `The device prompt was refused by the browser: ${wording}`, 5002)).kind, 'prompt-blocked');
+});
+
+test('a busy network is not an unknown error, and trying again is safe', () => {
+  const busy = explainError(Object.assign(new Error('preflight queue full; retry later'), { code: -32004 }));
+  assert.equal(busy.kind, 'network-busy');
+  assert.equal(busy.safeToRetry, true);
+  assert.match(busy.action, /Nothing was sent/);
+  assert.equal(explainError(new Error('429 Too Many Requests')).kind, 'network-busy');
+  // A faucet that is rate limited stays a faucet problem.
+  assert.equal(explainError(new Error('The test faucet answered 429: rate limit')).kind, 'faucet');
 });

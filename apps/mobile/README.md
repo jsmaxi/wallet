@@ -41,12 +41,16 @@ The tests and the type check also run on GitHub for every push and pull request 
 8. **Compare with the explorer.** Press "View on the explorer". The XLM balance there should be the same
 9. **Reload the page.** The balance is read again and shows the same figure
 10. **Get test funds a second time.** The balance reads 2,000.00 XLM
-11. **Payment check, prepare.** On Home press "Payment check". Paste an address (a second wallet of yours, or any `G` account you know exists), type a small amount and press Prepare. No device prompt appears. After a few seconds the review shows the amount, the address and "Nothing unusual found" or a note about a first payment
-12. **Payment check, confirm.** Press "Confirm with passkey". The device prompt should open at once. After a few seconds the screen says "Confirmed". Under Measurements, the passkey request should be a few milliseconds after the press
-13. **Close the prompt on purpose.** Prepare again, press Confirm and close the device prompt. The page says nothing was sent and gets ready again. Confirm once more and let it through
-14. **Balance.** Back on Home the balance is lower by exactly what you sent. The wallet paid no fee
-15. **A wrong recipient.** Paste the XLM token's own address, `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`. The review says STOP and Confirm stays off
-16. **Your own address.** Paste the address of the wallet you are signed in to. The page says it is your own wallet's address and nothing is prepared
+11. **Send to an account.** On Home press Send. Paste a `G` address that exists, press Continue, type a small amount and press Review. No device prompt appears. After a few seconds the review shows the amount, the address and "An existing account"
+12. **Confirm.** Press "Confirm with passkey". The device prompt should open at once. After a few seconds the screen says "Sent". Press Done. The balance is lower by exactly what you sent, so the wallet paid no fee
+13. **Send to a smart wallet.** Create a second wallet, copy its `C` address, sign back in to the first and send to it. The review says "A smart wallet of the kind this app creates"
+14. **Close the prompt on purpose.** On the review press Confirm and close the device prompt. The page says nothing was sent and gets ready again. Confirm once more and let it through
+15. **Lose focus on purpose.** On the review, click into another window so that the browser is no longer in front, come back and press Confirm. If the browser refuses the prompt, the page says so and gets ready again. If the prompt simply opens, that is fine too
+16. **An account that does not exist.** Send 0.5 XLM to a `G` address nobody has used. The page says the amount is too small to open the account. Change it to 1.5 XLM. The review shows a caution, and Confirm stays off until you tick the box
+17. **A wrong recipient.** Paste the XLM token's own address, `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`. The review says STOP and there is no Confirm button
+18. **Your own address and a secret key.** Paste the address of the wallet you are signed in to: the page says so and Continue stays off. Paste any text starting with `S` that is a secret key of a throwaway test account: the field is emptied and a warning appears
+19. **The whole balance.** On the amount step press "Use the whole balance" and Review. The review shows a caution that nothing will be left. You do not need to confirm it
+20. **On a phone-sized window.** Make the browser window narrow or use a phone. Nothing should need sideways scrolling
 
 If a step fails, press **Details** in the message and copy the text.
 
@@ -54,7 +58,10 @@ Good to know:
 
 - A passkey belongs to the site address it was made on. A new cloud environment has a new address, so wallets made on the old one do not show up there
 - The public faucet cannot pay a wallet directly. The page makes a throwaway account, lets the faucet fund it and passes 1,000 test XLM on. Its key is not kept
-- The payment check is a test screen. It sends real test XLM. The proper send screens replace it later
+- Send moves real test XLM. It has no value
+- An account address (`G`) that nobody has used does not exist yet. A first payment of at least 1 XLM opens it
+- An account that asks for a memo with every payment, as exchanges do, is refused for now. The wallet cannot add a memo yet
+- The public test network sometimes answers that it is busy. The app tries again by itself and says so if that does not help
 - If the faucet refuses, wait a minute and press the button again. It limits how often it pays
 - Network fees are paid by a throwaway test account that the page makes for itself. Its key stays in the browser and is worth nothing
 - Wallets live on the test network, which is reset from time to time

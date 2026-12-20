@@ -1,8 +1,9 @@
 // Payments, as the engine's pipeline wants them: prepare everything, then sign in one step.
 // This file joins the two adapters. It imports neither the SDK nor the smart-account library.
-import type { TransferPort } from '@jayx/core';
+import { ACCOUNT_OPENING_UNITS } from '@jayx/core';
+import type { RecipientKind, TransferPort } from '@jayx/core';
 import type { ArmedSignature, PasskeySigner } from './kitAccount';
-import { buildTransfer, describeRecipient, signedCall } from './stellar';
+import { buildTransfer, describeRecipient, retryWhenBusy, signedCall } from './stellar';
 import type { BuiltTransfer } from './stellar';
 
 /**
@@ -17,12 +18,26 @@ export function createTransfers(signer: PasskeySigner): TransferPort {
 
   return {
     async prepare(from, intent) {
-      const [built, recipient] = await Promise.all([
+      const [preview, described] = await Promise.allSettled([
         buildTransfer(intent.token.contract, from, intent.to, intent.units),
         describeRecipient(intent.to),
       ]);
+      const recipient: RecipientKind = described.status === 'fulfilled' ? described.value : 'unknown';
+      if (preview.status === 'rejected') {
+        const failure = preview.reason as { name?: unknown; message?: unknown } | null;
+        // XLM to an account that was never opened only works when the amount covers the account's minimum.
+        if (failure?.name === 'SimulationFailed' && recipient === 'missing-account' && intent.token.native && intent.units < ACCOUNT_OPENING_UNITS) {
+          throw Object.assign(
+            new Error(`The account does not exist and the amount is below the minimum that opens one: ${String(failure.message ?? '')}`),
+            { name: 'AccountNotOpened' },
+          );
+        }
+        throw preview.reason;
+      }
+      const built = preview.value;
       const expiresAtLedger = built.record.latestLedger + SIGNATURE_LEDGERS;
-      const armed = await signer.arm(built.transaction, expiresAtLedger);
+      // Getting the signature ready reads the wallet's rules from the network. Nothing is signed yet, so it can be retried.
+      const armed = await retryWhenBusy(() => signer.arm(built.transaction, expiresAtLedger));
       const handle = `payment-${++count}`;
       open.set(handle, { armed, built });
       return { handle, simulation: built.record, expiresAtLedger, recipient };

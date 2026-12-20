@@ -33,6 +33,9 @@ function paidList(wallet: string): string[] {
   }
 }
 
+/** Addresses this wallet has paid from this browser, the latest first. */
+export const paidAddresses = (address: string): string[] => paidList(address).reverse();
+
 /** A payment pipeline for one wallet. Whoever makes it disposes of it. */
 export function pipelineOf(address: string): Pipeline {
   return createPipeline({

@@ -3,14 +3,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { session } from './src/wallet';
 import { BuildCheck } from './src/screens/BuildCheck';
 import { Home } from './src/screens/Home';
-import { PaymentCheck } from './src/screens/PaymentCheck';
+import { Send } from './src/screens/Send';
 import { Welcome } from './src/screens/Welcome';
 import { Progress, Screen, Title } from './src/ui';
 
 export default function App() {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const [showBuildCheck, setShowBuildCheck] = useState(false);
-  const [showPaymentCheck, setShowPaymentCheck] = useState(false);
+  const [showSend, setShowSend] = useState(false);
 
   useEffect(() => { void session.start(); }, []);
 
@@ -24,8 +24,8 @@ export default function App() {
     );
   }
   if (state.status === 'signed-in' && state.wallet) {
-    if (showPaymentCheck) return <PaymentCheck wallet={state.wallet} onClose={() => setShowPaymentCheck(false)} />;
-    return <Home state={state} wallet={state.wallet} onPaymentCheck={() => setShowPaymentCheck(true)} />;
+    if (showSend) return <Send wallet={state.wallet} onClose={() => setShowSend(false)} />;
+    return <Home state={state} wallet={state.wallet} onSend={() => setShowSend(true)} />;
   }
   return <Welcome state={state} onBuildCheck={() => setShowBuildCheck(true)} />;
 }

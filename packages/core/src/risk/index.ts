@@ -12,7 +12,7 @@ export type Risk = {
     | 'does-not-match' | 'unverified' | 'own-address' | 'not-enough'
     | 'whole-balance' | 'most-of-balance'
     | 'recipient-is-token' | 'recipient-unknown-contract' | 'recipient-nothing-there'
-    | 'recipient-new-account' | 'recipient-not-checked' | 'first-time';
+    | 'recipient-new-account' | 'recipient-needs-memo' | 'recipient-not-checked' | 'first-time';
   level: RiskLevel;
   title: string;
   detail: string;
@@ -81,8 +81,12 @@ export function assessTransfer(input: RiskInput): Risk[] {
         'The funds will wait there. Only the party who can create a wallet at exactly this address will be able to use them.');
       break;
     case 'missing-account':
-      add('recipient-new-account', 'caution', 'This account does not exist on the network yet.',
-        'Check the address. A payment to an account that was never opened can fail.');
+      add('recipient-new-account', 'caution', 'This account does not exist yet. This payment will open it.',
+        'Nobody has used this address before. If it is mistyped, the funds go to an account that no one may hold the key to. Check it with the recipient.');
+      break;
+    case 'memo-account':
+      add('recipient-needs-memo', 'block', 'This account needs a memo with every payment.',
+        'Exchanges and similar services use the memo to tell whose payment it is. This wallet cannot add a memo yet, so the payment could not be credited to you.');
       break;
     case 'unknown':
       add('recipient-not-checked', 'caution', 'The recipient could not be checked.',

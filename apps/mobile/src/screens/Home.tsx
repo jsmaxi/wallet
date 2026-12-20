@@ -1,39 +1,18 @@
 // Signed in: the balance, test funds, the wallet's address and the way out.
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { Linking } from 'react-native';
 import { TESTNET, explorerLink, formatUnits, inGroups, truncateMiddle } from '@jayx/core';
-import type { Balances, BalancesState, SessionState, Wallet } from '@jayx/core';
-import { TEST_FUNDS_XLM, balancesOf, session } from '../wallet';
+import type { SessionState, Wallet } from '@jayx/core';
+import { TEST_FUNDS_XLM, session } from '../wallet';
+import { useBalances } from '../useBalances';
 import { Amount, Button, Card, ErrorNotice, Heading, Hint, Mono, Notice, Placeholder, Progress, Screen, Title } from '../ui';
-
-const NOT_READ_YET: BalancesState = {
-  status: 'loading', items: [], updatedAt: null, refreshing: false, error: null, funding: 'idle', fundingError: null, arrived: null,
-};
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-export function Home({ state, wallet, onPaymentCheck }: { state: SessionState; wallet: Wallet; onPaymentCheck: () => void }) {
+export function Home({ state, wallet, onSend }: { state: SessionState; wallet: Wallet; onSend: () => void }) {
   const [note, setNote] = useState('');
 
-  // One balances store per open wallet. It is made when this screen opens and thrown away when it closes.
-  const [balances, setBalances] = useState<Balances | null>(null);
-  useEffect(() => {
-    const store = balancesOf(wallet.address);
-    setBalances(store);
-    void store.refresh();
-    // Read again when the person comes back to the page.
-    const doc = (globalThis as any).document;
-    const onVisible = () => { if (doc?.visibilityState === 'visible') void store.refresh(); };
-    doc?.addEventListener?.('visibilitychange', onVisible);
-    return () => {
-      doc?.removeEventListener?.('visibilitychange', onVisible);
-      store.dispose();
-      setBalances(null);
-    };
-  }, [wallet.address]);
-  const subscribe = useCallback((listener: () => void) => (balances ? balances.subscribe(listener) : () => {}), [balances]);
-  const read = useCallback(() => (balances ? balances.getState() : NOT_READ_YET), [balances]);
-  const funds = useSyncExternalStore(subscribe, read, read);
+  const { balances, funds } = useBalances(wallet.address);
 
   const main = funds.items[0];
   const empty = funds.status === 'ready' && funds.items.every((item) => item.units === 0n);
@@ -70,6 +49,14 @@ export function Home({ state, wallet, onPaymentCheck }: { state: SessionState; w
         </Notice>
       ) : null}
 
+      {!empty ? (
+        <Card>
+          <Heading>Send</Heading>
+          <Hint>Pay a Stellar address. You review the payment before your passkey confirms it. The network fee is paid for you.</Hint>
+          <Button label="Send" kind="primary" disabled={funds.status !== 'ready'} onPress={onSend} />
+        </Card>
+      ) : null}
+
       <Card>
         <Heading>{empty ? 'This wallet is empty' : 'Test funds'}</Heading>
         <Hint>
@@ -83,12 +70,6 @@ export function Home({ state, wallet, onPaymentCheck }: { state: SessionState; w
         {funds.funding === 'requesting' ? <Progress>Asking the test faucet. This takes about fifteen seconds.</Progress> : null}
         {funds.funding === 'confirming' ? <Progress>The faucet has paid. Reading the new balance.</Progress> : null}
         <Button label="Refresh balance" kind="quiet" disabled={funds.refreshing || fundingBusy} busy={funds.refreshing && !fundingBusy} onPress={() => void balances?.refresh()} />
-      </Card>
-
-      <Card>
-        <Heading>Send</Heading>
-        <Hint>The send screen is not built yet. This test screen runs the same steps: prepare, review, confirm with your passkey.</Hint>
-        <Button label="Payment check" onPress={onPaymentCheck} />
       </Card>
 
       <Card>

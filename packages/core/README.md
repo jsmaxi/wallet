@@ -12,6 +12,7 @@ Plain TypeScript with no dependencies. No React, no React Native, no network cod
 | `ledger` | Interfaces: read a token balance, ask for test funds. The app implements them with the Stellar SDK |
 | `balances` | The balances of the open wallet. Keeps the last known value when a refresh fails. Reports how much a test-funds request really added |
 | `decode` | Reads the network's preview of a transaction and says in plain statements what is sent, to whom and what the passkey approves. What it cannot tie to the payment is listed as unverified |
+| `send` | Checks for what a person types when sending: the recipient and the amount |
 | `risk` | Rules that mark a prepared payment with notes, cautions or a block |
 | `pipeline` | Prepare, review, confirm, submit. All network work happens in Prepare, so that Confirm opens the device prompt at once |
 | `account` | Interface: restore, create, sign in, sign out. The app implements it with the smart-account library |

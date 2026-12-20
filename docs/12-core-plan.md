@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 to 3 done; slice 4 (pipeline) written and passing with a simulated passkey, cloud run pending** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 to 4 done; slice 5 (Send) written and passing with a simulated passkey, cloud run pending** (see "Progress").
 
 ## Goal
 
@@ -50,6 +50,7 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 | `network` | Testnet constants: RPC, passphrase, pinned account code hash, verifier, native token contract, explorer links | nothing |
 | `pipeline` | Intent → **Prepared** → Signed → Submitted; state machine with plain states; defines the `TransferPort` the app implements | `ledger`, `fees` interfaces, `decode`, `risk`, `errors` |
 | `decode` | The network's preview, as plain data → "You send / To / what the passkey approves"; anything it cannot tie to the payment is listed as **unverified** | nothing (the SDK adapter turns the preview into plain data) |
+| `send` | Checks for what a person types: recipient (valid, not the wallet itself) and amount (form, above zero, within the balance) | `address`, `amount` |
 | `risk` | Rules → `info` / `caution` / `block` (first set below) | nothing |
 | `errors` | Kit, RPC and passkey errors → what happened + what to do; codes one level down | nothing |
 | `ledger` (interface) | Balances, latest ledger, simulate, submit status | implemented with the Stellar SDK |
@@ -62,7 +63,7 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 - **The kit and the SDK are each imported in one adapter only.** Everything else is plain data in, plain data out → testable without a network and replaceable later (own client, native passkeys — `06-architecture.md`, "Smart-account client")
 - The **Prepared** object carries all a signature needs: built transaction, simulation result, signature expiry ledger, rule ids, decoded summary, risk results, fee estimate, time prepared. It goes stale after about a minute → the app re-prepares before enabling Confirm
 - The kit accepts a pre-computed expiry and a rule-id resolver as signing options, so both can be fetched during Prepare. Whether the rule ids can be pre-fetched through the kit's public surface is **(unverified)**; if not, the adapter calls the kit's internal resolver at one pinned version, covered by a test
-- First risk rules (wallet-built sends only): first time paying this address · amount is most of the balance · recipient is a contract that is not a known wallet or token · destination account does not exist **(behaviour of a native-token transfer to a missing `G…` account is unverified — test in slice 5)** · simulation failed or changed between Prepare and Confirm → block
+- First risk rules (wallet-built sends only): first time paying this address · amount is most of the balance · recipient is a contract that is not a known wallet or token · destination account does not exist (tested in slice 5: a payment of 1 XLM or more opens the account, less fails) · simulation failed or changed between Prepare and Confirm → block
 
 ## `apps/mobile` — screens for this step
 
@@ -155,7 +156,7 @@ Each ends in something that runs and a check that can fail.
   - Not checked: the faucet's rate limit in practice
   - Left for later: automatic refresh on a timer or on new ledgers; fiat value; more than one token on screen (slice 8)
 
-- **Slice 4 — written 2026-12-20; passes locally with a simulated passkey on testnet; run in the cloud environment pending.**
+- **Slice 4 — done 2026-12-20. Passed with a real passkey in the cloud environment:** a payment prepared with no device prompt, confirmed and arrived; the screen showed the passkey request 0.0 ms after the press (Prepare took 3.6 s); a prompt closed on purpose sent nothing and the next Confirm went through; the balance fell by exactly the amount sent; the token's own address was stopped; the wallet's own address was refused with its own message. Creating a wallet, signing in and signing out still work. The device's own prompt window sometimes takes a moment to appear after the request: that part is the browser and the operating system, outside the app. Two things found in that run were fixed (closed or refused prompt, own address; below). Before that it passed locally with a simulated passkey on testnet
   - Engine: `decode`, `risk`, `pipeline`, four new error kinds. 113 unit tests pass (66 before)
   - App: `stellar.ts` builds the payment and turns the network's preview into plain data; `kitAccount.ts` gained a two-step signer; new `transfers.ts` joins the two; new test screen "Payment check" (from Home). The real Send screens are slice 5
   - **How the prompt opens at once.** The kit lets an app supply the function that shows the device prompt (config option `webAuthn`). During Prepare the kit runs its whole signing routine: it finds the wallet's rules and signer, works out the exact bytes to sign and calls that function. Our function does not show a prompt then. It keeps the request and waits. Confirm hands exactly that request to the browser, inside the press, with no network call in between. Only public options of the kit are used (`sign`, `webAuthn`)
@@ -175,6 +176,24 @@ Each ends in something that runs and a check that can fail.
   - Checked in the harness on testnet: payment to an existing account confirmed (12.5 XLM, then 1 XLM), balance went from 2,000.00 to 1,986.50 so the wallet paid no fee, cancelled prompt then success, second payment to the same address shows no first-payment note, each recipient kind gives the expected level, too much and own address are refused before the network is asked, phone width
   - Not checked: a real passkey; a real payment to a wallet (`C…`) or to a missing account; the type check for the new code; the not-confirmed path against the real network; the 90-second refresh in the browser (unit-tested)
   - A payment to an account that does not exist previewed without error. Whether it really goes through is for slice 5
+
+- **Slice 5 — written 2026-12-20; passes locally with a simulated passkey on testnet; run in the cloud environment pending.**
+  - Screen `Send` replaces the payment test screen (removed): recipient → amount → review → passkey → result. Home shows Send once the wallet holds something
+  - Engine: new module `send` (form checks), recipient kind "needs a memo", error kinds for "account not opened" and "network busy". 125 unit tests pass (115 before)
+  - **Recipient step:** paste button (asks the browser for the clipboard only on a press), validation with the engine's messages, the address shown in groups of four, a short list of addresses paid before from this browser
+  - **A pasted secret key is removed from the field at once**, with a warning. It is never kept in the screen's state
+  - **Amount step:** balance shown, "Use the whole balance", checked against the balance before the network is asked
+  - **Review:** amount and recipient from the network's preview, what kind of address it is, fee free, cautions and stops. What the passkey approves, the fee figure and the signature's expiry sit one press down under Details
+  - **One deliberate action, scaled to the risk:** with nothing unusual, Confirm opens the device prompt. With a caution, a box must be ticked first. With a stop there is no Confirm button
+  - **Decision: no hold-to-confirm for now.** The device prompt is already a deliberate second step, and the passkey request has to start inside a real press. A hold that ends on a timer is not a press on touch screens, so browsers may refuse the prompt. Can be revisited with the wallet sheet
+  - **Decision: the phone's own number keyboard for the amount.** Our own keypad comes with the wallet sheet in step 4
+  - **Missing account, tested on testnet:** XLM sent to a `G…` address that does not exist opens the account when the amount is 1 XLM or more (the account's minimum of two base reserves). Below that the network's preview fails. The wallet says so in plain words before anything is signed. At 1 XLM or more the review shows a caution and asks for the tick ([minimum balance](https://developers.stellar.org/docs/learn/fundamentals/lumens#minimum-balance))
+  - **Memo-required accounts are stopped.** An account with the data entry `config.memo_required` asks for a memo with every payment, as exchanges do. The wallet cannot add one yet, so the payment would not be credited. Read from the network during Prepare ([SEP-29](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)). Any such entry counts, whatever its value
+  - **Busy network, found while testing:** the public test network answered "preflight queue full; retry later" to a preview, and the app showed a general error. Now reads and previews are tried up to three times, a little apart. If that does not help the message is "The network is busy right now. Nothing was sent", with a Try again button
+  - Result screen: amount, recipient, ledger, explorer link, Done, Send another. Details hold the transaction id and the two timings (preparing, press to passkey request)
+  - A submitted payment with no confirmation says that it may still go through and links to the wallet on the explorer
+  - Checked in the harness on testnet: payments to an existing account, to a smart wallet of ours (the explorer showed the 3 XLM there) and to a missing account (1.5 XLM opened it, 0.5 XLM was refused with the right message); a closed prompt and a refused prompt each sent nothing and the next Confirm went through; memo account, token address, unknown contract and empty contract address each gave the expected level; first-payment note gone on the second payment; busy answers simulated, once (retried unnoticed) and many (message, then Try again worked); phone width with no sideways scroll and all targets at least 44 px. Press to passkey request 0.9 to 1.4 ms
+  - Not checked: a real passkey; the type check for the new code; a real lost-focus refusal (simulated only); the paste button's clipboard permission in a real browser; a phone
 
 ## Where things run
 

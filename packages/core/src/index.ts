@@ -8,7 +8,7 @@ export type { AddressKind, AddressProblem, ParsedAddress } from './address/index
 export { parseAmount, formatUnits, maxSendable, shareBps, MAX_UNITS, STELLAR_DECIMALS } from './amount/index.ts';
 export type { AmountProblem, ParsedAmount, FormatOptions } from './amount/index.ts';
 
-export { TESTNET, explorerLink, nativeToken } from './network/index.ts';
+export { TESTNET, ACCOUNT_OPENING_UNITS, explorerLink, nativeToken } from './network/index.ts';
 export type { NetworkConfig, TokenInfo, ExplorerTarget } from './network/index.ts';
 
 export { createSession } from './session/index.ts';
@@ -26,6 +26,9 @@ export type { PlainValue, Invocation, AuthRequest, TokenMove, SimulationRecord, 
 
 export { assessTransfer, worstLevel } from './risk/index.ts';
 export type { Risk, RiskLevel, RiskInput } from './risk/index.ts';
+
+export { checkRecipient, checkAmount, wholeBalanceText } from './send/index.ts';
+export type { RecipientCheck, AmountCheck } from './send/index.ts';
 
 export { createPipeline } from './pipeline/index.ts';
 export type {

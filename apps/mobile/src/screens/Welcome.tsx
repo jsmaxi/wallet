@@ -9,7 +9,7 @@ import { Body, Button, Card, ErrorNotice, Heading, Hint, Progress, Screen, Title
 type Readiness = 'preparing' | 'ready' | ExplainedError;
 
 // Shown in the device prompt and in the device's passkey list. The date and time are added for us.
-const PASSKEY_LABEL = 'Testnet wallet';
+const PASSKEY_LABEL = 'JAYX testnet wallet';
 
 export function Welcome({ state, onBuildCheck }: { state: SessionState; onBuildCheck: () => void }) {
   // The account that pays the network fees is made ready before "Create wallet" can be pressed,

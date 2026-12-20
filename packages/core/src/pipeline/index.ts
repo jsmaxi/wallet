@@ -22,6 +22,7 @@ export type TransferIntent = { token: TokenInfo; to: string; units: bigint };
 export type RecipientKind =
   | 'account'           // a classic account (G…) that exists
   | 'missing-account'   // a classic account that was never opened
+  | 'memo-account'      // a classic account that asks for a memo with every payment
   | 'wallet'            // a smart account running the code this app creates
   | 'token'             // a token contract
   | 'contract'          // some other contract

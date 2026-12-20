@@ -11,6 +11,12 @@ export type TokenInfo = {
   native: boolean;
 };
 
+/**
+ * The least XLM a classic account (G…) must hold to exist: two base reserves of 0.5 XLM.
+ * A first payment of at least this much opens an account that does not exist yet.
+ */
+export const ACCOUNT_OPENING_UNITS = 10_000_000n;
+
 export type NetworkConfig = {
   id: 'testnet';
   label: string;

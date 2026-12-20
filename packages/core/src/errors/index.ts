@@ -7,6 +7,7 @@ export type ErrorKind =
   | 'passkey-refused'     // the device could not create or use the passkey
   | 'passkeys-unavailable'
   | 'network'             // could not reach the network
+  | 'network-busy'        // the network answered "busy, try later"
   | 'faucet'              // the testnet faucet did not pay out
   | 'not-signed-in'
   | 'wallet-not-found'    // no wallet exists at the address this passkey leads to
@@ -14,6 +15,7 @@ export type ErrorKind =
   | 'wallet-rejected'     // a wallet was found but it failed a safety check
   | 'own-address'         // the recipient is the wallet that is paying
   | 'not-enough-funds'    // the wallet holds less than the payment needs
+  | 'account-not-opened'  // the recipient account does not exist and the amount is too small to open it
   | 'would-fail'          // the network's preview says the transaction would fail
   | 'failed-on-network'   // it was submitted and the network rejected or failed it: nothing moved
   | 'not-confirmed'       // it was submitted, but no confirmation arrived: the outcome is not known
@@ -70,6 +72,11 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'Check your connection and try again.',
     safeToRetry: true,
   },
+  'network-busy': {
+    title: 'The network is busy right now.',
+    action: 'Nothing was sent. Wait a moment and try again.',
+    safeToRetry: true,
+  },
   'faucet': {
     title: 'The test faucet did not pay out.',
     action: 'Wait a moment and try again. The faucet limits how often it pays.',
@@ -105,6 +112,11 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'Nothing was sent. Lower the amount or add funds.',
     safeToRetry: false,
   },
+  'account-not-opened': {
+    title: 'This account does not exist yet, and the amount is too small to open it.',
+    action: 'Nothing was sent. A first payment of at least 1 XLM opens an account. Send 1 XLM or more, or check the address.',
+    safeToRetry: false,
+  },
   'would-fail': {
     title: 'The network reports that this transaction would fail.',
     action: 'Nothing was sent. Check the address and the amount. The details hold the network\'s reason.',
@@ -136,6 +148,7 @@ function classify(name: string, code: string, message: string): ErrorKind {
   // Order matters: the most specific signals first. Names set by the app's own adapters come first of all.
   if (name === 'OwnAddress') return 'own-address';
   if (name === 'NotEnoughFunds') return 'not-enough-funds';
+  if (name === 'AccountNotOpened') return 'account-not-opened';
   if (name === 'SimulationFailed') return 'would-fail';
   if (name === 'TransactionFailed') return 'failed-on-network';
   if (name === 'OutcomeUnknown') return 'not-confirmed';
@@ -155,6 +168,7 @@ function classify(name: string, code: string, message: string): ErrorKind {
   if (name === 'WalletOwnershipError' || name === 'WalletCodeNotAcceptedError' || name === 'WalletAmbiguousError') return 'wallet-rejected';
   if (name === 'WalletNotConnectedError' || /wallet (is )?not connected/i.test(message)) return 'not-signed-in';
   if (/faucet|friendbot/i.test(message)) return 'faucet';
+  if (/queue full|retry later|too many requests|rate limit/i.test(message)) return 'network-busy';
   if (name === 'TypeError' && /fetch|network|load failed/i.test(message)) return 'network';
   if (/networkerror|failed to fetch|network request failed|econn|enotfound|timeout/i.test(message)) return 'network';
   if (code === 'INVALID_INPUT' || name === 'ValidationError') return 'invalid-input';
