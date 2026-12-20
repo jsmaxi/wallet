@@ -1,6 +1,6 @@
 # Wallet engine
 
-Plain TypeScript with no dependencies. No React, no React Native, no network code yet. The app imports it from source.
+Plain TypeScript with no dependencies. No React, no React Native, no network code. The app imports it from source and plugs the network in through two interfaces.
 
 | Module | Does |
 |---|---|
@@ -8,6 +8,9 @@ Plain TypeScript with no dependencies. No React, no React Native, no network cod
 | `amount` | Turns typed amounts into whole units and back. No floating point. Extra decimals are cut off, never rounded up |
 | `network` | The test network's addresses and constants, the token list and explorer links. There is no mainnet entry |
 | `errors` | Turns a failure into what happened, what to do next and whether trying again is safe |
+| `session` | The sign-in state: starting, signed out or signed in. One action at a time. A wallet with a bad address is never opened |
+| `account` | Interface: restore, create, sign in, sign out. The app implements it with the smart-account library |
+| `fees` | Interface: who submits a transaction and pays its fee. A development account now, a sponsor service later |
 
 ## Tests
 

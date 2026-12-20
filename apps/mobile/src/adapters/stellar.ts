@@ -1,0 +1,160 @@
+// The one file in the app that talks to the Stellar SDK directly.
+// Test network only: every address and passphrase comes from the engine's network settings.
+import {
+  Address, BASE_FEE, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder, hash, rpc, scValToNative, xdr,
+} from '@stellar/stellar-sdk';
+import { TESTNET } from '@jayx/core';
+import type { HostCall, Submitted } from '@jayx/core';
+
+let server: rpc.Server | undefined;
+const rpcServer = (): rpc.Server => (server ??= new rpc.Server(TESTNET.rpcUrl));
+
+/** A new random account key. Used only for throwaway test accounts. */
+export function newSecret(): string {
+  return Keypair.random().secret();
+}
+
+export function addressOf(secret: string): string {
+  return Keypair.fromSecret(secret).publicKey();
+}
+
+export async function accountExists(address: string): Promise<boolean> {
+  try {
+    await rpcServer().getAccount(address);
+    return true;
+  } catch (error) {
+    if (/not found/i.test(String((error as { message?: unknown })?.message ?? error))) return false;
+    throw error;
+  }
+}
+
+/** Asks the test network's faucet to create and fund an account. */
+export async function fundFromFaucet(address: string): Promise<void> {
+  const response = await fetch(`${TESTNET.friendbotUrl}/?addr=${encodeURIComponent(address)}`);
+  if (!response.ok) throw new Error(`The test faucet answered ${response.status}.`);
+}
+
+/**
+ * Puts one contract call on the network with `payerSecret` as the paying account,
+ * and waits until it is final. The call's own authorizations are kept as they are.
+ */
+export async function submitHostCall(payerSecret: string, call: HostCall): Promise<Submitted> {
+  const payer = Keypair.fromSecret(payerSecret);
+  const source = await rpcServer().getAccount(payer.publicKey());
+  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+    .addOperation(Operation.invokeHostFunction({
+      func: xdr.HostFunction.fromXdr(call.func, 'base64'),
+      auth: call.auth.map((entry) => xdr.SorobanAuthorizationEntry.fromXdr(entry, 'base64')),
+    }))
+    .setTimeout(60)
+    .build();
+  // Simulation adds the resource limits and the resource fee. Authorizations already on the call are not replaced.
+  const prepared = await rpcServer().prepareTransaction(transaction);
+  prepared.sign(payer);
+  const sent = await rpcServer().sendTransaction(prepared);
+  if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
+    throw new Error(`The network did not accept the transaction (${sent.status}).`);
+  }
+  const done = await rpcServer().pollTransaction(sent.hash, { attempts: 40 });
+  if (done.status !== 'SUCCESS') {
+    throw new Error(
+      done.status === 'FAILED'
+        ? 'The transaction failed on the network.'
+        : 'The network request timed out before the transaction was confirmed.',
+    );
+  }
+  return { hash: sent.hash, ledger: done.ledger };
+}
+
+/** Where and how a wallet was created. A hint only: whoever uses it must verify it. */
+export type WalletCreation = {
+  address: string;
+  hash: string;
+  ledger: number;
+  wasmHash: string;
+  /** The passkey's public key as written at creation, when it could be read. */
+  publicKey?: Uint8Array;
+};
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((value, i) => value === b[i]);
+
+/** Looks through one ledger's transactions for the one that created a wallet from this deployer and salt. */
+async function creationInLedger(ledger: number, deployer: string, salt: Uint8Array, address: string): Promise<WalletCreation | null> {
+  const response = await fetch(`${TESTNET.horizonUrl}/ledgers/${ledger}/transactions?limit=200&order=asc`);
+  if (!response.ok) return null;
+  const records: { hash: string; ledger: number; successful: boolean; envelope_xdr: string }[] =
+    (await response.json())?._embedded?.records ?? [];
+  for (const record of records) {
+    if (!record.successful) continue;
+    try {
+      const parsed = TransactionBuilder.fromXdr(record.envelope_xdr, TESTNET.passphrase);
+      const transaction = parsed instanceof FeeBumpTransaction ? parsed.innerTransaction : parsed;
+      for (const operation of transaction.operations) {
+        if (operation.type !== 'invokeHostFunction' || operation.func.type !== 'hostFunctionTypeCreateContractV2') continue;
+        const create = operation.func.createContractV2;
+        const preimage = create.contractIdPreimage;
+        if (preimage.type !== 'contractIdPreimageFromAddress') continue;
+        if (Address.fromScAddress(preimage.fromAddress.address).toString() !== deployer) continue;
+        if (!sameBytes(preimage.fromAddress.salt.toBytes(), salt)) continue;
+        if (create.executable.type !== 'contractExecutableWasm') continue;
+        let publicKey: Uint8Array | undefined;
+        try {
+          // Constructor arguments: [signers, policies]. The first signer is [kind, verifier, key data],
+          // and the key data starts with the 65-byte public key.
+          const firstSigner = scValToNative(create.constructorArgs[0])[0];
+          const keyData = new Uint8Array(firstSigner[2]);
+          if (keyData.length > 65 && keyData[0] === 4) publicKey = keyData.slice(0, 65);
+        } catch { /* left out: the reader of this hint can get it from the network */ }
+        return {
+          address,
+          hash: record.hash,
+          ledger: record.ledger,
+          wasmHash: xdr.encodeBytes(create.executable.wasmHash.toBytes(), 'hex'),
+          publicKey,
+        };
+      }
+    } catch { /* not a transaction this build can read: skip it */ }
+  }
+  return null;
+}
+
+/**
+ * Finds the transaction that created the wallet belonging to a passkey, if that wallet exists.
+ * The wallet's address follows from the deployer and the passkey's identifier alone.
+ */
+export async function findWalletCreation(deployer: string, passkeyId: Uint8Array): Promise<WalletCreation | null> {
+  const salt = hash(passkeyId);
+  const address = StrKey.encodeContract(hash(xdr.HashIdPreimage.envelopeTypeContractId(
+    new xdr.HashIdPreimageContractId({
+      networkId: hash(new TextEncoder().encode(TESTNET.passphrase)),
+      contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+        new xdr.ContractIdPreimageFromAddress({ address: Address.fromString(deployer).toScAddress(), salt }),
+      ),
+    }),
+  ).toXdr()));
+
+  // Which ledger to look in. First guess: the ledger in which the wallet's own record last changed,
+  // which is its creation ledger for as long as that record was not rewritten.
+  const ledgers: number[] = [];
+  try {
+    const instance = await rpcServer().getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance());
+    if (instance.lastModifiedLedgerSeq) ledgers.push(instance.lastModifiedLedgerSeq);
+  } catch {
+    return null; // no wallet at that address
+  }
+  // Second guess: the ledger in which the public lookup service first saw the wallet.
+  try {
+    const hex = Array.from(passkeyId, (b) => b.toString(16).padStart(2, '0')).join('');
+    const lookup = await (await fetch(`${TESTNET.walletIndexUrl}/api/lookup/${hex}`)).json();
+    for (const entry of lookup?.contracts ?? []) {
+      const seen = Number(entry?.first_seen_ledger);
+      if (entry?.contract_id === address && Number.isSafeInteger(seen) && seen > 0 && !ledgers.includes(seen)) ledgers.push(seen);
+    }
+  } catch { /* the lookup service is optional here */ }
+
+  for (const ledger of ledgers) {
+    const found = await creationInLedger(ledger, deployer, salt, address);
+    if (found) return found;
+  }
+  return null;
+}

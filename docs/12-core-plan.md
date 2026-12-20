@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 and 1 done** (see "Progress"). Next: slice 2, account.
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 and 1 done; slice 2 written and passing with a simulated passkey, real-passkey run pending** (see "Progress").
 
 ## Goal
 
@@ -53,6 +53,7 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 | `risk` | Rules → `info` / `caution` / `block` (first set below) | nothing |
 | `errors` | Kit, RPC and passkey errors → what happened + what to do; codes one level down | nothing |
 | `ledger` (interface) | Balances, latest ledger, simulate, submit status | implemented with the Stellar SDK |
+| `session` | Sign-in state store: starting / signed out / signed in; one action at a time; never opens a wallet whose address fails the address check | `account` interface, `errors` |
 | `account` (interface) | Create, sign in, sign out, prepare transfer, sign and submit | implemented with the smart-account kit, **in one adapter file** |
 | `fees` (interface) | Who pays: development fee payer or `/sponsor` | — |
 
@@ -123,6 +124,20 @@ Each ends in something that runs and a check that can fail.
   - Also passed there: the static export (`pnpm build:web` wrote `dist/`) and the type check for both packages (`pnpm typecheck`, no errors). Lockfile committed
   - Not done: opening the exported build in a browser (`pnpm serve:web`)
 
+- **Slice 2 — written 2026-12-20; passes locally with a simulated passkey on testnet; real-passkey run in the cloud environment pending.**
+  - Engine: `session` store plus the `account` and `fees` interfaces; new error kinds for "no wallet for this passkey", "wallet could not be confirmed right now" and "wallet failed a safety check". 52 unit tests pass
+  - App: `apps/mobile/src/adapters/kitAccount.ts` (the only file that imports the kit), `stellar.ts` (the only file that imports the SDK), `devFeePayer.ts`; screens Welcome and Home (address, copy, explorer link, sign out); the slice 0 screen moved to "Build check"
+  - **Design change against the spikes: the wallet address now comes from the kit's shared deployer, not from a per-browser key.** The address is a function of the deployer and the passkey identifier. With a per-browser deployer a second browser could never find the wallet. The shared deployer is public, sign-only, holds nothing and cannot act for the wallet ([kit security notes](https://github.com/stellar/smart-account-kit/blob/main/docs/security-deterministic-deployer.md))
+  - Consequence: the kit refuses to pay for a deployment from the shared deployer, so creation runs with `autoSubmit: false`. The kit returns the call and its signed authorization (`{func, auth}`), the fee payer wraps it in a transaction and submits it, the adapter records the creation transaction in the kit's storage, and the kit then verifies and opens the wallet. `{func, auth}` is also the shape the kit's relayer protocol uses → the same `fees` interface fits `/sponsor` in slice 7
+  - The fee payer is made ready before "Create wallet" can be pressed. Press-to-prompt gap measured in the harness: under 20 ms for create and for sign-in
+  - A creation that fails after the passkey was made is finished on the next press with the same passkey (no second passkey)
+  - **Sign-in on a browser that has never seen the wallet — the riskiest item — works, but not the way the kit intends.** The kit asks its lookup service for the wallet's creation data. The public testnet service knows the wallet but answered without creation data (`complete: false`, reason `reducer_errors`, 2026-12-20), which the kit rejects by design
+  - What is built instead: during sign-in only, the adapter finds the creation transaction itself (wallet address from deployer + passkey identifier → ledger from the wallet record's last-modified ledger, second guess the lookup service's first-seen ledger → that ledger's transactions from Horizon → the one that creates a contract from this deployer and salt) and puts it in the kit's storage as a hint. **The kit still verifies everything**: creation transaction, deployer, salt, code hash, the live signer and a fresh passkey signature. A hint that fails is deleted
+  - Limits of that finder: it needs Horizon history; the first guess fails once the wallet's record has been rewritten (then it depends on the lookup service's first-seen ledger). Proper fix later: our own lookup endpoint that speaks the kit's indexer format, next to `/sponsor`
+  - Checked in the harness (simulated passkey, testnet): create → reload restores without a prompt → sign out → sign in (one prompt) → all browser storage wiped, sign in (one prompt, same wallet) → cancelled prompts → passkey without a wallet → failed submission then retry → phone width, no console errors
+  - Not checked: a real passkey; a second physical device with a synced passkey; `pnpm typecheck` on the new files
+  - To know when testing: a passkey belongs to the site address it was created on. A new cloud environment has a new address, so earlier wallets do not appear there. A fixed address arrives with the host build
+
 ## Where things run
 
 | What | Where | Installs on a personal computer |
@@ -158,7 +173,9 @@ Each ends in something that runs and a check that can fail.
 
 ## Open risks
 
-- Sign-in again without an indexer (slice 2) **(unverified)**
+- ~~Sign-in again without an indexer~~ → works with the adapter's own finder (slice 2, simulated passkey); real passkey pending
+- The public lookup service returned incomplete data for a new wallet (2026-12-20) → do not depend on it; own lookup endpoint later
+- The kit's rule ids for sends may also come from that lookup service → check in slice 4 that sends work when it is incomplete
 - Pre-fetching rule ids through the kit's public surface (slice 4) **(unverified)**
 - ~~pnpm workspace + the Expo bundler resolving `packages/core` from source~~ → works (slice 0, 2026-12-20)
 - Node refuses to remove types from files under `node_modules` → anything that runs core under Node (later: `services/api`) must import it by path or bundle it, not through the workspace link ([Node docs](https://nodejs.org/api/typescript.html))

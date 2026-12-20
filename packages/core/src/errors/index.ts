@@ -9,6 +9,9 @@ export type ErrorKind =
   | 'network'             // could not reach the network
   | 'faucet'              // the testnet faucet did not pay out
   | 'not-signed-in'
+  | 'wallet-not-found'    // no wallet exists at the address this passkey leads to
+  | 'wallet-lookup'       // the wallet could not be looked up or confirmed right now
+  | 'wallet-rejected'     // a wallet was found but it failed a safety check
   | 'invalid-input'
   | 'unknown';
 
@@ -72,6 +75,21 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'Sign in or create a wallet first.',
     safeToRetry: false,
   },
+  'wallet-not-found': {
+    title: 'No wallet was found for this passkey on the test network.',
+    action: 'The test network is reset from time to time, which removes wallets. The passkey may also belong to another app. Create a new wallet to continue.',
+    safeToRetry: false,
+  },
+  'wallet-lookup': {
+    title: 'The wallet for this passkey could not be confirmed right now.',
+    action: 'Nothing was changed. The lookup service may be a few seconds behind. Wait a moment and sign in again.',
+    safeToRetry: true,
+  },
+  'wallet-rejected': {
+    title: 'A wallet was found, but it did not pass the safety checks.',
+    action: 'It was not opened. Nothing was changed. Copy the details if you want to report this.',
+    safeToRetry: false,
+  },
   'invalid-input': {
     title: 'Something in the request is not valid.',
     action: 'Check the address and the amount.',
@@ -91,6 +109,9 @@ function classify(name: string, code: string, message: string): ErrorKind {
   if (name === 'NotAllowedError') return 'prompt-cancelled';
   if (name === 'NotSupportedError' || /publickeycredential is not defined|webauthn is not supported/i.test(message)) return 'passkeys-unavailable';
   if (name === 'UnknownError' || name === 'InvalidStateError' || name === 'ConstraintError') return 'passkey-refused';
+  if (/not found on-chain/i.test(message)) return 'wallet-not-found';
+  if (name === 'WalletProvenanceError' || name === 'IndexerError' || /indexer/i.test(message)) return 'wallet-lookup';
+  if (name === 'WalletOwnershipError' || name === 'WalletCodeNotAcceptedError' || name === 'WalletAmbiguousError') return 'wallet-rejected';
   if (name === 'WalletNotConnectedError' || /wallet (is )?not connected/i.test(message)) return 'not-signed-in';
   if (/faucet|friendbot/i.test(message)) return 'faucet';
   if (name === 'TypeError' && /fetch|network|load failed/i.test(message)) return 'network';

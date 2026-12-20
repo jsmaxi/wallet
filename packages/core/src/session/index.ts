@@ -1,0 +1,107 @@
+// The wallet's sign-in state, kept in one small store. Screens read the state and call the
+// actions. They never talk to the account provider themselves.
+import { parseAddress } from '../address/index.ts';
+import { explainError } from '../errors/index.ts';
+import type { ExplainedError } from '../errors/index.ts';
+import type { AccountPort, Wallet } from '../account/index.ts';
+
+export type SessionStatus = 'starting' | 'signed-out' | 'signed-in';
+export type SessionActivity = 'creating' | 'signing-in' | 'signing-out';
+
+export type SessionState = {
+  status: SessionStatus;
+  /** Set exactly when status is 'signed-in'. */
+  wallet: Wallet | null;
+  /** What is running right now. Only one thing runs at a time. */
+  busy: SessionActivity | null;
+  /** Why the last action did not finish. Cleared when the next one starts. */
+  error: ExplainedError | null;
+};
+
+export type Session = {
+  getState(): SessionState;
+  /** Calls the listener after every change. Returns a function that stops it. */
+  subscribe(listener: () => void): () => void;
+  /** Looks for a wallet this browser is still signed in to. Runs once, however often it is called. */
+  start(): Promise<void>;
+  /** Runs the start check again after it failed. */
+  retryStart(): Promise<void>;
+  create(label: string): Promise<void>;
+  signIn(): Promise<void>;
+  signOut(): Promise<void>;
+  clearError(): void;
+};
+
+function checked(wallet: Wallet): Wallet {
+  // Never trust an address just because a library returned it.
+  const parsed = parseAddress(wallet.address);
+  if (!parsed.ok || parsed.kind !== 'contract' || typeof wallet.passkeyId !== 'string' || wallet.passkeyId === '') {
+    throw new Error('The account provider returned a wallet that is not valid.');
+  }
+  return { address: parsed.text, passkeyId: wallet.passkeyId };
+}
+
+export function createSession(account: AccountPort): Session {
+  let state: SessionState = { status: 'starting', wallet: null, busy: null, error: null };
+  const listeners = new Set<() => void>();
+  let started: Promise<void> | null = null;
+
+  function set(patch: Partial<SessionState>): void {
+    state = { ...state, ...patch };
+    for (const listener of [...listeners]) listener();
+  }
+
+  async function restore(): Promise<void> {
+    try {
+      const wallet = await account.restore();
+      if (wallet) set({ status: 'signed-in', wallet: checked(wallet), error: null });
+      else set({ status: 'signed-out', wallet: null, error: null });
+    } catch (error) {
+      set({ status: 'signed-out', wallet: null, error: explainError(error) });
+    }
+  }
+
+  async function open(activity: 'creating' | 'signing-in', work: () => Promise<Wallet>): Promise<void> {
+    if (state.status !== 'signed-out' || state.busy) return;
+    set({ busy: activity, error: null });
+    try {
+      const wallet = checked(await work());
+      set({ status: 'signed-in', wallet, busy: null });
+    } catch (error) {
+      set({ busy: null, error: explainError(error) });
+    }
+  }
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    start() {
+      started ??= restore();
+      return started;
+    },
+    retryStart() {
+      if (state.status !== 'signed-out' || state.busy) return Promise.resolve();
+      set({ status: 'starting', error: null });
+      started = restore();
+      return started;
+    },
+    create: (label) => open('creating', () => account.create(label)),
+    signIn: () => open('signing-in', () => account.signIn()),
+    async signOut() {
+      if (state.status !== 'signed-in' || state.busy) return;
+      set({ busy: 'signing-out', error: null });
+      try {
+        await account.signOut();
+        set({ status: 'signed-out', wallet: null, busy: null });
+      } catch (error) {
+        set({ busy: null, error: explainError(error) });
+      }
+    },
+    clearError() {
+      if (state.error) set({ error: null });
+    },
+  };
+}

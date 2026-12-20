@@ -23,6 +23,8 @@ export type NetworkConfig = {
   accountWasmHash: string;
   /** Contract that checks passkey signatures on chain. */
   webauthnVerifier: string;
+  /** Public lookup service that maps a passkey to wallets. Its answers are hints and are always checked against the network. */
+  walletIndexUrl: string;
   tokens: TokenInfo[];
 };
 
@@ -37,6 +39,7 @@ export const TESTNET: NetworkConfig = {
   explorerUrl: 'https://stellar.expert/explorer/testnet',
   accountWasmHash: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',
   webauthnVerifier: 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
+  walletIndexUrl: 'https://testnet.mercurydata.app/rest/smart-account-indexer',
   tokens: [
     {
       contract: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',

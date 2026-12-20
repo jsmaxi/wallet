@@ -1,6 +1,6 @@
 # App
 
-The wallet app: an Expo project with the web target. Right now it shows one check screen that proves the app, the wallet engine in `packages/core` and the Stellar libraries are built together.
+The wallet app: an Expo project with the web target. Right now it can create a wallet with a passkey, keep you signed in after a reload, sign out and sign in again. A build check screen is one link away.
 
 - Testnet only. Not audited, use at your own risk
 - Not associated with the Stellar Development Foundation
@@ -23,10 +23,26 @@ The wallet app: an Expo project with the web target. Right now it shows one chec
    `sudo` is needed because the image keeps its command links in a system folder. `pnpm --version` should print the version named in the root `package.json`.
 
 4. Open the **Ports** tab, find port **8081** and open it in the browser. Leave the port **private**
-5. Check the list, try an address and an amount, then press **Copy report**
-6. Commit the new `pnpm-lock.yaml`. It fixes every dependency version for the next install
+5. Walk through the checks below
 
-**Pass:** `pnpm test` reports no failures, the verdict says "Workspace works" and the list says "All code came from this address".
+An existing cloud environment can be reused: `git pull`, then the same commands. `pnpm install` changes nothing when `pnpm-lock.yaml` is up to date.
+
+## What to check
+
+1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet's address is shown
+2. **Reload the page.** The same wallet opens again without a prompt
+3. **Sign out, then Sign in.** One prompt, the same wallet
+4. **A browser that has never seen the wallet.** Sign out, clear the site's data in the browser or open the address in a second browser, then Sign in. One prompt, the same wallet
+5. **Close a prompt on purpose.** The page should say that nothing was sent
+6. **Build check** (link on the first screen). The verdict says "Workspace works" and the list says "All code came from this address"
+
+If a step fails, press **Details** in the message and copy the text.
+
+Good to know:
+
+- A passkey belongs to the site address it was made on. A new cloud environment has a new address, so wallets made on the old one do not show up there
+- Network fees are paid by a throwaway test account that the page makes for itself. Its key stays in the browser and is worth nothing
+- Wallets live on the test network, which is reset from time to time
 
 ## If the dev server page stays blank or will not load
 
@@ -60,7 +76,7 @@ Then open port **8082** from the Ports tab.
   ```
 
 - **"Unable to resolve module @creit-tech/stellar-wallets-kit"**: an optional part of the smart-account kit that the app does not use. See the snippet in `spikes/expo-web/README.md`
-- **Type check**: `pnpm typecheck` is an extra check, not part of the pass condition yet
+- **Type check**: run `pnpm typecheck` after pulling new code. It should print nothing but the two command lines
 - **Anything else**: copy the first error from the terminal or the browser page
 
 ## Safety notes

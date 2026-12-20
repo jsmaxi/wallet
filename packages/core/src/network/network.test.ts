@@ -6,11 +6,11 @@ import { parseAddress } from '../address/index.ts';
 test('this build knows the test network only', () => {
   assert.equal(TESTNET.id, 'testnet');
   assert.equal(TESTNET.passphrase, 'Test SDF Network ; September 2015');
-  for (const url of [TESTNET.rpcUrl, TESTNET.horizonUrl, TESTNET.friendbotUrl, TESTNET.explorerUrl]) {
+  for (const url of [TESTNET.rpcUrl, TESTNET.horizonUrl, TESTNET.friendbotUrl, TESTNET.explorerUrl, TESTNET.walletIndexUrl]) {
     assert.match(url, /^https:\/\//);
   }
   // The faucet exists on test networks only, so its address carries no "test" marker.
-  for (const url of [TESTNET.rpcUrl, TESTNET.horizonUrl, TESTNET.explorerUrl]) {
+  for (const url of [TESTNET.rpcUrl, TESTNET.horizonUrl, TESTNET.explorerUrl, TESTNET.walletIndexUrl]) {
     assert.match(url, /test/i, `${url} should be a testnet address`);
   }
 });

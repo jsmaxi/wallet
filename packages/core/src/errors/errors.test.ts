@@ -50,6 +50,21 @@ test('faucet, sign-in and input problems', () => {
   assert.equal(explainError(named('ValidationError', 'Cannot transfer to self', 'INVALID_INPUT')).kind, 'invalid-input');
 });
 
+test('wallet lookup problems at sign-in are told apart', () => {
+  const missing = explainError(new Error('Smart account contract not found on-chain for credential abc. The wallet may not have been deployed yet.'));
+  assert.equal(missing.kind, 'wallet-not-found');
+  assert.equal(missing.safeToRetry, false);
+  const behind = explainError(named('WalletProvenanceError', 'The indexer is stale at ledger 10; the network was at ledger 12 before lookup.', 2005));
+  assert.equal(behind.kind, 'wallet-lookup');
+  assert.equal(behind.safeToRetry, true);
+  assert.equal(explainError(named('IndexerError', 'Indexer request timed out')).kind, 'wallet-lookup');
+  for (const name of ['WalletOwnershipError', 'WalletCodeNotAcceptedError', 'WalletAmbiguousError']) {
+    const rejected = explainError(named(name, 'refused'));
+    assert.equal(rejected.kind, 'wallet-rejected', name);
+    assert.equal(rejected.safeToRetry, false);
+  }
+});
+
 test('anything else is unknown, keeps its detail and is not called safe', () => {
   const explained = explainError(new Error('host function trapped'));
   assert.equal(explained.kind, 'unknown');

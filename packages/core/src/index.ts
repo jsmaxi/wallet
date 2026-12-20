@@ -1,4 +1,5 @@
-// Wallet engine: plain TypeScript, no React, no React Native, no network code in this step.
+// Wallet engine: plain TypeScript, no React, no React Native, no network code.
+// Network access comes in through the interfaces in account/ and fees/.
 export const CORE_VERSION = '0.1.0';
 
 export { parseAddress, sameAddress, truncateMiddle, inGroups } from './address/index.ts';
@@ -9,6 +10,12 @@ export type { AmountProblem, ParsedAmount, FormatOptions } from './amount/index.
 
 export { TESTNET, explorerLink, nativeToken } from './network/index.ts';
 export type { NetworkConfig, TokenInfo, ExplorerTarget } from './network/index.ts';
+
+export { createSession } from './session/index.ts';
+export type { Session, SessionState, SessionStatus, SessionActivity } from './session/index.ts';
+
+export type { AccountPort, Wallet } from './account/index.ts';
+export type { FeePayer, HostCall, Submitted } from './fees/index.ts';
 
 export { explainError } from './errors/index.ts';
 export type { ErrorKind, ExplainedError } from './errors/index.ts';

@@ -1,0 +1,130 @@
+// Shared building blocks for the screens. Deliberately plain: brand styling comes in a later step.
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ExplainedError } from '@jayx/core';
+
+export const colors = {
+  ink: '#0B1426', card: '#111D36', line: '#22314F', field: '#33466B',
+  text: '#F3F5F9', soft: '#B9C3D6', faint: '#9AA7BD', dim: '#7E8BA3',
+  primary: '#1F64E5', good: '#5FE0A2', bad: '#FF8A98', note: '#FFD479',
+};
+
+export function Screen({ children }: { children: ReactNode }) {
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={styles.topLine}>
+        <Text style={styles.kicker}>JAYX WALLET</Text>
+        <Text style={styles.marker} accessibilityLabel="Test network">TESTNET</Text>
+      </View>
+      {children}
+      <Text style={styles.foot}>Test build. Not audited, use at your own risk. Not associated with the Stellar Development Foundation (SDF).</Text>
+    </ScrollView>
+  );
+}
+
+export function Card({ children }: { children: ReactNode }) {
+  return <View style={styles.card}>{children}</View>;
+}
+
+export function Title({ children }: { children: ReactNode }) {
+  return <Text style={styles.h1} accessibilityRole="header">{children}</Text>;
+}
+
+export function Heading({ children }: { children: ReactNode }) {
+  return <Text style={styles.h2}>{children}</Text>;
+}
+
+export function Body({ children }: { children: ReactNode }) {
+  return <Text style={styles.body}>{children}</Text>;
+}
+
+export function Hint({ children }: { children: ReactNode }) {
+  return <Text style={styles.hint}>{children}</Text>;
+}
+
+export function Mono({ children }: { children: ReactNode }) {
+  return <Text style={styles.mono} selectable>{children}</Text>;
+}
+
+type ButtonProps = { label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'quiet'; disabled?: boolean; busy?: boolean };
+
+export function Button({ label, onPress, kind = 'secondary', disabled = false, busy = false }: ButtonProps) {
+  const off = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off} onPress={onPress}
+      style={[styles.button, kind === 'primary' && styles.buttonPrimary, kind === 'quiet' && styles.buttonQuiet, off && styles.buttonOff]}
+    >
+      {busy ? <ActivityIndicator color="#FFFFFF" style={styles.spinner} /> : null}
+      <Text style={[styles.buttonText, kind === 'quiet' && styles.buttonQuietText]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Progress({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.progress} accessibilityLiveRegion="polite">
+      <ActivityIndicator color={colors.soft} style={styles.spinner} />
+      <Text style={styles.progressText}>{children}</Text>
+    </View>
+  );
+}
+
+/** Says what happened and what to do. The technical text is one press away, never the headline. */
+export function ErrorNotice({ error, onDismiss }: { error: ExplainedError; onDismiss?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const calm = error.kind === 'prompt-cancelled' || error.kind === 'prompt-blocked';
+  return (
+    <View style={[styles.notice, calm ? styles.noticeCalm : styles.noticeBad]} accessibilityRole="alert">
+      <Text style={styles.noticeTitle}>{error.title}</Text>
+      <Text style={styles.noticeAction}>{error.action}</Text>
+      <View style={styles.noticeRow}>
+        <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} style={styles.link}>
+          <Text style={styles.linkText}>{open ? 'Hide details' : 'Details'}</Text>
+        </Pressable>
+        {onDismiss ? (
+          <Pressable accessibilityRole="button" onPress={onDismiss} style={styles.link}>
+            <Text style={styles.linkText}>Dismiss</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {open ? <Text style={styles.noticeDetail} selectable>{error.detail}</Text> : null}
+    </View>
+  );
+}
+
+const mono = Platform.OS === 'web' ? 'monospace' : undefined;
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.ink },
+  content: { padding: 20, paddingBottom: 48, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  kicker: { color: colors.faint, fontSize: 12, fontWeight: '600', letterSpacing: 1.2 },
+  marker: { color: colors.note, backgroundColor: '#4A3A12', fontSize: 11, fontWeight: '700', letterSpacing: 1, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6, overflow: 'hidden' },
+  h1: { color: colors.text, fontSize: 28, fontWeight: '700', marginTop: 12 },
+  h2: { color: colors.text, fontSize: 17, fontWeight: '700' },
+  body: { color: colors.soft, fontSize: 15, lineHeight: 22, marginTop: 8 },
+  hint: { color: colors.faint, fontSize: 13, lineHeight: 19, marginTop: 8 },
+  mono: { color: colors.soft, fontSize: 13, lineHeight: 20, marginTop: 8, fontFamily: mono },
+  card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: 14, padding: 16, marginTop: 16 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.line, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 18, marginTop: 12, minHeight: 48 },
+  buttonPrimary: { backgroundColor: colors.primary },
+  buttonQuiet: { backgroundColor: 'transparent', borderColor: colors.field, borderWidth: 1 },
+  buttonOff: { opacity: 0.5 },
+  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  buttonQuietText: { color: colors.soft },
+  spinner: { marginRight: 10 },
+  progress: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
+  progressText: { color: colors.soft, fontSize: 14, lineHeight: 20, flex: 1 },
+  notice: { borderRadius: 12, borderWidth: 1, padding: 14, marginTop: 16 },
+  noticeCalm: { backgroundColor: '#16233F', borderColor: colors.field },
+  noticeBad: { backgroundColor: '#3A1620', borderColor: '#7A2A3A' },
+  noticeTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  noticeAction: { color: colors.soft, fontSize: 14, lineHeight: 20, marginTop: 4 },
+  noticeRow: { flexDirection: 'row', marginTop: 4 },
+  noticeDetail: { color: colors.soft, fontSize: 12, lineHeight: 17, marginTop: 4, fontFamily: mono },
+  link: { minHeight: 44, justifyContent: 'center', marginRight: 20 },
+  linkText: { color: '#8FB4FF', fontSize: 14, fontWeight: '600' },
+  foot: { color: colors.dim, fontSize: 12, lineHeight: 17, marginTop: 20 },
+});
