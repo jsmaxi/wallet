@@ -115,10 +115,10 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
   - → **Lesson for the wallet:** never send optional passkey extensions the flow does not need; if PRF is ever requested at creation, send it with a value and be ready to retry without it
   - Before the real runs the page was exercised with a **simulated** passkey in an automated browser (all paths, plus tampered signature, wrong passkey, cancelled prompt). A simulated passkey accepts anything, so it does not replace a real-device run
 
-### Step B — feasibility of the browser-only spike (checked 2026-12-20 from the kit's public package and repo; nothing run yet)
+### Step B — the browser-only spike (2026-12-20)
 
 - `smart-account-kit` 0.11.1: Apache-2.0, browser module, three dependencies (`@stellar/stellar-sdk` ^17.4, `@simplewebauthn/browser` ^13.3, `smart-account-kit-bindings` 0.6.0) ([npm](https://www.npmjs.com/package/smart-account-kit))
-- Public CDNs already serve it as a ready browser module at a pinned version (esm.sh, jsDelivr) → a page can import it with no install and no bundler. Whether it then *runs* correctly is the thing the spike tests **(unverified)**
+- Public CDNs already serve it as a ready browser module at a pinned version (esm.sh, jsDelivr) → a page can import it with no install and no bundler. It runs after one fix, see the results below
 - Testnet settings are published in the kit's demo config ([`demo/.env.example`](https://github.com/stellar/smart-account-kit/blob/main/demo/.env.example)): account code hash `c514d35e…b9e1` (stellar-accounts v0.8.0), WebAuthn verifier `CC7EKIHQ…OM3F`, native XLM token contract `CDLZFC3S…CYSC`, and a **spending-limit policy already deployed** (`CC3CEYQA…YPA5`) → no `stellar-cli` needed for the Should scope either
 - Fees: the kit's default deployer key is public and sign-only, so something else must pay. Three routes in the kit's README:
   - a relayer (`relayerUrl`) — SDF runs a public testnet proxy for the demo, but it answered **403 to a request from a `localhost` page**, so assume it only serves its own demo site **(unverified beyond that one probe)**
@@ -128,11 +128,30 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 - The kit's own README states the SDK, demo and relayer proxy are **unaudited** and the deployed account code is a later revision than the audited one → matches our disclaimer; keep testnet only
 - The kit accepts a custom WebAuthn implementation "primarily for testing" → the spike can be exercised with a simulated passkey before a real run with Windows Hello
 
-- **Step B page drafted 2026-12-20, NOT working yet:** `spikes/smart-account/index.html` + `serve.mjs` (port 4176). Loads the kit through an import map from esm.sh with fixed versions (kit 0.11.1, bindings 0.6.0, stellar-sdk 17.5.0, simplewebauthn 13.3.0); fee payer = throwaway testnet key funded by Friendbot. First load in a test browser failed at library load with `TypeError: r.clone is not a function` — not diagnosed (suspects: the import-map / "external" esm.sh build giving two copies of the SDK, or SDK 17.5.0 vs the kit's tested 17.4.x). Next tries: esm.sh default build without the import map; jsDelivr `+esm`; pin SDK 17.4.0. Nothing on testnet was created. Not ready to run until it loads
+- **Step B page (2026-12-20), works with a simulated and with a real passkey:** `spikes/smart-account/index.html` + `serve.mjs` (Node built-ins only). Run `node spikes/smart-account/serve.mjs`, open `http://localhost:4176`
+  - Steps: load libraries → fee payer (throwaway testnet key made in the page, funded by Friendbot) → create wallet → test funds → send 1 XLM back to the fee payer. Ends in a verdict and a copyable report (public addresses and transaction identifiers only)
+  - The page's own content-security policy allows only esm.sh, the testnet RPC, Horizon and Friendbot; the kit's indexer lookup is switched off
+  - **Load failure found and fixed:** esm.sh builds `bignumber.js` 11.1.4 from its plain-script browser file, which gives an empty module, so `@stellar/stellar-sdk` 17.x stops at load (`r.clone is not a function`). Fix: an import-map line that points that address at the package's real module file (`dist/bignumber.mjs`). A bundler resolves this correctly, so it is a CDN-only problem
+  - Versions fixed at the top level only (kit 0.11.1, bindings 0.6.0, stellar-sdk 17.5.0, simplewebauthn 13.3.0); the libraries' own dependencies are resolved by the CDN at load time → not reproducible, acceptable for a throwaway testnet page only. The real build needs a lockfile
+  - **Results on testnet, simulated passkey in an automated browser** (one run each unless noted):
+    - Libraries load in ~0.4 s; fee payer ready in ~5 s
+    - **Wallet created in ~3 s**; the wallet's balance is 0 afterwards → creating it cost the wallet nothing
+    - Test funds (the kit's `fundWallet`) arrive in ~15 s
+    - **Transfer of 1 XLM in ~7 s; the wallet went down by exactly 1 and the fee payer paid the fee** → fee sponsorship works in principle (here by a plain funded key, not yet a relayer)
+    - Fee for the transfer: ~0.15 XLM, far above a classic payment → sponsorship cost per transfer matters for the relayer budget **(one measurement; whether part is refunded and what mainnet charges is unverified)**
+    - Signatures in low and in high form were both accepted → the kit converts them
+    - Cancelled device prompt → the kit returns error 5002 and nothing is sent; reloading the page restores the wallet without a prompt
+  - What the kit asks the device for: ES256 only, user verification required, discoverable credential "preferred", no extensions, no restriction to the built-in authenticator → a real browser may also offer a phone or security key; no PRF request is sent
+  - **Real-device run (Firefox on Windows, Windows Hello, 2026-12-20): all four steps pass, first try.** Verdict "Works"
+    - Wallet created with a real passkey; balance 0 afterwards → creation cost the wallet nothing
+    - 1 XLM sent; the wallet went down by exactly 1; the fee payer paid ~0.153 XLM → same fee as the simulated run, so the figure is stable across two measurements
+    - Times include the person answering the device prompt: create ~16 s, send ~14 s. Libraries took ~12 s on the first, uncached load from the CDN → a real build must ship its own bundle
+    - Not yet run: other browsers, any phone
+  - → **Step B is done: passkey → smart account → fee-paid transfer works on testnet with a real device passkey, with no code installed locally and no contract of our own.** Still open from this step: a real relayer instead of the throwaway fee payer; the cost per sponsored transfer
 
 ### Soroban contracts
 
-- **Used from the first click, written by us: none.** The wallet account *is* a Soroban contract, but creating a wallet deploys an instance of the audited OpenZeppelin account code that is already on testnet; the passkey verifier is already deployed too (see Chain pieces) **(unverified until the spike runs)**
+- **Used from the first click, written by us: none.** The wallet account *is* a Soroban contract, but creating a wallet deploys an instance of the audited OpenZeppelin account code that is already on testnet; the passkey verifier is already deployed too (see Chain pieces) — confirmed by the step B spike
 - No Rust, no `stellar-cli`, no contract build for the spike or for the Must scope
 - First points where contract tooling could be needed: spending-limit policy, only if no testnet deployment exists (Should); ML-DSA verifier (Stretch)
 

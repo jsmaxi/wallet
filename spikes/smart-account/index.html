@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The page may load code only from esm.sh and talk only to the Stellar testnet services listed here. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://esm.sh; connect-src https://esm.sh https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org https://friendbot.stellar.org; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230B1426'/%3E%3Cpath d='M2.5 4l6 4-3 4h-2l3-4z' fill='%23F2495C'/%3E%3Cpath d='M7.5 4l6 4-3 4h-2l3-4z' fill='%234C8DFF'/%3E%3C/svg%3E">
+<title>Smart-account spike (testnet)</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #F3F5F9; --card: #FFFFFF; --ink: #0B1426; --muted: #4A566B; --line: #DCE1EA;
+  --red: #D7263D; --blue: #1F64E5; --ok: #0F7A4D; --ok-bg: #E3F4EC; --bad-bg: #FBE6E9; --info-bg: #E6EEFD; --warn: #8A5A00; --warn-bg: #FBF0D9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0B1426; --card: #141F36; --ink: #F3F5F9; --muted: #B4BED0; --line: #2A3854;
+    --red: #F2495C; --blue: #4C8DFF; --ok: #4FD39A; --ok-bg: #12352A; --bad-bg: #3A1820; --info-bg: #17294D; --warn: #F0C36A; --warn-bg: #3A2E12;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-direction: column; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: 0.08em; font-size: 14px; color: var(--muted); text-transform: uppercase; }
+h1 { margin: 0; font-size: 34px; line-height: 1.15; letter-spacing: -0.01em; }
+h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+p { margin: 0; }
+.lead { color: var(--muted); max-width: 62ch; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.step { display: flex; align-items: baseline; gap: 10px; }
+.num { flex: none; font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.hint { color: var(--muted); font-size: 15px; }
+button { font: inherit; font-weight: 600; min-height: 44px; padding: 10px 18px; border-radius: 12px; border: 1px solid transparent; background: var(--blue); color: #FFFFFF; cursor: pointer; }
+@media (prefers-color-scheme: dark) { button { color: #0B1426; } }
+button.quiet { background: transparent; color: var(--ink); border-color: var(--line); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+ul.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+ul.rows:empty { display: none; }
+ul.rows li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px; align-items: start; }
+.badge { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-align: center; border-radius: 6px; padding: 3px 0; margin-top: 2px; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.fail { background: var(--bad-bg); color: var(--red); }
+.badge.info { background: var(--info-bg); color: var(--blue); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.label { font-weight: 600; }
+.detail { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+code { font: 14px/1.4 Consolas, "Cascadia Mono", monospace; overflow-wrap: anywhere; }
+.verdict { font-size: 18px; font-weight: 600; }
+.check { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); font-size: 15px; min-height: 44px; padding: 8px 0; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--blue); }
+textarea { width: 100%; min-height: 220px; resize: vertical; font: 13px/1.5 Consolas, "Cascadia Mono", monospace; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+footer { color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+a { color: var(--blue); }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 0 188 128" width="44" height="30" aria-hidden="true"><path fill-rule="evenodd" fill="var(--red)" d="M-5.85 16.51Q-20 0 -1.91 12.06L96.96 77.97Q100 80 97.41 82.59L52.88 127.12Q52 128 50.76 128L15.24 128Q8 128 13.12 122.88L50.04 85.96Q52 84 50.19 81.89ZM40.8 59a6.2 6.2 0 1 0 12.4 0a6.2 6.2 0 1 0 -12.4 0Z"/><path fill-rule="evenodd" fill="var(--blue)" d="M62.15 16.51Q48 0 66.09 12.06L164.96 77.97Q168 80 165.41 82.59L120.88 127.12Q120 128 118.76 128L83.24 128Q76 128 81.12 122.88L118.04 85.96Q120 84 118.19 81.89ZM108.8 59a6.2 6.2 0 1 0 12.4 0a6.2 6.2 0 1 0 -12.4 0Z"/></svg>
+    <span>JAYX · spike step B · testnet</span>
+  </div>
+  <h1>Smart-account spike</h1>
+  <p class="lead">Creates a passkey wallet on the Stellar testnet and sends one payment from it, with the fees paid by a separate throwaway account. Test network only: nothing here has real value. Unaudited.</p>
+</header>
+
+<section aria-labelledby="h-env">
+  <div class="step"><span class="num">Start</span><h2 id="h-env">Libraries and network</h2></div>
+  <p class="hint">This page loads the Stellar libraries from esm.sh at fixed versions and talks to the Stellar testnet. No other addresses are allowed by the page's own rules.</p>
+  <ul class="rows" id="rows-env" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-payer">
+  <div class="step"><span class="num">Step 1</span><h2 id="h-payer">Prepare the fee payer</h2></div>
+  <p class="hint">Makes a throwaway testnet account in this page and fills it from the testnet faucet. It pays every network fee, so the wallet pays none. No prompt.</p>
+  <div class="actions"><button type="button" id="btn-payer" disabled>Prepare fee payer</button></div>
+  <ul class="rows" id="rows-payer" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-create">
+  <div class="step"><span class="num">Step 2</span><h2 id="h-create">Create the wallet</h2></div>
+  <p class="hint">Your device asks for a PIN, fingerprint or face to make a passkey. The wallet account is then created on the testnet with that passkey as its only key.</p>
+  <div class="actions"><button type="button" id="btn-create" disabled>Create wallet</button></div>
+  <ul class="rows" id="rows-create" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-fund">
+  <div class="step"><span class="num">Step 3</span><h2 id="h-fund">Get test funds</h2></div>
+  <p class="hint">Puts test XLM into the wallet from the testnet faucet. No prompt.</p>
+  <div class="actions"><button type="button" id="btn-fund" disabled>Get test XLM</button></div>
+  <ul class="rows" id="rows-fund" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-send">
+  <div class="step"><span class="num">Step 4</span><h2 id="h-send">Send a payment</h2></div>
+  <p class="hint">Sends 1 test XLM from the wallet to the fee-payer account. Your device asks you to approve it with the passkey.</p>
+  <div class="actions"><button type="button" id="btn-send" disabled>Send 1 XLM</button></div>
+  <ul class="rows" id="rows-send" aria-live="polite"></ul>
+</section>
+
+<section aria-labelledby="h-result">
+  <div class="step"><span class="num">Result</span><h2 id="h-result">Verdict</h2></div>
+  <p class="verdict" id="verdict" aria-live="polite">Run steps 1 to 4 to get a verdict.</p>
+  <label class="hint" for="report">Report (public addresses and transaction identifiers only; the fee payer's secret key is never shown)</label>
+  <textarea id="report" readonly spellcheck="false"></textarea>
+  <div class="actions">
+    <button type="button" id="btn-copy" class="quiet">Copy report</button>
+    <button type="button" id="btn-forget" class="quiet">Forget everything in this page</button>
+    <span class="hint" id="copy-note" aria-live="polite"></span>
+  </div>
+</section>
+
+<footer>
+  <p>What this page keeps: the throwaway fee payer's key and the wallet's address, in this browser's storage for this address, so a reload can continue. "Forget everything" clears it. The passkey itself is in your device (Windows: Settings, Accounts, Passkeys).</p>
+  <p>Testnet accounts are wiped when the test network is reset.</p>
+  <p>Unaudited test page. Not affiliated with the Stellar Development Foundation.</p>
+</footer>
+</main>
+
+<script type="importmap">
+{
+  "imports": {
+    "smart-account-kit": "https://esm.sh/*smart-account-kit@0.11.1",
+    "smart-account-kit/storage": "https://esm.sh/*smart-account-kit@0.11.1/storage",
+    "smart-account-kit-bindings": "https://esm.sh/*smart-account-kit-bindings@0.6.0",
+    "@stellar/stellar-sdk": "https://esm.sh/@stellar/stellar-sdk@17.5.0",
+    "@stellar/stellar-sdk/": "https://esm.sh/@stellar/stellar-sdk@17.5.0/",
+    "@simplewebauthn/browser": "https://esm.sh/@simplewebauthn/browser@13.3.0",
+    "https://esm.sh/bignumber.js@^11.1.4?target=es2022": "https://esm.sh/bignumber.js@11.1.4/dist/bignumber.mjs"
+  }
+}
+</script>
+<script type="module">
+// ── fixed settings: Stellar testnet, values published in the kit's demo configuration ──
+const VERSIONS = { 'smart-account-kit': '0.11.1', 'smart-account-kit-bindings': '0.6.0', '@stellar/stellar-sdk': '17.5.0', '@simplewebauthn/browser': '13.3.0' };
+const RPC_URL = 'https://soroban-testnet.stellar.org';
+const HORIZON_URL = 'https://horizon-testnet.stellar.org';
+const FRIENDBOT_URL = 'https://friendbot.stellar.org';
+const PASSPHRASE = 'Test SDF Network ; September 2015';
+const ACCOUNT_WASM_HASH = 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1';   // stellar-accounts v0.8.0
+const WEBAUTHN_VERIFIER = 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F';
+const NATIVE_TOKEN = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';                 // test XLM as a token contract
+const SEND_AMOUNT = 1;
+const EXPLORER = 'https://stellar.expert/explorer/testnet';
+const STORE_KEY = 'jayx-spike-b/v1';
+
+// ── page plumbing ───────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+const WORD = { ok: 'OK', fail: 'FAIL', info: 'INFO', warn: 'NOTE' };
+const SECTIONS = { env: 'Libraries and network', payer: 'Step 1: fee payer', create: 'Step 2: create wallet', fund: 'Step 3: test funds', send: 'Step 4: send' };
+const results = { env: [], payer: [], create: [], fund: [], send: [] };
+const done = { env: false, payer: null, create: null, fund: null, send: null };
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch { return null; } },
+  set(v) { try { localStorage.setItem(STORE_KEY, JSON.stringify(v)); } catch { /* keep in memory only */ } },
+  clear() { try { localStorage.removeItem(STORE_KEY); } catch { /* nothing stored */ } },
+};
+let saved = store.get() || {};      // { payerSecret, payerPublic, contractId, credentialId }
+let lib = null;                     // loaded libraries
+let kit = null;
+
+function row(section, status, label, detail = '', link = '') {
+  results[section].push([status, label, detail + (link ? ` ${link}` : '')]);
+  const li = document.createElement('li');
+  const badge = document.createElement('span'); badge.className = `badge ${status}`; badge.textContent = WORD[status];
+  const body = document.createElement('div');
+  const l = document.createElement('div'); l.className = 'label'; l.textContent = label; body.append(l);
+  if (detail || link) {
+    const d = document.createElement('div'); d.className = 'detail'; d.textContent = detail;
+    if (link) { const a = document.createElement('a'); a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = detail ? ' View on the explorer' : 'View on the explorer'; d.append(a); }
+    body.append(d);
+  }
+  li.append(badge, body); $(`rows-${section}`).append(li);
+  writeReport();
+}
+function reset(section) { results[section] = []; $(`rows-${section}`).replaceChildren(); }
+function writeReport() {
+  const lines = ['Smart-account spike report', `Page: ${location.origin}`, `When: ${new Date().toISOString()}`, `Verdict: ${$('verdict').textContent}`];
+  for (const [key, title] of Object.entries(SECTIONS)) {
+    if (!results[key].length) continue;
+    lines.push('', title);
+    for (const [status, label, detail] of results[key]) lines.push(`  [${WORD[status]}] ${label}${detail ? ' — ' + detail : ''}`);
+  }
+  $('report').value = lines.join('\n');
+}
+function setVerdict() {
+  let text = 'Run steps 1 to 4 to get a verdict.';
+  if (!done.env) text = 'Not ready: the libraries or the network could not be reached. See "Libraries and network".';
+  else if (done.payer === false) text = 'Stopped at step 1: the fee payer could not be prepared.';
+  else if (done.create === false) text = 'Stopped at step 2: the wallet was not created.';
+  else if (done.fund === false) text = 'Stopped at step 3: the wallet got no test funds.';
+  else if (done.send === false) text = 'Stopped at step 4: the payment did not go through.';
+  else if (done.send) text = 'Works: passkey wallet created on testnet and a payment sent, with fees paid by another account.';
+  else if (done.fund) text = 'Wallet created and funded. Now run step 4.';
+  else if (done.create) text = 'Wallet created. Now run step 3.';
+  else if (done.payer) text = 'Fee payer ready. Now run step 2.';
+  $('verdict').textContent = text; writeReport();
+}
+function refreshButtons() {
+  $('btn-payer').disabled = !done.env;
+  $('btn-create').disabled = !(done.env && saved.payerSecret);
+  $('btn-fund').disabled = !(done.env && kit && saved.contractId);
+  $('btn-send').disabled = !(done.env && kit && saved.contractId);
+}
+async function busy(button, waitingText, work) {
+  const label = button.textContent;
+  for (const b of document.querySelectorAll('button')) b.disabled = true;
+  button.textContent = waitingText;
+  try { await work(); }
+  catch (err) { console.error(err); }
+  finally { button.textContent = label; $('btn-copy').disabled = false; $('btn-forget').disabled = false; refreshButtons(); setVerdict(); }
+}
+const say = (err) => {
+  const name = err && err.name && err.name !== 'Error' ? `${err.name}: ` : '';
+  const code = err && err.code ? `[${err.code}] ` : '';
+  const text = `${name}${code}${(err && err.message) || String(err)}`.slice(0, 600);
+  const cancelled = (err && err.name === 'NotAllowedError') || /timed out or was not allowed/i.test(text);
+  return cancelled ? `The device prompt was cancelled or timed out. Nothing was sent; click the button to try again. (${text})` : text;
+};
+const short = (s) => (s && s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-6)}` : s);
+const seconds = (t0) => `${((performance.now() - t0) / 1000).toFixed(1)} s`;
+
+// ── network reads ───────────────────────────────────────────────────
+async function payerBalance() {
+  const res = await fetch(`${HORIZON_URL}/accounts/${saved.payerPublic}`);
+  if (!res.ok) throw new Error(`fee payer account not found (${res.status})`);
+  const native = (await res.json()).balances.find((b) => b.asset_type === 'native');
+  return Number(native.balance);
+}
+async function walletBalance() {
+  const server = new lib.rpc.Server(RPC_URL);
+  const res = await server.getSACBalance(saved.contractId, lib.Asset.native(), PASSPHRASE);
+  return res && res.balanceEntry ? Number(res.balanceEntry.amount) / 1e7 : 0;
+}
+function makeKit() {
+  kit = new lib.SmartAccountKit({
+    rpcUrl: RPC_URL, networkPassphrase: PASSPHRASE,
+    accountWasmHash: ACCOUNT_WASM_HASH, webauthnVerifierAddress: WEBAUTHN_VERIFIER,
+    deployerSecret: saved.payerSecret,           // this throwaway account pays the fees
+    storage: new lib.IndexedDBStorage(),
+    rpName: 'JAYX spike',
+    indexerUrl: false,                           // no third-party lookup service
+  });
+}
+
+// ── start ───────────────────────────────────────────────────────────
+async function start() {
+  reset('env');
+  if (location.protocol === 'file:' || !window.isSecureContext || !window.PublicKeyCredential) {
+    row('env', 'fail', 'This page must be opened through the local server', 'Run the server next to this page and open http://localhost with its port.');
+    setVerdict(); return;
+  }
+  row('env', 'ok', `Address: ${location.origin}`, `Passkeys made here are tied to the name "${location.hostname}".`);
+  const t0 = performance.now();
+  try {
+    const [kitMod, sdk] = await Promise.all([import('smart-account-kit'), import('@stellar/stellar-sdk')]);
+    lib = { SmartAccountKit: kitMod.SmartAccountKit, IndexedDBStorage: kitMod.IndexedDBStorage, Keypair: sdk.Keypair, Asset: sdk.Asset, rpc: sdk.rpc };
+    if (!lib.SmartAccountKit || !lib.IndexedDBStorage || !lib.Keypair || !lib.rpc) throw new Error('a library loaded but an expected part is missing');
+    row('env', 'ok', `Libraries loaded in ${seconds(t0)}`, Object.entries(VERSIONS).map(([n, v]) => `${n} ${v}`).join(' · '));
+  } catch (err) {
+    row('env', 'fail', 'Libraries did not load', say(err)); setVerdict(); return;
+  }
+  try {
+    const net = await new lib.rpc.Server(RPC_URL).getNetwork();
+    if (net.passphrase !== PASSPHRASE) throw new Error(`unexpected network: ${net.passphrase}`);
+    const ledger = await new lib.rpc.Server(RPC_URL).getLatestLedger();
+    row('env', 'ok', 'Stellar testnet reachable', `Protocol ${net.protocolVersion ?? ledger.protocolVersion}, ledger ${ledger.sequence}`);
+  } catch (err) {
+    row('env', 'fail', 'Stellar testnet not reachable', say(err)); setVerdict(); return;
+  }
+  done.env = true;
+  if (saved.payerSecret) {
+    try {
+      makeKit();
+      row('env', 'info', 'Fee payer from an earlier visit is remembered', short(saved.payerPublic));
+      done.payer = true;
+      if (saved.contractId) {
+        const restored = await kit.connectWallet();
+        if (restored) {
+          row('env', 'info', 'Wallet from an earlier visit restored', saved.contractId); done.create = true;
+          const balance = await walletBalance();
+          row('env', 'info', `Wallet balance: ${balance.toFixed(2)} test XLM`);
+          if (balance > 0) done.fund = true;
+        }
+        else { row('env', 'warn', 'A wallet address is remembered but its session has ended', 'Create a new wallet in step 2.'); saved.contractId = null; store.set(saved); }
+      }
+    } catch (err) { row('env', 'warn', 'Could not continue the earlier visit', say(err)); }
+  }
+  refreshButtons(); setVerdict();
+}
+
+// ── step 1 ──────────────────────────────────────────────────────────
+async function preparePayer() {
+  reset('payer'); done.payer = null;
+  try {
+    const pair = lib.Keypair.random();
+    const t0 = performance.now();
+    const res = await fetch(`${FRIENDBOT_URL}/?addr=${pair.publicKey()}`);
+    if (!res.ok) throw new Error(`the faucet answered ${res.status}`);
+    saved = { payerSecret: pair.secret(), payerPublic: pair.publicKey() };
+    store.set(saved); makeKit();
+    row('payer', 'ok', `Fee payer created and filled in ${seconds(t0)}`, saved.payerPublic, `${EXPLORER}/account/${saved.payerPublic}`);
+    row('payer', 'info', `Fee payer balance: ${(await payerBalance()).toFixed(2)} test XLM`);
+    done.payer = true; done.create = null; done.fund = null; done.send = null;
+    for (const s of ['create', 'fund', 'send']) reset(s);
+  } catch (err) { row('payer', 'fail', 'Fee payer was not prepared', say(err)); done.payer = false; }
+}
+
+// ── step 2 ──────────────────────────────────────────────────────────
+async function createWallet() {
+  reset('create'); reset('fund'); reset('send'); done.create = null; done.fund = null; done.send = null;
+  const t0 = performance.now();
+  let out;
+  try {
+    out = await kit.createWallet('JAYX spike', `spike-${Date.now().toString(36)}`, { autoSubmit: true });
+  } catch (err) { row('create', 'fail', 'Wallet was not created', say(err)); done.create = false; return; }
+  const sub = out.submitResult;
+  if (sub && sub.success === false) {
+    row('create', 'fail', 'Passkey made, but the account was not created on the network', say(sub.error));
+    done.create = false; return;
+  }
+  saved.contractId = out.contractId; saved.credentialId = out.credentialId; store.set(saved);
+  row('create', 'ok', `Wallet created in ${seconds(t0)}`, out.contractId, `${EXPLORER}/contract/${out.contractId}`);
+  if (sub && sub.hash) row('create', 'info', 'Creation transaction', sub.hash, `${EXPLORER}/tx/${sub.hash}`);
+  row('create', 'info', 'Wallet address starts with C', 'It is a smart account: a contract controlled by your passkey, with no seed phrase.');
+  try { row('create', 'info', `Wallet balance: ${(await walletBalance()).toFixed(2)} test XLM`, 'Empty, and it still exists: creating it cost the wallet nothing.'); } catch (err) { row('create', 'warn', 'Balance could not be read', say(err)); }
+  done.create = true;
+}
+
+// ── step 3 ──────────────────────────────────────────────────────────
+async function fundWallet() {
+  reset('fund'); done.fund = null;
+  const t0 = performance.now();
+  try {
+    const res = await kit.fundWallet(NATIVE_TOKEN);
+    if (!res || res.success === false) { row('fund', 'fail', 'No test funds arrived', say(res && res.error)); done.fund = false; return; }
+    row('fund', 'ok', `Test funds arrived in ${seconds(t0)}`, res.hash || '', res.hash ? `${EXPLORER}/tx/${res.hash}` : '');
+    row('fund', 'info', `Wallet balance: ${(await walletBalance()).toFixed(2)} test XLM`);
+    done.fund = true;
+  } catch (err) { row('fund', 'fail', 'No test funds arrived', say(err)); done.fund = false; }
+}
+
+// ── step 4 ──────────────────────────────────────────────────────────
+async function sendPayment() {
+  reset('send'); done.send = null;
+  let before = null, payerBefore = null;
+  try { before = await walletBalance(); payerBefore = await payerBalance(); } catch { /* shown as unknown below */ }
+  const t0 = performance.now();
+  let res;
+  try { res = await kit.transfer(NATIVE_TOKEN, saved.payerPublic, SEND_AMOUNT); }
+  catch (err) { row('send', 'fail', 'Payment was not sent', say(err)); done.send = false; return; }
+  if (!res || res.success === false) { row('send', 'fail', 'Payment was not sent', say(res && res.error)); done.send = false; return; }
+  row('send', 'ok', `Sent ${SEND_AMOUNT} test XLM in ${seconds(t0)}`, res.hash, `${EXPLORER}/tx/${res.hash}`);
+  try {
+    const after = await walletBalance(), payerAfter = await payerBalance();
+    row('send', 'info', `Wallet balance: ${before.toFixed(7)} → ${after.toFixed(7)} test XLM`);
+    const walletPaid = before - after - SEND_AMOUNT;
+    if (Math.abs(walletPaid) < 1e-7) row('send', 'ok', 'The wallet paid no fee', `It went down by exactly ${SEND_AMOUNT}.`);
+    else row('send', 'warn', 'The wallet balance changed by an unexpected amount', `Difference beyond the payment: ${walletPaid.toFixed(7)}`);
+    const fee = payerBefore + SEND_AMOUNT - payerAfter;
+    row('send', 'info', `The fee payer paid the network fee: ${fee.toFixed(7)} test XLM`);
+  } catch (err) { row('send', 'warn', 'Balances could not be compared', say(err)); }
+  done.send = true; if (done.fund === null) done.fund = true;
+}
+
+// ── wiring ──────────────────────────────────────────────────────────
+$('btn-payer').addEventListener('click', (e) => busy(e.currentTarget, 'Asking the faucet…', preparePayer));
+$('btn-create').addEventListener('click', (e) => busy(e.currentTarget, 'Waiting for your device, then the network…', createWallet));
+$('btn-fund').addEventListener('click', (e) => busy(e.currentTarget, 'Asking the faucet…', fundWallet));
+$('btn-send').addEventListener('click', (e) => busy(e.currentTarget, 'Waiting for your device, then the network…', sendPayment));
+$('btn-forget').addEventListener('click', async () => {
+  try { if (kit) await kit.disconnect(); } catch { /* nothing to disconnect */ }
+  store.clear(); saved = {}; kit = null;
+  for (const s of ['payer', 'create', 'fund', 'send']) { reset(s); done[s] = null; }
+  refreshButtons(); setVerdict();
+  $('copy-note').textContent = 'Forgotten here. The passkey is still on the device until you delete it there.';
+});
+$('btn-copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('report').value); $('copy-note').textContent = 'Copied.'; }
+  catch { $('report').focus(); $('report').select(); $('copy-note').textContent = 'Select-all done. Press Ctrl+C to copy.'; }
+});
+start();
+</script>
+</body>
+</html>
