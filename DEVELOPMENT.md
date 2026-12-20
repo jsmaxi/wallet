@@ -1,0 +1,92 @@
+# Development
+
+For developers and contributors. This page lists what you need and the main commands.
+
+The project is a testnet-only prototype. Nothing here touches real funds.
+
+Contribution guidelines will be added later. Until then, please open an issue before starting larger work.
+
+## What you need
+
+- **Node.js 22.13 or newer.** Version 22 is what the project is developed and checked with.
+- **Corepack**, which ships with Node 22. It fetches the exact pnpm version named in the root `package.json` and verifies its checksum. Do not install pnpm separately.
+- **Git.**
+- For the wallet screens: a browser with passkey support and a device with a screen lock (fingerprint, face or PIN).
+
+## Set up
+
+From the repository root:
+
+```sh
+corepack enable
+pnpm --version
+pnpm install
+```
+
+- `corepack enable` may need administrator rights (`sudo` on Linux and macOS). If you cannot use them, run every command through Corepack instead, for example `corepack pnpm install`.
+- `pnpm --version` should print the version named in `package.json` under `packageManager`.
+- `pnpm install` installs both packages of the workspace from the lockfile.
+
+## Main commands
+
+All commands run from the repository root.
+
+| Command | What it does |
+|---|---|
+| `pnpm test` | Runs the engine's unit tests. Needs Node only, no install |
+| `pnpm typecheck` | Type-checks the engine and the app |
+| `pnpm web` | Starts the app's development server on port 8081 |
+| `pnpm build:web` | Exports a static build of the app to `apps/mobile/dist/` |
+| `pnpm serve:web` | Serves that static build on port 8082 |
+| `pnpm audit` | Lists known security advisories for the dependencies |
+| `pnpm install --frozen-lockfile` | Installs exactly what the lockfile says and fails if it is out of date. This is what CI runs |
+
+The engine tests also run without pnpm:
+
+```sh
+node --experimental-strip-types --test "packages/*/src/**/*.test.ts"
+```
+
+## Run the app
+
+```sh
+pnpm web
+```
+
+Then open `http://localhost:8081` in a browser.
+
+- **Passkeys need a secure address.** `localhost` counts as one, and so does any HTTPS address. A plain `http://` address on another host does not.
+- **A passkey belongs to the address it was made on.** A wallet created on `localhost:8081` shows up there and nowhere else.
+- Wallets live on the Stellar test network, which is reset from time to time.
+- The app's own README has a list of things to check by hand: [apps/mobile/README.md](apps/mobile/README.md).
+
+## Dev container
+
+The repository includes a dev container definition in [.devcontainer/](.devcontainer/). It works with GitHub Codespaces and with other tools that read that format. The commands are the same inside it. In that image `corepack enable` needs `sudo`.
+
+When the app runs in a cloud environment, open the forwarded port 8081 and keep it private.
+
+## Checks on every push
+
+GitHub Actions runs two jobs for every push to `main` and every pull request, defined in [.github/workflows/ci.yml](.github/workflows/ci.yml):
+
+- **Install, test, type check:** `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`.
+- **Dependency audit:** `pnpm audit`, which fails on advisories rated high or critical.
+
+Run the same commands before you push.
+
+## Where things are
+
+- [packages/core/](packages/core/): the wallet engine. Plain TypeScript with no dependencies and no network code. Its README lists the modules and the code rules.
+- [apps/mobile/](apps/mobile/): the app. Network access lives in `src/adapters/`, screens in `src/screens/`.
+- [docs/](docs/): planning notes. [docs/12-core-plan.md](docs/12-core-plan.md) describes the current step and its progress.
+- [spikes/](spikes/): the feasibility tests that came first. They are not part of the app.
+
+## Ground rules
+
+- **Testnet only.** There is no mainnet configuration, on purpose.
+- **No secrets in the repository.** No keys, seeds, tokens or personal details in code, tests, docs or commit messages.
+- **Dependencies are added sparingly.** Versions are pinned exactly, install scripts are blocked and very new releases are held back for two days. These settings are in `pnpm-workspace.yaml`. Please raise a new dependency in an issue first.
+- **The engine stays free of platform code.** It is type-checked without browser or Node typings. Imports carry the full `.ts` file name so that the tests run without a build step.
+- **The Stellar SDK and the smart-account library are each imported in one adapter file only.**
+- Keep the lockfile in the same commit as any change to a `package.json`.

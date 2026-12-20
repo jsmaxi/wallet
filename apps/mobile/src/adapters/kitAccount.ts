@@ -1,9 +1,11 @@
-// The one file in the app that talks to the smart-account library. Everything else sees AccountPort.
+// The one file in the app that talks to the smart-account library. Everything else sees
+// AccountPort (create, sign in, sign out) and PasskeySigner (approve a payment).
 //
 // How a wallet gets its address: the library derives it from the passkey's identifier and a
 // fixed, public "deployer" identity that every installation shares. The deployer only fixes the
 // address. It cannot sign for the wallet, holds nothing and pays nothing. Because of it, a
 // passkey alone is enough to find its wallet again on any browser.
+import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { IndexedDBStorage, SmartAccountKit } from 'smart-account-kit';
 import type { StorageAdapter, StoredCredential } from 'smart-account-kit';
 import { TESTNET } from '@jayx/core';
@@ -26,8 +28,53 @@ function fromBase64Url(text: string): Uint8Array {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
-export function createKitAccount(feePayer: FeePayer): AccountPort {
+// The library lets an app supply the two functions that talk to the device's passkey prompt.
+type PasskeyFunctions = NonNullable<ConstructorParameters<typeof SmartAccountKit>[0]['webAuthn']>;
+type PasskeyRequest = Parameters<PasskeyFunctions['startAuthentication']>[0];
+type PasskeyAnswer = Awaited<ReturnType<PasskeyFunctions['startAuthentication']>>;
+
+/** A transaction in the form the library signs. The network adapter builds it. */
+export type SignableTransaction = Parameters<SmartAccountKit['sign']>[0];
+
+/** A signature that is ready up to the device prompt and waits there. */
+export type ArmedSignature = {
+  /** Opens the device prompt now, before anything else. Resolves once the passkey has signed. */
+  release(): Promise<void>;
+  /** Gives up on this signature. No prompt is opened. */
+  cancel(): void;
+};
+
+export type PasskeySigner = {
+  /**
+   * Does all the work a signature needs (the wallet's rules, the exact bytes to sign) and stops
+   * right before the device prompt. Nothing is shown to the person yet.
+   */
+  arm(transaction: SignableTransaction, expiresAtLedger: number): Promise<ArmedSignature>;
+  /** When the last passkey request for a signature was handed to the browser (performance.now()). For measuring. */
+  lastRequestAt(): number | null;
+};
+
+export type KitWallet = { account: AccountPort; signer: PasskeySigner };
+
+export function createKitWallet(feePayer: FeePayer): KitWallet {
   const saved = new IndexedDBStorage();
+
+  // Signing a payment in two steps. While a payment is being prepared, the library's request to
+  // the device prompt is caught and held here instead of being shown. Pressing Confirm hands
+  // exactly that request to the browser, with no network call in between. That matters: browsers
+  // refuse a passkey prompt that does not follow the press at once, or whose page lost focus.
+  type Held = { request: PasskeyRequest; resolve: (answer: PasskeyAnswer | PromiseLike<PasskeyAnswer>) => void; reject: (reason: unknown) => void };
+  let catcher: ((held: Held) => void) | null = null;
+  let lastRequestAt: number | null = null;
+  const passkeyFunctions: PasskeyFunctions = {
+    startRegistration: (request) => startRegistration(request),
+    startAuthentication: (request) => {
+      const caught = catcher;
+      if (!caught) return startAuthentication(request);
+      catcher = null;
+      return new Promise<PasskeyAnswer>((resolve, reject) => { caught({ request, resolve, reject }); });
+    },
+  };
 
   // Signing in on a browser that has never seen the wallet: the library asks its storage for the
   // passkey's record and finds none. It would then ask the public lookup service where the wallet
@@ -77,6 +124,7 @@ export function createKitAccount(feePayer: FeePayer): AccountPort {
     storage,
     rpName: APP_NAME,
     indexerUrl: TESTNET.walletIndexUrl,
+    webAuthn: passkeyFunctions,
     // No deployer key and no relayer are set on purpose: the shared deployer signs the
     // "create this wallet" permission only, and the fee payer submits it (see deploy below).
   });
@@ -99,7 +147,45 @@ export function createKitAccount(feePayer: FeePayer): AccountPort {
     return { address: opened.contractId, passkeyId: opened.credentialId };
   }
 
-  return {
+  const signer: PasskeySigner = {
+    async arm(transaction, expiresAtLedger) {
+      if (catcher) throw new Error('Another signature is already being prepared.');
+      let held: Held | null = null;
+      const caught = new Promise<void>((resolve) => { catcher = (value) => { held = value; resolve(); }; });
+      const signing = kit.sign(transaction, { expiration: expiresAtLedger });
+      signing.catch(() => { /* reported through release(), or just below */ });
+      try {
+        // Either the library reaches the device prompt (caught), or it stops earlier with an error.
+        await Promise.race([caught, signing]);
+      } finally {
+        catcher = null;
+      }
+      const waiting = held as Held | null;
+      if (!waiting) {
+        await signing;
+        throw new Error('The transaction asks nothing of this wallet, so there is nothing to sign.');
+      }
+      let used = false;
+      return {
+        release() {
+          if (used) return Promise.reject(new Error('This signature was already used or cancelled.'));
+          used = true;
+          // No await before this line. The browser gets the passkey request inside the press.
+          lastRequestAt = globalThis.performance.now();
+          waiting.resolve(startAuthentication(waiting.request));
+          return signing.then(() => undefined);
+        },
+        cancel() {
+          if (used) return;
+          used = true;
+          waiting.reject(Object.assign(new Error('The prepared signature was dropped.'), { name: 'AbortError' }));
+        },
+      };
+    },
+    lastRequestAt: () => lastRequestAt,
+  };
+
+  const account: AccountPort = {
     async restore() {
       try {
         const opened = await kit.connectWallet();
@@ -150,4 +236,6 @@ export function createKitAccount(feePayer: FeePayer): AccountPort {
 
     signOut: () => kit.disconnect(),
   };
+
+  return { account, signer };
 }

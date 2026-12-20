@@ -13,7 +13,7 @@ A non-custodial, mobile-first wallet for the Stellar network: passkey smart acco
 
 ## Status
 
-- **Hackathon prototype, early build.** It can create a passkey wallet on testnet, sign in again, show the balance and get test funds. Sending comes next.
+- **Hackathon prototype, early build.** It can create a passkey wallet on testnet, sign in again, show the balance and get test funds. A test screen sends a payment with a review built from the network's own preview. The real send and receive screens come next.
 - **Not audited. Use at your own risk.**
 - **Testnet only.** Do not send real funds.
 - **Not associated with the Stellar Development Foundation.**
@@ -27,6 +27,10 @@ Planning notes live in [`docs/`](docs/). Start with the [product brief](docs/01-
 - [`packages/core/`](packages/core/): the wallet engine. Its tests run with Node alone, no install needed.
 - [`apps/mobile/`](apps/mobile/): the app. It is installed and run in a cloud development environment, see its README.
 - [`spikes/`](spikes/): the three feasibility tests that came first.
+
+## Development
+
+For developers and contributors: see [DEVELOPMENT.md](DEVELOPMENT.md) for how to install, run and test the project locally.
 
 ## Licence
 

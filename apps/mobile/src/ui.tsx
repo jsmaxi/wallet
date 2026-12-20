@@ -1,8 +1,8 @@
 // Shared building blocks for the screens. Deliberately plain: brand styling comes in a later step.
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { ExplainedError } from '@jayx/core';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ExplainedError, Risk } from '@jayx/core';
 
 export const colors = {
   ink: '#0B1426', card: '#111D36', line: '#22314F', field: '#33466B',
@@ -99,6 +99,49 @@ export function Progress({ children }: { children: ReactNode }) {
   );
 }
 
+/** A labelled text field. */
+export function Field(props: {
+  label: string; value: string; onChangeText: (text: string) => void;
+  placeholder?: string; tall?: boolean; decimal?: boolean; disabled?: boolean;
+}) {
+  return (
+    <View>
+      <Text style={styles.fieldLabel}>{props.label}</Text>
+      <TextInput
+        style={[styles.field, props.tall ? styles.fieldTall : null, props.disabled ? styles.fieldOff : null]}
+        value={props.value} onChangeText={props.onChangeText} editable={!props.disabled}
+        placeholder={props.placeholder} placeholderTextColor={colors.dim} accessibilityLabel={props.label}
+        autoCapitalize={props.decimal ? 'none' : 'characters'} autoCorrect={false} spellCheck={false}
+        inputMode={props.decimal ? 'decimal' : 'text'} multiline={props.tall}
+      />
+    </View>
+  );
+}
+
+/** One label and its value, for review lists. */
+export function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={styles.rowValue} selectable>{children}</Text>
+    </View>
+  );
+}
+
+const RISK_WORD: Record<Risk['level'], string> = { block: 'STOP', caution: 'CAUTION', info: 'NOTE' };
+
+/** A risk finding. The level is said in words and by a mark, never by colour alone. */
+export function RiskNote({ risk }: { risk: Risk }) {
+  const tone = risk.level === 'block' ? styles.noticeBad : risk.level === 'caution' ? styles.noticeWarn : styles.noticeCalm;
+  return (
+    <View style={[styles.notice, tone]} accessibilityRole={risk.level === 'info' ? undefined : 'alert'}>
+      <Text style={styles.riskWord}>{risk.level === 'block' ? '\u2716' : risk.level === 'caution' ? '\u26A0' : '\u2139'} {RISK_WORD[risk.level]}</Text>
+      <Text style={styles.noticeTitle}>{risk.title}</Text>
+      <Text style={styles.noticeAction}>{risk.detail}</Text>
+    </View>
+  );
+}
+
 /** Says what happened and what to do. The technical text is one press away, never the headline. */
 export function ErrorNotice({ error, onDismiss }: { error: ExplainedError; onDismiss?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -146,6 +189,15 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
   progressText: { color: colors.soft, fontSize: 14, lineHeight: 20, flex: 1 },
   notice: { borderRadius: 12, borderWidth: 1, padding: 14, marginTop: 16 },
+  noticeWarn: { backgroundColor: '#3D3012', borderColor: '#7A5F1E' },
+  riskWord: { color: colors.text, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 4 },
+  fieldLabel: { color: colors.soft, fontSize: 13, fontWeight: '600', marginTop: 14 },
+  field: { color: colors.text, backgroundColor: colors.ink, borderColor: colors.field, borderWidth: 1, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 12, marginTop: 6, fontSize: 16, minHeight: 48 },
+  fieldTall: { minHeight: 96 },
+  fieldOff: { opacity: 0.6 },
+  row: { marginTop: 12 },
+  rowLabel: { color: colors.faint, fontSize: 12, fontWeight: '600', letterSpacing: 0.6 },
+  rowValue: { color: colors.text, fontSize: 16, marginTop: 2 },
   noticeGood: { backgroundColor: '#123D2A', borderColor: '#1F6B49' },
   amount: { color: colors.text, fontSize: 40, fontWeight: '700', marginTop: 8, letterSpacing: -0.5 },
   amountUnit: { color: colors.faint, fontSize: 20, fontWeight: '600', letterSpacing: 0 },

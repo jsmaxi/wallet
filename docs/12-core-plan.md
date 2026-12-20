@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0, 1 and 2 done; slice 3 (balances, test funds) written and passing with a simulated passkey, cloud run pending** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 to 3 done; slice 4 (pipeline) written and passing with a simulated passkey, cloud run pending** (see "Progress").
 
 ## Goal
 
@@ -48,8 +48,8 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 | `address` | Parse and validate `G…` / `C…`; classify; middle truncation; reject `M…` and memo-needing destinations for now | nothing (own strkey code, SEP-23 test vectors) |
 | `amount` | Text ⇄ integer units, 7 decimals, no floating point; Max; rounding rule | nothing |
 | `network` | Testnet constants: RPC, passphrase, pinned account code hash, verifier, native token contract, explorer links | nothing |
-| `pipeline` | Intent → **Prepared** → Signed → Submitted; state machine with plain states | `ledger`, `account` interfaces |
-| `decode` | Prepared transaction → "You send / To / Fee / What changes"; anything it cannot name is shown as **unverified** | SDK types, isolated |
+| `pipeline` | Intent → **Prepared** → Signed → Submitted; state machine with plain states; defines the `TransferPort` the app implements | `ledger`, `fees` interfaces, `decode`, `risk`, `errors` |
+| `decode` | The network's preview, as plain data → "You send / To / what the passkey approves"; anything it cannot tie to the payment is listed as **unverified** | nothing (the SDK adapter turns the preview into plain data) |
 | `risk` | Rules → `info` / `caution` / `block` (first set below) | nothing |
 | `errors` | Kit, RPC and passkey errors → what happened + what to do; codes one level down | nothing |
 | `ledger` (interface) | Balances, latest ledger, simulate, submit status | implemented with the Stellar SDK |
@@ -80,6 +80,7 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 |---|---|---|
 | Expo SDK 58 set, React, React Native, react-native-web | The app | As in step C, exact versions |
 | `@stellar/stellar-sdk`, `smart-account-kit` | Chain access, smart account | As in step C |
+| `@simplewebauthn/browser` | Pass the kit's own device-prompt functions through, so that a prepared signature can be held until Confirm (slice 4) | Approved 2026-12-20. Same version the kit already depends on, so nothing new is downloaded |
 | `expo-router` | Screens, back button and addresses on the web | Expo's standard router **(version to pick at install)** |
 | A QR generator | Receive | Smallest maintained option, or own code — choose in slice 6 |
 | TypeScript | Type checks | Dev only |
@@ -142,7 +143,7 @@ Each ends in something that runs and a check that can fail.
   - Not checked: a second physical device with a synced passkey; a phone
   - To know when testing: a passkey belongs to the site address it was created on. A new cloud environment has a new address, so earlier wallets do not appear there. A fixed address arrives with the host build
 
-- **Slice 3 — written 2026-12-20; passes locally with a simulated passkey on testnet; run in the cloud environment pending.**
+- **Slice 3 — done 2026-12-20. Passed in the cloud environment:** test funds arrive (1,000.00 XLM, no device prompt), the balance matches the explorer, a reload shows it again, a second request gives 2,000.00. Type check passes there too. Before that it passed locally with a simulated passkey
   - Engine: `ledger` interfaces (read a balance, ask for test funds) and the `balances` store. 66 unit tests pass
   - App: Home now leads with the balance, then "Get test funds" and "Refresh balance", then address and sign out. `stellar.ts` gained `tokenBalance` and `sendTestFunds`. No new dependencies, lockfile unchanged
   - **Balance = the token contract's own `balance` call, run as a simulation.** Nothing is submitted, nothing is signed and no fee is paid. The simulation's source account is the all-zero address, which belongs to no one. The same call works for any token contract, so slice 8 needs no new balance code ([SEP-41](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md))
@@ -151,12 +152,31 @@ Each ends in something that runs and a check that can fail.
   - A refresh that fails keeps the last known balance on screen with its time and shows the reason. A first read that fails shows a placeholder, never a zero
   - One balances store per open wallet, disposed when the wallet closes → a late answer cannot appear under another wallet. The page also reads again when it becomes visible
   - Checked in the harness: new wallet reads 0.00 → Get test funds → 1,000.00 XLM after about twelve seconds, no passkey call → reload shows it again → **a public explorer's figure for the same wallet matched** → second request gives 2,000.00 → faucet answering 429 leaves the balance alone and can be retried → unreachable network keeps the old balance and time, and the notice clears on the next good read → sign out and into another wallet never showed the first wallet's balance → phone width, no console errors beyond the harness's own
-  - Not checked: the cloud build and its type check for the new code; a real passkey session (the balance code does not touch the passkey); the faucet's rate limit in practice
+  - Not checked: the faucet's rate limit in practice
   - Left for later: automatic refresh on a timer or on new ledgers; fiat value; more than one token on screen (slice 8)
+
+- **Slice 4 — written 2026-12-20; passes locally with a simulated passkey on testnet; run in the cloud environment pending.**
+  - Engine: `decode`, `risk`, `pipeline`, four new error kinds. 113 unit tests pass (66 before)
+  - App: `stellar.ts` builds the payment and turns the network's preview into plain data; `kitAccount.ts` gained a two-step signer; new `transfers.ts` joins the two; new test screen "Payment check" (from Home). The real Send screens are slice 5
+  - **How the prompt opens at once.** The kit lets an app supply the function that shows the device prompt (config option `webAuthn`). During Prepare the kit runs its whole signing routine: it finds the wallet's rules and signer, works out the exact bytes to sign and calls that function. Our function does not show a prompt then. It keeps the request and waits. Confirm hands exactly that request to the browser, inside the press, with no network call in between. Only public options of the kit are used (`sign`, `webAuthn`)
+  - Measured in the harness: Prepare 2.5 to 3.7 s. **Press to passkey request: 0.2 to 1.5 ms, with zero network requests in between.** One device prompt per payment, none during Prepare
+  - Consequence: what is signed is fixed at Prepare. The review shows the preview of that same transaction, and the signature expires 60 ledgers (about five minutes) after Prepare
+  - A review older than 90 seconds is not signed. Confirm prepares it again and says so, and the person presses once more
+  - **Decode works from what the network says, not from what was typed.** It accepts exactly one shape as a payment: the call `transfer(from, to, amount)`, one approval asked of the wallet for exactly that call with nothing beneath it, no other party that must approve, and, when the preview reports token movements, exactly that one movement. Everything else is listed as unverified, and unverified blocks ([SEP-41](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md) for the call and event shape)
+  - Risk rules as built: block for a preview that differs from the request, anything unverified, own address, more than the balance, a token contract as recipient. Caution for the whole balance, 90 percent or more of it, an unknown contract, a contract address with nothing at it, an account that does not exist, a recipient that could not be checked. Note for a first payment to an address (list kept per wallet in the browser)
+  - Recipient check: `G…` exists or not, `C…` is one of our wallets (code hash matches), a token, another contract, or nothing
+  - Submission: the fee payer wraps the call and its signed approval in its own transaction, as for wallet creation. The network's second preview there runs the wallet's signature check, so a refused signature stops before anything is sent
+  - Errors now tell apart: would fail (nothing sent), refused or failed on the network (nothing moved), and **not confirmed in time (may still go through, check before sending again)**
+  - A closed device prompt sends nothing. The payment is prepared again by itself and Confirm works again
+  - **Rule ids: resolved by the kit itself during Prepare, and it worked although the public lookup service returns incomplete data** (open risk closed)
+  - One dependency declared: `@simplewebauthn/browser` 13.3.0 in `apps/mobile`, to pass the kit's own prompt functions through. It was already in the lockfile as the kit's dependency, same version. The lockfile's app section was edited by hand to match (3 lines) and needs confirming by an install in the cloud environment
+  - Checked in the harness on testnet: payment to an existing account confirmed (12.5 XLM, then 1 XLM), balance went from 2,000.00 to 1,986.50 so the wallet paid no fee, cancelled prompt then success, second payment to the same address shows no first-payment note, each recipient kind gives the expected level, too much and own address are refused before the network is asked, phone width
+  - Not checked: a real passkey; a real payment to a wallet (`C…`) or to a missing account; the type check for the new code; the not-confirmed path against the real network; the 90-second refresh in the browser (unit-tested)
+  - A payment to an account that does not exist previewed without error. Whether it really goes through is for slice 5
 
 ## Where things run
 
-- **Checks on every push and pull request (added 2026-12-20, first run pending):** `.github/workflows/ci.yml` installs from the lockfile (`--frozen-lockfile`, install scripts blocked as everywhere), runs the engine tests and the type check for both packages. Read-only permissions, no secrets, actions pinned to a commit. Not covered there: anything that needs a browser or a passkey, and the web export
+- **Checks on every push and pull request (added 2026-12-20):** `.github/workflows/ci.yml` installs from the lockfile (`--frozen-lockfile`, install scripts blocked as everywhere), runs the engine tests and the type check for both packages. Read-only permissions, no secrets, actions pinned to a commit. Not covered there: anything that needs a browser or a passkey, and the web export
   - Second job, **dependency audit** (`pnpm audit`, reads the lockfile, installs nothing): prints every known advisory, fails on high or critical. Also runs weekly, since advisories appear without a code change. What it reports for the current lockfile is not known until the first run
 
 | What | Where | Installs on a personal computer |
@@ -194,8 +214,9 @@ Each ends in something that runs and a check that can fail.
 
 - ~~Sign-in again without an indexer~~ → works with the adapter's own finder (slice 2, simulated and real passkey)
 - The public lookup service returned incomplete data for a new wallet (2026-12-20) → do not depend on it; own lookup endpoint later
-- The kit's rule ids for sends may also come from that lookup service → check in slice 4 that sends work when it is incomplete
-- Pre-fetching rule ids through the kit's public surface (slice 4) **(unverified)**
+- ~~The kit's rule ids for sends may also come from that lookup service~~ → sends work with the incomplete service (slice 4, harness)
+- ~~Pre-fetching rule ids through the kit's public surface~~ → not needed: the kit runs its own signing routine during Prepare and is held at the prompt (slice 4)
+- The held-prompt design relies on the kit calling the supplied prompt function exactly once per signature and last. A kit upgrade must re-run the payment check
 - ~~pnpm workspace + the Expo bundler resolving `packages/core` from source~~ → works (slice 0, 2026-12-20)
 - Node refuses to remove types from files under `node_modules` → anything that runs core under Node (later: `services/api`) must import it by path or bundle it, not through the workspace link ([Node docs](https://nodejs.org/api/typescript.html))
 - Kit is unaudited and pre-1.0: pin exactly, one adapter, upgrade deliberately

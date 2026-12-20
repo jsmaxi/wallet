@@ -1,14 +1,17 @@
 // Wires the engine to the outside world. Screens import from here.
-import { TESTNET, createBalances, createSession } from '@jayx/core';
-import type { Balances, FaucetPort, LedgerPort } from '@jayx/core';
+import { TESTNET, createBalances, createPipeline, createSession } from '@jayx/core';
+import type { Balances, FaucetPort, LedgerPort, Pipeline } from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
-import { createKitAccount } from './adapters/kitAccount';
+import { createKitWallet } from './adapters/kitAccount';
 import { sendTestFunds, tokenBalance } from './adapters/stellar';
+import { createTransfers } from './adapters/transfers';
 
 export { TEST_FUNDS_XLM } from './adapters/stellar';
 
 export const feePayer = createDevFeePayer();
-export const session = createSession(createKitAccount(feePayer));
+const kitWallet = createKitWallet(feePayer);
+export const session = createSession(kitWallet.account);
+const transfers = createTransfers(kitWallet.signer);
 
 const ledger: LedgerPort = { balance: (token, owner) => tokenBalance(token.contract, owner) };
 const faucet: FaucetPort = { fund: async (address) => { await sendTestFunds(address); } };
@@ -17,3 +20,33 @@ const faucet: FaucetPort = { fund: async (address) => { await sendTestFunds(addr
 export function balancesOf(address: string): Balances {
   return createBalances({ ledger, faucet, tokens: TESTNET.tokens, owner: address });
 }
+
+// Addresses this wallet has paid from this browser. Public information, kept so that a first
+// payment to an address can be pointed out.
+const paidKey = (wallet: string) => `jayx/paid/v1/${wallet}`;
+function paidList(wallet: string): string[] {
+  try {
+    const stored: unknown = JSON.parse(globalThis.localStorage.getItem(paidKey(wallet)) ?? '[]');
+    return Array.isArray(stored) ? stored.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A payment pipeline for one wallet. Whoever makes it disposes of it. */
+export function pipelineOf(address: string): Pipeline {
+  return createPipeline({
+    wallet: address,
+    transfers,
+    fees: feePayer,
+    ledger,
+    paidBefore: (to) => paidList(address).includes(to),
+    onPaid: (to) => {
+      const list = paidList(address);
+      if (!list.includes(to)) globalThis.localStorage.setItem(paidKey(address), JSON.stringify([...list, to].slice(-200)));
+    },
+  });
+}
+
+/** When the last passkey request for a payment reached the browser (performance.now()). For measuring. */
+export const lastPasskeyRequestAt = (): number | null => kitWallet.signer.lastRequestAt();

@@ -12,6 +12,10 @@ export type ErrorKind =
   | 'wallet-not-found'    // no wallet exists at the address this passkey leads to
   | 'wallet-lookup'       // the wallet could not be looked up or confirmed right now
   | 'wallet-rejected'     // a wallet was found but it failed a safety check
+  | 'not-enough-funds'    // the wallet holds less than the payment needs
+  | 'would-fail'          // the network's preview says the transaction would fail
+  | 'failed-on-network'   // it was submitted and the network rejected or failed it: nothing moved
+  | 'not-confirmed'       // it was submitted, but no confirmation arrived: the outcome is not known
   | 'invalid-input'
   | 'unknown';
 
@@ -90,6 +94,26 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'It was not opened. Nothing was changed. Copy the details if you want to report this.',
     safeToRetry: false,
   },
+  'not-enough-funds': {
+    title: 'The wallet does not hold enough for this.',
+    action: 'Nothing was sent. Lower the amount or add funds.',
+    safeToRetry: false,
+  },
+  'would-fail': {
+    title: 'The network reports that this transaction would fail.',
+    action: 'Nothing was sent. Check the address and the amount. The details hold the network\'s reason.',
+    safeToRetry: false,
+  },
+  'failed-on-network': {
+    title: 'The network did not carry out the transaction.',
+    action: 'Nothing was moved. You can try again. If it keeps failing, copy the details.',
+    safeToRetry: true,
+  },
+  'not-confirmed': {
+    title: 'The network did not confirm the transaction in time.',
+    action: 'It may still go through. Check your balance or the explorer before you try again.',
+    safeToRetry: false,
+  },
   'invalid-input': {
     title: 'Something in the request is not valid.',
     action: 'Check the address and the amount.',
@@ -103,7 +127,11 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
 };
 
 function classify(name: string, code: string, message: string): ErrorKind {
-  // Order matters: the most specific signals first.
+  // Order matters: the most specific signals first. Names set by the app's own adapters come first of all.
+  if (name === 'NotEnoughFunds') return 'not-enough-funds';
+  if (name === 'SimulationFailed') return 'would-fail';
+  if (name === 'TransactionFailed') return 'failed-on-network';
+  if (name === 'OutcomeUnknown') return 'not-confirmed';
   if (/request is not allowed/i.test(message)) return 'prompt-blocked';
   if (name === 'AbortError' || /timed out or was not allowed|operation was aborted|user cancel/i.test(message)) return 'prompt-cancelled';
   if (name === 'NotAllowedError') return 'prompt-cancelled';

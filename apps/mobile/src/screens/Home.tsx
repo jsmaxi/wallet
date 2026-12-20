@@ -12,7 +12,7 @@ const NOT_READ_YET: BalancesState = {
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-export function Home({ state, wallet }: { state: SessionState; wallet: Wallet }) {
+export function Home({ state, wallet, onPaymentCheck }: { state: SessionState; wallet: Wallet; onPaymentCheck: () => void }) {
   const [note, setNote] = useState('');
 
   // One balances store per open wallet. It is made when this screen opens and thrown away when it closes.
@@ -83,6 +83,12 @@ export function Home({ state, wallet }: { state: SessionState; wallet: Wallet })
         {funds.funding === 'requesting' ? <Progress>Asking the test faucet. This takes about fifteen seconds.</Progress> : null}
         {funds.funding === 'confirming' ? <Progress>The faucet has paid. Reading the new balance.</Progress> : null}
         <Button label="Refresh balance" kind="quiet" disabled={funds.refreshing || fundingBusy} busy={funds.refreshing && !fundingBusy} onPress={() => void balances?.refresh()} />
+      </Card>
+
+      <Card>
+        <Heading>Send</Heading>
+        <Hint>The send screen is not built yet. This test screen runs the same steps: prepare, review, confirm with your passkey.</Hint>
+        <Button label="Payment check" onPress={onPaymentCheck} />
       </Card>
 
       <Card>

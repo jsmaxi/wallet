@@ -2,10 +2,15 @@
 // Test network only: every address and passphrase comes from the engine's network settings.
 import {
   Account, Address, BASE_FEE, Contract, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder,
-  hash, nativeToScVal, rpc, scValToNative, xdr,
+  contract, hash, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { TESTNET } from '@jayx/core';
-import type { HostCall, Submitted } from '@jayx/core';
+import type {
+  AuthRequest, HostCall, Invocation, PlainValue, RecipientKind, SimulationRecord, Submitted, TokenMove,
+} from '@jayx/core';
+
+/** An error with a name the engine's error explainer recognises. */
+const named = (name: string, message: string): Error => Object.assign(new Error(message), { name });
 
 let server: rpc.Server | undefined;
 const rpcServer = (): rpc.Server => (server ??= new rpc.Server(TESTNET.rpcUrl));
@@ -46,16 +51,18 @@ async function signAndWait(transaction: Parameters<rpc.Server['sendTransaction']
   transaction.sign(signer);
   const sent = await rpcServer().sendTransaction(transaction);
   if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
-    throw new Error(`The network did not accept the transaction (${sent.status}).`);
+    // Refused at the door: it never entered the network.
+    throw named('TransactionFailed', `The network did not accept the transaction (${sent.status}).`);
   }
-  const done = await rpcServer().pollTransaction(sent.hash, { attempts: 40 });
-  if (done.status !== 'SUCCESS') {
-    throw new Error(
-      done.status === 'FAILED'
-        ? 'The transaction failed on the network.'
-        : 'The network request timed out before the transaction was confirmed.',
-    );
+  // From here on the transaction is out. Anything short of a clear answer means the outcome is not known.
+  let done: Awaited<ReturnType<rpc.Server['pollTransaction']>>;
+  try {
+    done = await rpcServer().pollTransaction(sent.hash, { attempts: 40 });
+  } catch (error) {
+    throw named('OutcomeUnknown', `No answer about transaction ${sent.hash}: ${String((error as { message?: unknown })?.message ?? error)}`);
   }
+  if (done.status === 'FAILED') throw named('TransactionFailed', `Transaction ${sent.hash} failed on the network.`);
+  if (done.status !== 'SUCCESS') throw named('OutcomeUnknown', `Transaction ${sent.hash} was not confirmed in time.`);
   return { hash: sent.hash, ledger: done.ledger };
 }
 
@@ -74,7 +81,16 @@ export async function submitHostCall(payerSecret: string, call: HostCall): Promi
     .setTimeout(60)
     .build();
   // Simulation adds the resource limits and the resource fee. Authorizations already on the call are not replaced.
-  return signAndWait(await rpcServer().prepareTransaction(transaction), payer);
+  // It also runs the wallet's own signature check, so a call the wallet would refuse stops here, unsent.
+  let prepared: Awaited<ReturnType<rpc.Server['prepareTransaction']>>;
+  try {
+    prepared = await rpcServer().prepareTransaction(transaction);
+  } catch (error) {
+    const message = String((error as { message?: unknown })?.message ?? error);
+    if (/failed to fetch|networkerror|load failed/i.test(message)) throw error;
+    throw named('SimulationFailed', message);
+  }
+  return signAndWait(prepared, payer);
 }
 
 // Reading from a contract is done by simulating a call. A simulation needs a source account in
@@ -119,6 +135,190 @@ export async function sendTestFunds(to: string): Promise<Submitted> {
     .build();
   // The helper is both the sender and the paying account, so its transaction signature covers the transfer.
   return signAndWait(await rpcServer().prepareTransaction(transaction), helper);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Payments: build, let the network preview, and turn the preview into plain data for the engine.
+// ---------------------------------------------------------------------------------------------
+
+const toHex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+/** One contract value as plain data. Anything unusual is named and left alone. */
+function plainValue(value: xdr.ScVal): PlainValue {
+  const kind = value.type as string;
+  try {
+    if (kind === 'scvAddress') return { type: 'address', value: Address.fromScVal(value).toString() };
+    if (/^scv[UI](32|64|128|256)$/.test(kind)) return { type: 'int', value: BigInt(scValToNative(value)) };
+    if (kind === 'scvSymbol' || kind === 'scvString') return { type: 'text', value: String(scValToNative(value)) };
+    if (kind === 'scvBool') return { type: 'bool', value: Boolean(scValToNative(value)) };
+    if (kind === 'scvBytes') return { type: 'bytes', hex: toHex(new Uint8Array(scValToNative(value))) };
+  } catch { /* fall through: shown by its kind only */ }
+  return { type: 'other', label: kind.replace(/^scv/, '').toLowerCase() };
+}
+
+function plainCall(args: xdr.InvokeContractArgs): Invocation {
+  return {
+    contract: Address.fromScAddress(args.contractAddress).toString(),
+    fn: String(args.functionName),
+    args: args.args.map(plainValue),
+    sub: [],
+  };
+}
+
+/** A call that is approved, with the calls approved beneath it. Null when the root is not a contract call. */
+function plainInvocation(invocation: xdr.SorobanAuthorizedInvocation): Invocation | null {
+  const fn = invocation.function;
+  if (fn.type !== 'sorobanAuthorizedFunctionTypeContractFn') return null;
+  const call = plainCall(fn.contractFn);
+  call.sub = invocation.subInvocations.map((sub) =>
+    plainInvocation(sub) ?? { contract: call.contract, fn: '(something that is not a contract call)', args: [], sub: [] });
+  return call;
+}
+
+function plainAuth(entry: xdr.SorobanAuthorizationEntry): AuthRequest {
+  // Credentials come in several versions. All but "the submitting account" name an address.
+  const credentials = entry.credentials as unknown as {
+    type: string;
+    address?: { address: xdr.ScAddress };
+    addressV2?: { address: xdr.ScAddress };
+    addressWithDelegates?: { addressCredentials: { address: xdr.ScAddress } };
+  };
+  const holder = credentials.address ?? credentials.addressV2 ?? credentials.addressWithDelegates?.addressCredentials;
+  return {
+    signer: holder ? Address.fromScAddress(holder.address).toString() : null,
+    root: plainInvocation(entry.rootInvocation),
+  };
+}
+
+type LooseEvent = {
+  inSuccessfulContractCall?: boolean;
+  event?: {
+    type?: { name?: string };
+    contractId?: { toBytes(): Uint8Array } | null;
+    body?: { v0?: { topics?: xdr.ScVal[]; data?: xdr.ScVal } };
+  };
+};
+
+/**
+ * Token movements the preview reported: standard "transfer" events from token contracts.
+ * A transfer event that cannot be read in full is still returned, with empty fields, so that
+ * the engine flags it instead of never seeing it.
+ */
+function readMoves(events: unknown): TokenMove[] | null {
+  if (!Array.isArray(events) || events.length === 0) return null;
+  const moves: TokenMove[] = [];
+  for (const item of events as LooseEvent[]) {
+    const event = item.event;
+    const topics = event?.body?.v0?.topics ?? [];
+    if (!event?.contractId || event.type?.name !== 'contract' || topics.length === 0) continue;
+    const head = plainValue(topics[0] as xdr.ScVal);
+    if (head.type !== 'text' || head.value !== 'transfer') continue;
+    const move: TokenMove = { token: StrKey.encodeContract(event.contractId.toBytes() as never), from: '', to: '', units: 0n };
+    try {
+      const from = plainValue(topics[1] as xdr.ScVal);
+      const to = plainValue(topics[2] as xdr.ScVal);
+      if (from.type === 'address') move.from = from.value;
+      if (to.type === 'address') move.to = to.value;
+      const data = event.body?.v0?.data;
+      if (data) {
+        const amount = plainValue(data);
+        if (amount.type === 'int') move.units = amount.value;
+        else {
+          // Newer token events carry a map with the amount in it.
+          const fields = scValToNative(data) as { amount?: unknown } | null;
+          if (fields && typeof fields === 'object' && typeof fields.amount === 'bigint') move.units = fields.amount;
+        }
+      }
+    } catch { /* left with empty fields: the engine will flag it */ }
+    moves.push(move);
+  }
+  return moves;
+}
+
+/** A payment that was built and previewed by the network, not signed yet. */
+export type BuiltTransfer = {
+  /** The SDK's own object for the transaction. Passed on to the signer untouched. */
+  transaction: contract.AssembledTransaction<unknown>;
+  record: SimulationRecord;
+};
+
+/**
+ * Builds a token payment and lets the network preview it. Nothing is signed or submitted.
+ * The payment is a direct call to the token contract that the wallet has to approve.
+ */
+export async function buildTransfer(tokenContract: string, from: string, to: string, units: bigint): Promise<BuiltTransfer> {
+  const func = xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({
+    contractAddress: Address.fromString(tokenContract).toScAddress(),
+    functionName: 'transfer',
+    args: [Address.fromString(from).toScVal(), Address.fromString(to).toScVal(), nativeToScVal(units, { type: 'i128' })],
+  }));
+  const transaction = await contract.AssembledTransaction.buildWithOp(
+    Operation.invokeHostFunction({ func, auth: [] }),
+    {
+      contractId: tokenContract,
+      networkPassphrase: TESTNET.passphrase,
+      rpcUrl: TESTNET.rpcUrl,
+      timeoutInSeconds: 60,
+      method: 'transfer',
+      parseResultXdr: (value: xdr.ScVal) => value as unknown,
+    },
+  );
+  const simulation = transaction.simulation;
+  if (!simulation) throw named('SimulationFailed', 'The network returned no preview.');
+  if (rpc.Api.isSimulationError(simulation)) throw named('SimulationFailed', simulation.error);
+  if (rpc.Api.isSimulationRestore(simulation)) {
+    throw named('SimulationFailed', 'Some of the data this payment needs has been archived by the network and has to be restored first.');
+  }
+  const operation = transaction.built?.operations[0];
+  const call = operation?.type === 'invokeHostFunction' && operation.func.type === 'hostFunctionTypeInvokeContract'
+    ? plainCall(operation.func.invokeContract)
+    : null;
+  return {
+    transaction,
+    record: {
+      call,
+      auth: (simulation.result?.auth ?? []).map(plainAuth),
+      moves: readMoves((simulation as { events?: unknown }).events),
+      resourceFee: BigInt(simulation.minResourceFee),
+      latestLedger: simulation.latestLedger,
+    },
+  };
+}
+
+/** The call and its signed approvals, taken from a transaction after signing. */
+export function signedCall(transaction: BuiltTransfer['transaction']): HostCall {
+  const operation = transaction.built?.operations[0];
+  if (!operation || operation.type !== 'invokeHostFunction') throw new Error('The signed transaction has no contract call in it.');
+  return {
+    func: operation.func.toXdr('base64'),
+    auth: (operation.auth ?? []).map((entry) => entry.toXdr('base64')),
+  };
+}
+
+/** What is at an address. Never throws: an address that cannot be checked is 'unknown'. */
+export async function describeRecipient(address: string): Promise<RecipientKind> {
+  try {
+    if (address.startsWith('G')) return (await accountExists(address)) ? 'account' : 'missing-account';
+    if (TESTNET.tokens.some((token) => token.contract === address)) return 'token';
+    let entry: Awaited<ReturnType<rpc.Server['getContractData']>>;
+    try {
+      entry = await rpcServer().getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance());
+    } catch (error) {
+      const failure = error as { code?: unknown; message?: unknown };
+      if (failure?.code === 404 || /not found/i.test(String(failure?.message))) return 'missing-contract';
+      return 'unknown';
+    }
+    const executable = (entry.val as unknown as {
+      contractData?: { val?: { instance?: { executable?: { type?: string; wasmHash?: { toBytes(): Uint8Array } } } } };
+    }).contractData?.val?.instance?.executable;
+    if (executable?.type === 'contractExecutableStellarAsset') return 'token';
+    if (executable?.type === 'contractExecutableWasm' && executable.wasmHash) {
+      return toHex(new Uint8Array(executable.wasmHash.toBytes())) === TESTNET.accountWasmHash ? 'wallet' : 'contract';
+    }
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }
 
 /** Where and how a wallet was created. A hint only: whoever uses it must verify it. */

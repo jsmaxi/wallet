@@ -21,5 +21,16 @@ export type { AccountPort, Wallet } from './account/index.ts';
 export type { LedgerPort, FaucetPort } from './ledger/index.ts';
 export type { FeePayer, HostCall, Submitted } from './fees/index.ts';
 
+export { decodeSimulation, describeCall, describeValue } from './decode/index.ts';
+export type { PlainValue, Invocation, AuthRequest, TokenMove, SimulationRecord, TransferFacts, Summary } from './decode/index.ts';
+
+export { assessTransfer, worstLevel } from './risk/index.ts';
+export type { Risk, RiskLevel, RiskInput } from './risk/index.ts';
+
+export { createPipeline } from './pipeline/index.ts';
+export type {
+  Pipeline, PipelineState, PipelinePhase, PipelineOptions, Prepared, PreparedTransfer, RecipientKind, TransferIntent, TransferPort,
+} from './pipeline/index.ts';
+
 export { explainError } from './errors/index.ts';
 export type { ErrorKind, ExplainedError } from './errors/index.ts';

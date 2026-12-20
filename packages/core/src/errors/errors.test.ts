@@ -85,3 +85,21 @@ test('never throws, whatever it is given', () => {
 test('detail is capped', () => {
   assert.ok(explainError(new Error('x'.repeat(5000))).detail.length <= 600);
 });
+
+test('named failures from the payment path are told apart', () => {
+  const kind = (name: string) => explainError(Object.assign(new Error('x'), { name })).kind;
+  assert.equal(kind('NotEnoughFunds'), 'not-enough-funds');
+  assert.equal(kind('SimulationFailed'), 'would-fail');
+  assert.equal(kind('TransactionFailed'), 'failed-on-network');
+  assert.equal(kind('OutcomeUnknown'), 'not-confirmed');
+});
+
+test('only an unconfirmed transaction is described as possibly still going through', () => {
+  const unconfirmed = explainError(Object.assign(new Error('x'), { name: 'OutcomeUnknown' }));
+  assert.equal(unconfirmed.safeToRetry, false);
+  assert.match(unconfirmed.action, /may still go through/);
+  for (const name of ['NotEnoughFunds', 'SimulationFailed']) {
+    assert.match(explainError(Object.assign(new Error('x'), { name })).action, /Nothing was sent/);
+  }
+  assert.match(explainError(Object.assign(new Error('x'), { name: 'TransactionFailed' })).action, /Nothing was moved/);
+});

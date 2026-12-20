@@ -19,6 +19,9 @@ importers:
       '@jayx/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@simplewebauthn/browser':
+        specifier: 13.3.0
+        version: 13.3.0
       '@stellar/stellar-sdk':
         specifier: 17.5.0
         version: 17.5.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
