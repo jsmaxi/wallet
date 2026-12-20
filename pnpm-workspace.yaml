@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - services/*
 
 # Layout the Expo bundler is most used with. The stricter "isolated" layout is supported too and can be tried later.
 nodeLinker: hoisted

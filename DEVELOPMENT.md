@@ -33,18 +33,19 @@ All commands run from the repository root.
 
 | Command | What it does |
 |---|---|
-| `pnpm test` | Runs the engine's unit tests. Needs Node only, no install |
-| `pnpm typecheck` | Type-checks the engine and the app |
+| `pnpm test` | Runs the unit tests of the engine and of the fee sponsor's rules. Needs Node only, no install |
+| `pnpm typecheck` | Type-checks the engine, the app and the fee sponsor |
 | `pnpm web` | Starts the app's development server on port 8081 |
+| `pnpm sponsor` | Starts the fee sponsor for development on port 8787 |
 | `pnpm build:web` | Exports a static build of the app to `apps/mobile/dist/` |
 | `pnpm serve:web` | Serves that static build on port 8082 |
 | `pnpm audit` | Lists known security advisories for the dependencies |
 | `pnpm install --frozen-lockfile` | Installs exactly what the lockfile says and fails if it is out of date. This is what CI runs |
 
-The engine tests also run without pnpm:
+The tests also run without pnpm:
 
 ```sh
-node --experimental-strip-types --test "packages/*/src/**/*.test.ts"
+node --experimental-strip-types --test "packages/*/src/**/*.test.ts" "services/*/src/**/*.test.ts"
 ```
 
 ## Run the app
@@ -91,6 +92,7 @@ Run the same commands before you push.
 
 - [packages/core/](packages/core/): the wallet engine. Plain TypeScript with no dependencies and no network code. Its README lists the modules and the code rules.
 - [apps/mobile/](apps/mobile/): the app. Network access lives in `src/adapters/`, screens in `src/screens/`.
+- [services/api/](services/api/): the fee sponsor, a small service that pays the network fees for requests that pass its rules. Its README lists the rules and the settings.
 - [docs/](docs/): planning notes. [docs/12-core-plan.md](docs/12-core-plan.md) describes the current step and its progress.
 - [spikes/](spikes/): the feasibility tests that came first. They are not part of the app.
 

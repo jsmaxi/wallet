@@ -8,7 +8,8 @@
   },
   "forwardPorts": [
     8081,
-    8082
+    8082,
+    8787
   ],
   "portsAttributes": {
     "8081": {
@@ -17,6 +18,10 @@
     },
     "8082": {
       "label": "App static build",
+      "onAutoForward": "notify"
+    },
+    "8787": {
+      "label": "Fee sponsor (development)",
       "onAutoForward": "notify"
     }
   }

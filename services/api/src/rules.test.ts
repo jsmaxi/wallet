@@ -1,0 +1,154 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkCall, checkFee, checkWalletCode, createWindowLimiter, listSetting, stroopsSetting } from './rules.ts';
+import type { AuthFacts, CallFacts, CreateWalletFacts, SponsorPolicy, TransferFacts } from './rules.ts';
+
+// Made-up values in the right shapes. None of them exists on any network.
+const WALLET = 'C' + 'A'.repeat(55);
+const OTHER_WALLET = 'C' + 'B'.repeat(55);
+const TOKEN = 'C' + 'T'.repeat(55);
+const OTHER_TOKEN = 'C' + 'U'.repeat(55);
+const VERIFIER = 'C' + 'V'.repeat(55);
+const DEPLOYER = 'G' + 'D'.repeat(55);
+const CODE = 'ab'.repeat(32);
+
+const policy: SponsorPolicy = {
+  accountCodes: [CODE],
+  deployer: DEPLOYER,
+  verifier: VERIFIER,
+  tokens: [TOKEN],
+  maxFeeStroops: 5_000_000n,
+};
+
+const auth = (changes: Partial<AuthFacts> = {}): AuthFacts => ({
+  credentials: 'address-v2', address: WALLET, coversExactlyTheCall: true, subInvocations: 0, ...changes,
+});
+const transfer = (changes: Partial<TransferFacts> = {}): CallFacts => ({
+  kind: 'transfer', token: TOKEN, from: WALLET, argCount: 3, auth: [auth()], ...changes,
+});
+const create = (changes: Partial<CreateWalletFacts> = {}): CallFacts => ({
+  kind: 'create-wallet', code: CODE, deployer: DEPLOYER, onePasskeySigner: true, verifier: VERIFIER,
+  saltMatchesPasskey: true, policies: 0, auth: [auth({ credentials: 'address', address: DEPLOYER })], ...changes,
+});
+const refusal = (facts: CallFacts): string => {
+  const decision = checkCall(facts, policy);
+  assert.equal(decision.ok, false, 'expected a refusal');
+  return decision.ok ? '' : decision.code;
+};
+
+test('a plain transfer out of a wallet, authorized by that wallet, is paid for', () => {
+  assert.deepEqual(checkCall(transfer(), policy), { ok: true });
+  assert.deepEqual(checkCall(transfer({ auth: [auth({ credentials: 'address' })] }), policy), { ok: true });
+});
+
+test('an authorization by the sending account is never accepted', () => {
+  // This is the request that would spend the sponsor's own funds.
+  assert.equal(refusal(transfer({ auth: [auth({ credentials: 'source-account', address: null })] })), 'authorization-not-accepted');
+  assert.equal(refusal(create({ auth: [auth({ credentials: 'source-account', address: null })] })), 'authorization-not-accepted');
+  assert.equal(refusal(transfer({ auth: [auth({ credentials: 'other', address: WALLET })] })), 'authorization-not-accepted');
+});
+
+test('a transfer needs exactly one authorization, by the paying wallet, for exactly that call', () => {
+  assert.equal(refusal(transfer({ auth: [] })), 'authorization-not-accepted');
+  assert.equal(refusal(transfer({ auth: [auth(), auth()] })), 'authorization-not-accepted');
+  assert.equal(refusal(transfer({ auth: [auth({ address: OTHER_WALLET })] })), 'authorization-not-accepted');
+  assert.equal(refusal(transfer({ auth: [auth({ address: null })] })), 'authorization-not-accepted');
+  assert.equal(refusal(transfer({ auth: [auth({ coversExactlyTheCall: false })] })), 'authorization-not-accepted');
+  assert.equal(refusal(transfer({ auth: [auth({ subInvocations: 1 })] })), 'authorization-not-accepted');
+});
+
+test('transfers of other tokens, from non-wallets or in another shape are refused', () => {
+  assert.equal(refusal(transfer({ token: OTHER_TOKEN })), 'token-not-covered');
+  assert.equal(refusal(transfer({ from: null })), 'not-covered');
+  assert.equal(refusal(transfer({ argCount: 4 })), 'not-covered');
+  assert.equal(refusal(transfer({ argCount: 2 })), 'not-covered');
+});
+
+test('any other call or request kind is refused', () => {
+  assert.equal(refusal({ kind: 'other-call', contract: TOKEN, functionName: 'approve' }), 'not-covered');
+  assert.equal(refusal({ kind: 'other-call', contract: WALLET, functionName: 'add_signer' }), 'not-covered');
+  assert.equal(refusal({ kind: 'other-call', contract: null, functionName: 'x'.repeat(500) }), 'not-covered');
+  assert.equal(refusal({ kind: 'unsupported', what: 'upload code' }), 'not-covered');
+  const long = checkCall({ kind: 'other-call', contract: null, functionName: 'x'.repeat(500) }, policy);
+  assert.ok(!long.ok && long.message.length < 80, 'a long name is cut in the answer');
+});
+
+test('creating a wallet the way the app does is paid for', () => {
+  assert.deepEqual(checkCall(create(), policy), { ok: true });
+  assert.deepEqual(checkCall(create({ code: CODE.toUpperCase() }), policy), { ok: true });
+});
+
+test('creating anything else is refused', () => {
+  assert.equal(refusal(create({ code: 'cd'.repeat(32) })), 'wallet-code-not-covered');
+  assert.equal(refusal(create({ code: null })), 'wallet-code-not-covered');
+  assert.equal(refusal(create({ deployer: 'G' + 'E'.repeat(55) })), 'not-covered');
+  assert.equal(refusal(create({ deployer: null })), 'not-covered');
+  assert.equal(refusal(create({ onePasskeySigner: false })), 'not-covered');
+  assert.equal(refusal(create({ verifier: OTHER_WALLET })), 'not-covered');
+  assert.equal(refusal(create({ verifier: null })), 'not-covered');
+  assert.equal(refusal(create({ saltMatchesPasskey: false })), 'not-covered');
+  assert.equal(refusal(create({ policies: 1 })), 'not-covered');
+  // Authorized by someone other than the deployer, or for more than the creation.
+  assert.equal(refusal(create({ auth: [auth({ credentials: 'address', address: WALLET })] })), 'authorization-not-accepted');
+  assert.equal(refusal(create({ auth: [auth({ credentials: 'address', address: DEPLOYER, subInvocations: 2 })] })), 'authorization-not-accepted');
+  assert.equal(refusal(create({ auth: [] })), 'authorization-not-accepted');
+});
+
+test('with nothing approved, nothing is paid for', () => {
+  const empty: SponsorPolicy = { accountCodes: [], deployer: '', verifier: '', tokens: [], maxFeeStroops: 0n };
+  assert.equal(checkCall(transfer(), empty).ok, false);
+  assert.equal(checkCall(create(), empty).ok, false);
+  assert.equal(checkCall(create({ deployer: '', verifier: '' }), empty).ok, false);
+  assert.equal(checkWalletCode(CODE, empty).ok, false);
+  assert.equal(checkFee(1n, empty).ok, false);
+});
+
+test('the paying wallet must run approved code', () => {
+  assert.deepEqual(checkWalletCode(CODE, policy), { ok: true });
+  assert.deepEqual(checkWalletCode(CODE.toUpperCase(), policy), { ok: true });
+  assert.equal(checkWalletCode('cd'.repeat(32), policy).ok, false);
+  assert.equal(checkWalletCode(null, policy).ok, false);
+});
+
+test('the fee limit is inclusive and refuses anything above it', () => {
+  assert.deepEqual(checkFee(0n, policy), { ok: true });
+  assert.deepEqual(checkFee(5_000_000n, policy), { ok: true });
+  const over = checkFee(5_000_001n, policy);
+  assert.ok(!over.ok && over.code === 'fee-too-high');
+  assert.equal(checkFee(-1n, policy).ok, false);
+});
+
+test('the limiter counts per client and overall, and starts again each window', () => {
+  let time = 1_000;
+  const limiter = createWindowLimiter({ perClient: 2, overall: 3, windowMs: 60_000, now: () => time });
+  assert.equal(limiter.take('a'), true);
+  assert.equal(limiter.take('a'), true);
+  assert.equal(limiter.take('a'), false, 'third request by one client');
+  assert.equal(limiter.take('b'), true);
+  assert.equal(limiter.take('c'), false, 'fourth request overall');
+  time += 59_999;
+  assert.equal(limiter.take('b'), false, 'still the same window');
+  time += 1;
+  assert.equal(limiter.take('a'), true, 'a new window');
+  assert.equal(limiter.take('c'), true);
+});
+
+test('a refused request does not use up the allowance', () => {
+  const limiter = createWindowLimiter({ perClient: 1, overall: 2, windowMs: 1_000, now: () => 0 });
+  assert.equal(limiter.take('a'), true);
+  for (let i = 0; i < 5; i++) assert.equal(limiter.take('a'), false);
+  assert.equal(limiter.take('b'), true, 'refusals of "a" did not count against the total');
+});
+
+test('settings: lists are trimmed, limits must be whole numbers', () => {
+  assert.deepEqual(listSetting(' a , b,,c '), ['a', 'b', 'c']);
+  assert.deepEqual(listSetting(undefined), []);
+  assert.deepEqual(listSetting(''), []);
+  assert.equal(stroopsSetting(undefined, 7n, 'X'), 7n);
+  assert.equal(stroopsSetting('  ', 7n, 'X'), 7n);
+  assert.equal(stroopsSetting('2500000', 7n, 'X'), 2_500_000n);
+  assert.equal(stroopsSetting('0', 7n, 'X'), 0n);
+  for (const bad of ['-1', '1.5', '1e6', 'abc', '0x10', '9'.repeat(16)]) {
+    assert.throws(() => stroopsSetting(bad, 7n, 'MAX_FEE_STROOPS'), /MAX_FEE_STROOPS/);
+  }
+});

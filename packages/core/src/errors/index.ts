@@ -19,6 +19,8 @@ export type ErrorKind =
   | 'would-fail'          // the network's preview says the transaction would fail
   | 'failed-on-network'   // it was submitted and the network rejected or failed it: nothing moved
   | 'not-confirmed'       // it was submitted, but no confirmation arrived: the outcome is not known
+  | 'sponsor-refused'     // the fee sponsor does not pay for this kind of request
+  | 'sponsor-unavailable' // the fee sponsor could not be reached or cannot pay right now
   | 'invalid-input'
   | 'unknown';
 
@@ -132,6 +134,16 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'It may still go through. Check your balance or the explorer before you try again.',
     safeToRetry: false,
   },
+  'sponsor-refused': {
+    title: 'The fee sponsor does not pay for this request.',
+    action: 'Nothing was sent. The details hold the sponsor\'s reason.',
+    safeToRetry: false,
+  },
+  'sponsor-unavailable': {
+    title: 'The fee sponsor is not available right now.',
+    action: 'Nothing was sent. Wait a moment and try again.',
+    safeToRetry: true,
+  },
   'invalid-input': {
     title: 'Something in the request is not valid.',
     action: 'Check the address and the amount.',
@@ -152,6 +164,8 @@ function classify(name: string, code: string, message: string): ErrorKind {
   if (name === 'SimulationFailed') return 'would-fail';
   if (name === 'TransactionFailed') return 'failed-on-network';
   if (name === 'OutcomeUnknown') return 'not-confirmed';
+  if (name === 'SponsorRefused') return 'sponsor-refused';
+  if (name === 'SponsorUnavailable') return 'sponsor-unavailable';
   // The app's passkey adapter tells a closed prompt from a refused one. Its wording survives
   // even when a library wraps the error and changes the name.
   if (name === 'PromptBlocked' || /prompt was refused by the browser/i.test(message)) return 'prompt-blocked';

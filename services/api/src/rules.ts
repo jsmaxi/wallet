@@ -1,0 +1,200 @@
+// What the sponsor pays for, written as plain rules over plain data.
+// Nothing in this file reads the network or knows the transaction format: `read.ts` turns a
+// request into the facts below, and these rules decide. Anything not named here is refused.
+
+/** One authorization that came with the request. */
+export type AuthFacts = {
+  /** How the authorizer is named. Only the two address forms are ever accepted. */
+  credentials: 'address' | 'address-v2' | 'source-account' | 'other';
+  /** Who authorizes (G… or C…), when the entry names a plain address. */
+  address: string | null;
+  /** True when the authorized call is the call in the request, byte for byte. */
+  coversExactlyTheCall: boolean;
+  /** Further calls the same signature would also authorize. */
+  subInvocations: number;
+};
+
+/** A token transfer out of a wallet. */
+export type TransferFacts = {
+  kind: 'transfer';
+  /** Token contract (C…). */
+  token: string;
+  /** The paying address, when it is a contract (C…). Null for anything else. */
+  from: string | null;
+  argCount: number;
+  auth: AuthFacts[];
+};
+
+/** Creating a wallet. */
+export type CreateWalletFacts = {
+  kind: 'create-wallet';
+  /** Hash of the contract code to install (hex), when the request installs uploaded code. */
+  code: string | null;
+  /** The address the new wallet's address is derived from. */
+  deployer: string | null;
+  /** True when the wallet starts with exactly one signer and that signer is a passkey. */
+  onePasskeySigner: boolean;
+  /** Contract that will check the passkey's signatures. */
+  verifier: string | null;
+  /** True when the address is derived from that same passkey. */
+  saltMatchesPasskey: boolean;
+  /** Extra rule contracts installed at creation. */
+  policies: number;
+  auth: AuthFacts[];
+};
+
+export type CallFacts =
+  | TransferFacts
+  | CreateWalletFacts
+  | { kind: 'other-call'; contract: string | null; functionName: string }
+  | { kind: 'unsupported'; what: string };
+
+export type SponsorPolicy = {
+  /** Wallet code the sponsor pays for (hex hashes, lower case). */
+  accountCodes: string[];
+  /** The one address new wallets may be derived from. */
+  deployer: string;
+  /** The one passkey verifier new wallets may use. */
+  verifier: string;
+  /** Tokens whose transfers are paid for. */
+  tokens: string[];
+  /** The most one request may cost, in stroops (1 XLM = 10,000,000 stroops). */
+  maxFeeStroops: bigint;
+};
+
+export type RefusalCode =
+  | 'not-covered'
+  | 'token-not-covered'
+  | 'authorization-not-accepted'
+  | 'wallet-code-not-covered'
+  | 'fee-too-high';
+
+export type Decision = { ok: true } | { ok: false; code: RefusalCode; message: string };
+
+const yes: Decision = { ok: true };
+const no = (code: RefusalCode, message: string): Decision => ({ ok: false, code, message });
+
+/**
+ * One authorization, by a plain address, for exactly the requested call and nothing more.
+ * This is the rule that protects the paying account: an authorization "by the account that
+ * sends the transaction" would be an authorization by the sponsor itself, and is never accepted.
+ */
+function authIsExact(auth: AuthFacts[], expected: string): Decision {
+  if (auth.length !== 1) return no('authorization-not-accepted', 'The request must carry exactly one authorization.');
+  const entry = auth[0]!;
+  if (entry.credentials !== 'address' && entry.credentials !== 'address-v2') {
+    return no('authorization-not-accepted', 'Only an authorization by a named address is accepted.');
+  }
+  if (entry.address === null || entry.address !== expected) {
+    return no('authorization-not-accepted', 'The authorization is not by the address the call is for.');
+  }
+  if (!entry.coversExactlyTheCall) {
+    return no('authorization-not-accepted', 'The authorization is for a different call than the one requested.');
+  }
+  if (entry.subInvocations !== 0) {
+    return no('authorization-not-accepted', 'The authorization also covers further calls.');
+  }
+  return yes;
+}
+
+/** Decides from the request alone, before anything is read from the network. */
+export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
+  if (facts.kind === 'transfer') {
+    if (facts.argCount !== 3) return no('not-covered', 'This is not a plain token transfer.');
+    if (facts.from === null) return no('not-covered', 'Only transfers out of a smart wallet are paid for.');
+    if (!policy.tokens.includes(facts.token)) return no('token-not-covered', 'Transfers of this token are not paid for.');
+    return authIsExact(facts.auth, facts.from);
+  }
+  if (facts.kind === 'create-wallet') {
+    if (facts.code === null || !policy.accountCodes.includes(facts.code.toLowerCase())) {
+      return no('wallet-code-not-covered', 'Only wallets made from the approved wallet code are paid for.');
+    }
+    if (facts.deployer === null || facts.deployer !== policy.deployer) {
+      return no('not-covered', 'The wallet address is not derived the way this app derives it.');
+    }
+    if (!facts.onePasskeySigner) return no('not-covered', 'A new wallet must start with exactly one passkey.');
+    if (facts.verifier === null || facts.verifier !== policy.verifier) {
+      return no('not-covered', 'The wallet would use a passkey verifier that is not approved.');
+    }
+    if (!facts.saltMatchesPasskey) return no('not-covered', 'The wallet address does not belong to its passkey.');
+    if (facts.policies !== 0) return no('not-covered', 'A new wallet with extra rules attached is not paid for.');
+    return authIsExact(facts.auth, facts.deployer);
+  }
+  if (facts.kind === 'other-call') {
+    return no('not-covered', `Calls to "${facts.functionName.slice(0, 32)}" are not paid for.`);
+  }
+  return no('not-covered', 'This kind of request is not paid for.');
+}
+
+/** The wallet a transfer comes from must run approved wallet code. `code` is what the network holds for it. */
+export function checkWalletCode(code: string | null, policy: SponsorPolicy): Decision {
+  if (code !== null && policy.accountCodes.includes(code.toLowerCase())) return yes;
+  return no('wallet-code-not-covered', 'The paying address is not a wallet made from the approved wallet code.');
+}
+
+/** `totalFee` is everything the paying account would be charged at most, in stroops. */
+export function checkFee(totalFee: bigint, policy: SponsorPolicy): Decision {
+  if (totalFee >= 0n && totalFee <= policy.maxFeeStroops) return yes;
+  return no('fee-too-high', 'This request would cost more than the sponsor pays for one request.');
+}
+
+// ---------------------------------------------------------------------------------------------
+// Request limits
+// ---------------------------------------------------------------------------------------------
+
+export type Limiter = {
+  /** Counts one request by `client`. False when the client or the whole service is over its limit. */
+  take(client: string): boolean | Promise<boolean>;
+};
+
+/**
+ * Counts requests in fixed windows, in memory. Good for one running process.
+ * A host that runs many copies needs a shared counter behind the same interface.
+ */
+export function createWindowLimiter(options: {
+  perClient: number;
+  overall: number;
+  windowMs: number;
+  now?: () => number;
+}): Limiter {
+  const now = options.now ?? (() => Date.now());
+  let windowStart = now();
+  let total = 0;
+  let counts = new Map<string, number>();
+  return {
+    take(client) {
+      const time = now();
+      if (time - windowStart >= options.windowMs) {
+        windowStart = time;
+        total = 0;
+        counts = new Map();
+      }
+      const used = counts.get(client) ?? 0;
+      if (total >= options.overall || used >= options.perClient) return false;
+      total += 1;
+      counts.set(client, used + 1);
+      return true;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------------------------
+
+const list = (value: string | undefined): string[] =>
+  (value ?? '').split(',').map((item) => item.trim()).filter((item) => item !== '');
+
+/**
+ * Reads a whole number of stroops from a setting. A missing setting gives the default.
+ * A setting that is present but not a plain non-negative whole number is an error:
+ * a limit must never silently become something else.
+ */
+export function stroopsSetting(value: string | undefined, fallback: bigint, name: string): bigint {
+  if (value === undefined || value.trim() === '') return fallback;
+  if (!/^\d{1,15}$/.test(value.trim())) throw new Error(`${name} must be a whole number of stroops.`);
+  return BigInt(value.trim());
+}
+
+/** Splits a comma-separated setting. Empty entries are dropped. */
+export const listSetting = list;

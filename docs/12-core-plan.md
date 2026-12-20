@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 to 5 done; slice 6 (Receive) written, the code reads back correctly with an independent reader, scan with a real device pending** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 to 6 done; slice 7 (fee sponsor) written and passing locally, cloud run pending, host not chosen yet** (see "Progress").
 
 ## Goal
 
@@ -32,7 +32,7 @@ Subset of `06-architecture.md`; nothing else is created yet.
 ```
 apps/mobile/         Expo app, web target (grows out of spikes/expo-web)
 packages/core/       wallet engine, plain TypeScript, no React or React Native imports
-services/api/        /sponsor endpoint — last slice, needs a host account
+services/api/        fee sponsor (/sponsor) — written in slice 7; a host account is needed only to deploy it
 ```
 
 - pnpm workspaces; no Turborepo for the hackathon (fewer packages)
@@ -109,7 +109,7 @@ Each ends in something that runs and a check that can fail.
 - Status: see "Progress" below
 - Slices 1 and 4 need no browser and no network → they can be built and tested first and independently
 - Slice 8 can start any time after slice 5 and does not block the others: the wallet treats every token through the same SEP-41 calls (`balance`, `decimals`, `name`, `symbol`, `transfer`), so XLM and the test token differ only by an entry in `network`
-- Slice 7 waits for a host account and a relayer key; until then the development fee payer (throwaway testnet key, as in the spikes) keeps everything else moving
+- Slice 7 is written so that it runs on either host and locally; the host account is needed only to deploy it. Without a sponsor address in the build, the development fee payer (throwaway testnet key, as in the spikes) keeps paying
 
 ## Progress
 
@@ -197,7 +197,7 @@ Each ends in something that runs and a check that can fail.
   - Checked in the harness on testnet: payments to an existing account, to a smart wallet of ours (the explorer showed the 3 XLM there) and to a missing account (1.5 XLM opened it, 0.5 XLM was refused with the right message); a closed prompt and a refused prompt each sent nothing and the next Confirm went through; memo account, token address, unknown contract and empty contract address each gave the expected level; first-payment note gone on the second payment; busy answers simulated, once (retried unnoticed) and many (message, then Try again worked); phone width with no sideways scroll and all targets at least 44 px. Press to passkey request 0.9 to 1.4 ms
   - Not checked: a real passkey; the type check for the new code; a real lost-focus refusal (simulated only); the paste button's clipboard permission in a real browser; a phone
 
-- **Slice 6 — written 2026-12-20; passes locally; a scan with a real device in the cloud run is pending.**
+- **Slice 6 — done 2026-12-20. Passed in the cloud environment (checks 21 to 23):** Receive shows the code and the address, Copy gives the same address, a scan of the code reads the same address, and a payment to it arrived. Before that it passed locally
   - Screen `Receive`: QR code, the address shortened and in groups of four, Copy address with a confirmation that names the start and the end, Share address where the browser offers it, notes on what the address is
   - Home: Send and Receive sit together. The copy button moved to Receive. Home keeps the explorer link and Sign out in one "Wallet" card
   - **Decision: our own QR encoder, no dependency** (`packages/core/src/qr`, about 250 lines). Versions 1 to 6, error-correction level M, alphanumeric or byte mode ([ISO/IEC 18004](https://www.iso.org/standard/62021.html)). An address is 56 upper-case characters → version 3, 29 modules a side, in the compact alphanumeric mode
@@ -211,6 +211,27 @@ Each ends in something that runs and a check that can fail.
   - Checked in the harness: Receive opens from Home and returns, Copy puts the exact address on the clipboard, the code fits at 320, 375 and desktop widths with no sideways scroll, all targets at least 44 px
   - Not checked: a scan with a phone camera or another wallet; Share (the test browser does not offer it); the type check for the new code
   - Said on the screen and worth knowing: some exchanges and older wallets cannot pay a `C…` address yet *(general knowledge)*
+
+- **Slice 7 — written 2026-12-20; passes locally; cloud run pending; host not chosen.**
+  - New package `services/api` (`@jayx/api`): the fee sponsor. Its one dependency is the Stellar SDK at the version the app already pins, so no new package enters the lockfile
+  - Written against the web's standard request and response → the same code runs on Cloudflare Workers, on Vercel and under Node's own web server for development. The host entry file waits for decision 3
+  - **Decision taken while building: the paying account is our own funded testnet account**, its key in the host's secret store. No third-party account or API key is needed. A hosted relayer service ([OpenZeppelin Relayer](https://docs.openzeppelin.com/relayer)) stays the option for many users at once
+  - **Pays for two request kinds only:** a token `transfer` out of a wallet, and creating a wallet the way the app does. Rules modelled on the smart-account kit's reference relayer proxy ([repository](https://github.com/stellar/smart-account-kit)), stricter in places: no other wallet calls, an explicit token list, one fixed passkey verifier, no rules attached at creation
+  - What a request must show: exactly one authorization, by a named address, for exactly the requested call, covering nothing further. An authorization "by the sending account" is never accepted, because the sending account is the paying account
+  - Order of checks: caller's origin → request limit → rules on the request alone → the paying wallet's code, read from the network → the network's preview, which also runs the wallet's signature check → fee limit (default 0.5 XLM per request) → the transaction to sign carries the checked authorizations and no others → sign and submit
+  - The service answers with the transaction hash as soon as the network has taken the transaction. The app waits for the final result itself. Short requests suit hosted functions, and the hash is known early
+  - A simulation that needs expired data restored is refused for now (`03-accounts-passkeys-sponsorship.md` asks for this to be handled before mainnet)
+  - Engine: error kinds `sponsor-refused` and `sponsor-unavailable`. App: adapter `sponsorFeePayer`, build setting `EXPO_PUBLIC_SPONSOR_URL`. Without the setting nothing changes: the development fee payer pays
+  - 150 unit tests pass (136 before): the rules, the request limit and the settings helpers have 13, the new error kinds 1
+  - **Checked locally, with the service running inside the test page against the real test network and a simulated passkey:**
+    - A payment through the sponsor confirmed. The wallet's balance fell by exactly the amount sent. The sponsor was charged about 0.0013 XLM, although the preview had reserved about 0.084 XLM: the unused part is refunded. The fee limit applies to the reserved amount
+    - A new wallet created through the sponsor: charged about 0.077 XLM
+    - Refused with the expected code, each leaving the paying account's balance unchanged: a repeat of a paid request, a call from another site or with no origin, another function (`balance`, `approve`), a transfer from the sponsor's own account, an authorization by the sending account, no authorization, two authorizations, an authorization by another address, one that covers a further call, a changed amount under an old signature, another token, a paying contract that is not a wallet, an empty signature, unreadable data, an oversized request, uploading code
+    - Refused creations: the same wallet again, other wallet code, a token contract in place of code, another deployer, an address that belongs to another passkey, two signers, another verifier, a rule attached, no arguments
+    - Fee limit set to 1,000 stroops: the app showed "The fee sponsor does not pay for this request", nothing was sent
+    - Limit of 2 requests per caller: the third and fourth were answered "busy"
+  - **Not checked:** the development server under Node (it needs the SDK installed), the type check of the new code, whether the build setting reaches the app through the bundler, calls between two forwarded ports of the cloud environment, any real host
+  - Limits of this version: one paying account, so one transaction at a time; the request counter lives in memory, per running copy; no check of the device or the app build (listed for later in `03-accounts-passkeys-sponsorship.md`, "Abuse controls")
 
 ## Where things run
 
@@ -246,7 +267,7 @@ Each ends in something that runs and a check that can fail.
 
 1. **Where the app is installed and built** — **decided 2026-12-20: cloud environment only**
 2. **Test stablecoin** — **decided 2026-12-20: our own token contract from the OpenZeppelin library, alongside XLM** (slice 8, above). Slices 0–5 run on XLM alone
-3. **Host for `/sponsor`** — Cloudflare Workers or Vercel; account created by the owner. Needed before slice 7
+3. **Host for `/sponsor`** — Cloudflare Workers or Vercel; account created by the owner. **Still open (2026-12-20).** The service runs on both. Vercel can serve the app and the sponsor from one project at one fixed address, which is also what passkeys and phone testing need; Cloudflare has a shared request counter built in
 4. **Hackathon rules and deadline** — still open; decides how far past slice 5 Core goes before Edge starts
 
 ## Open risks

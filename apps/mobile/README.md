@@ -55,6 +55,40 @@ The tests and the type check also run on GitHub for every push and pull request 
 22. **Scan the code.** Point a phone camera or any QR reader at the code. It should read the same address, 56 characters starting with `C`
 23. **Pay the scanned address.** If you have a second wallet or the Stellar CLI at hand, send test XLM to the address you scanned and check that the balance on Home goes up
 
+### Fee sponsor
+
+Without further settings a throwaway test account in the browser pays the network fees. To let the fee sponsor service pay instead, run it next to the app.
+
+In one terminal:
+
+```sh
+pnpm sponsor
+```
+
+In the Ports panel, set port 8787 to public (right-click the port, Port Visibility, Public). The browser cannot reach a private port from the app's page. The service holds only a throwaway test account and refuses everything outside its rules.
+
+In a second terminal:
+
+```sh
+EXPO_PUBLIC_SPONSOR_URL="https://${CODESPACE_NAME}-8787.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}" \
+  pnpm web
+```
+
+Then check:
+
+24. **The sponsor pays.** Send a payment as before. In the review, open Details: "FEE PAID BY" says "The sponsor". The payment confirms, and your balance goes down by exactly the amount you sent
+25. **A new wallet through the sponsor.** Sign out and create a wallet. It appears as before. The sponsor's terminal shows no refusal
+26. **The fee limit refuses.** Stop the sponsor and start it again with a very low limit: `MAX_FEE_STROOPS=1000 pnpm sponsor`. Set the port to public again if it was reset. Send a payment. The app says "The fee sponsor does not pay for this request" and nothing is sent. The terminal shows `403 fee-too-high`
+27. **A foreign call is refused.** With the sponsor running, this asks it to pay for a call that is not a transfer. The answer is `403` with the code `not-covered`
+
+```sh
+curl -s -X POST http://localhost:8787/sponsor \
+  -H "Origin: http://localhost:8081" -H "Content-Type: application/json" \
+  -d '{"func":"AAAAAAAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAAAdiYWxhbmNlAAAAAAA=","auth":[]}'
+```
+
+If the app cannot reach the sponsor, open the sponsor's address once in a browser tab. A public port may ask for a confirmation the first time.
+
 If a step fails, press **Details** in the message and copy the text.
 
 Good to know:

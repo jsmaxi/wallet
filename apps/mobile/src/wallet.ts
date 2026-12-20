@@ -2,13 +2,17 @@
 import { TESTNET, createBalances, createPipeline, createSession } from '@jayx/core';
 import type { Balances, FaucetPort, LedgerPort, Pipeline } from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
+import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
 import { sendTestFunds, tokenBalance } from './adapters/stellar';
 import { createTransfers } from './adapters/transfers';
+import { SPONSOR_URL } from './config';
 
 export { TEST_FUNDS_XLM } from './adapters/stellar';
 
-export const feePayer = createDevFeePayer();
+// Who pays the network fees: the sponsor service when the build names one, otherwise a
+// throwaway test account kept in this browser.
+export const feePayer = SPONSOR_URL ? createSponsorFeePayer(SPONSOR_URL) : createDevFeePayer();
 const kitWallet = createKitWallet(feePayer);
 export const session = createSession(kitWallet.account);
 const transfers = createTransfers(kitWallet.signer);

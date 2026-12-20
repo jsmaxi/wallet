@@ -118,6 +118,19 @@ test('a closed prompt and a refused prompt are told apart, also when their brows
   assert.equal(explainError(named('SmartAccountError', `The device prompt was refused by the browser: ${wording}`, 5002)).kind, 'prompt-blocked');
 });
 
+test('answers from the fee sponsor: a refusal is final, an outage can be retried', () => {
+  const refused = explainError(Object.assign(new Error('Transfers of this token are not paid for.'), { name: 'SponsorRefused' }));
+  assert.equal(refused.kind, 'sponsor-refused');
+  assert.equal(refused.safeToRetry, false);
+  assert.match(refused.action, /Nothing was sent/);
+  assert.match(refused.detail, /not paid for/);
+  const down = explainError(Object.assign(new Error('The paying account is out of funds.'), { name: 'SponsorUnavailable' }));
+  assert.equal(down.kind, 'sponsor-unavailable');
+  assert.equal(down.safeToRetry, true);
+  // A sponsor that says "too many requests" reads as busy, not as broken.
+  assert.equal(explainError(new Error('The fee sponsor answered: Too many requests. Retry later.')).kind, 'network-busy');
+});
+
 test('a busy network is not an unknown error, and trying again is safe', () => {
   const busy = explainError(Object.assign(new Error('preflight queue full; retry later'), { code: -32004 }));
   assert.equal(busy.kind, 'network-busy');

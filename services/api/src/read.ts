@@ -1,0 +1,185 @@
+// Turns a request into the plain facts that `rules.ts` decides on.
+// This is the only file that takes a request's transaction data apart. Anything it does not
+// recognise is reported as "unsupported", so that the rules refuse it.
+import { Address, hash, xdr } from '@stellar/stellar-sdk';
+import type { AuthFacts, CallFacts } from './rules.ts';
+
+/** A request that cannot be read at all. */
+export class BadRequest extends Error {}
+
+export type ReadCall = {
+  func: xdr.HostFunction;
+  auth: xdr.SorobanAuthorizationEntry[];
+  facts: CallFacts;
+};
+
+const MAX_FIELD_CHARS = 8_192;
+const MAX_AUTH_ENTRIES = 4;
+
+// The decoded values are read through these loose shapes. Every field is optional on purpose:
+// a request can hold anything, and a missing part must lead to a refusal, never to a crash.
+type Bytes = { toBytes(): Uint8Array };
+type LooseAddress = { type?: string };
+type LooseValue = {
+  type?: string;
+  address?: LooseAddress;
+  vec?: LooseValue[] | null;
+  map?: { key?: LooseValue; val?: LooseValue }[] | null;
+  sym?: { toString(): string };
+  bytes?: Bytes;
+};
+type LooseInvoke = {
+  contractAddress?: LooseAddress;
+  functionName?: { toString(): string };
+  args?: LooseValue[];
+  toXdr(): Uint8Array;
+};
+type LooseCreate = {
+  contractIdPreimage?: { type?: string; fromAddress?: { address?: LooseAddress; salt?: Bytes } };
+  executable?: { type?: string; wasmHash?: Bytes };
+  constructorArgs?: LooseValue[];
+  toXdr(): Uint8Array;
+};
+type LooseFunction = { type?: string; invokeContract?: LooseInvoke; createContractV2?: LooseCreate };
+type LooseAuthorized = { type?: string; contractFn?: LooseInvoke; createContractV2HostFn?: LooseCreate };
+type LooseAuth = {
+  credentials?: { type?: string; address?: { address?: LooseAddress }; addressV2?: { address?: LooseAddress } };
+  rootInvocation?: { function?: LooseAuthorized; subInvocations?: unknown[] };
+};
+
+const toHex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((byte, i) => byte === b[i]);
+
+/** A plain account (G…) or contract (C…) address as text. Every other address form gives null. */
+function plainAddress(address: LooseAddress | undefined, only?: 'contract'): string | null {
+  const type = address?.type;
+  if (type !== 'scAddressTypeContract' && (only === 'contract' || type !== 'scAddressTypeAccount')) return null;
+  return Address.fromScAddress(address as never).toString();
+}
+
+function authFacts(entry: LooseAuth, isTheCall: (authorized: LooseAuthorized) => boolean): AuthFacts {
+  const credentials = entry.credentials;
+  const authorized = entry.rootInvocation?.function;
+  const further = entry.rootInvocation?.subInvocations;
+  let kind: AuthFacts['credentials'] = 'other';
+  let address: string | null = null;
+  if (credentials?.type === 'sorobanCredentialsAddress') {
+    kind = 'address';
+    address = plainAddress(credentials.address?.address);
+  } else if (credentials?.type === 'sorobanCredentialsAddressV2') {
+    kind = 'address-v2';
+    address = plainAddress(credentials.addressV2?.address);
+  } else if (credentials?.type === 'sorobanCredentialsSourceAccount') {
+    kind = 'source-account';
+  }
+  return {
+    credentials: kind,
+    address,
+    coversExactlyTheCall: authorized !== undefined && isTheCall(authorized),
+    // An entry whose list cannot be read counts as having further calls, so it is refused.
+    subInvocations: Array.isArray(further) ? further.length : 1,
+  };
+}
+
+function transferFacts(invoke: LooseInvoke, auth: LooseAuth[]): CallFacts {
+  const contract = plainAddress(invoke.contractAddress, 'contract');
+  const functionName = invoke.functionName?.toString() ?? '';
+  const args = invoke.args ?? [];
+  if (functionName !== 'transfer' || contract === null) return { kind: 'other-call', contract, functionName };
+  const first = args[0];
+  const wanted = invoke.toXdr();
+  return {
+    kind: 'transfer',
+    token: contract,
+    from: first?.type === 'scvAddress' ? plainAddress(first.address, 'contract') : null,
+    argCount: args.length,
+    auth: auth.map((entry) => authFacts(entry, (authorized) =>
+      authorized.type === 'sorobanAuthorizedFunctionTypeContractFn'
+      && authorized.contractFn !== undefined
+      && sameBytes(authorized.contractFn.toXdr(), wanted))),
+  };
+}
+
+function createWalletFacts(create: LooseCreate, auth: LooseAuth[]): CallFacts {
+  const executable = create.executable;
+  const preimage = create.contractIdPreimage;
+  const from = preimage?.type === 'contractIdPreimageFromAddress' ? preimage.fromAddress : undefined;
+  const args = create.constructorArgs ?? [];
+
+  // The wallet code's constructor takes (signers, policies). The app creates a wallet with one
+  // signer of the form External(verifier, key data), where key data is a 65-byte public key
+  // followed by the passkey's identifier, and no policies.
+  const signers = args.length === 2 && args[0]?.type === 'scvVec' ? args[0].vec ?? [] : null;
+  const policies = args.length === 2 && args[1]?.type === 'scvMap' ? args[1].map ?? [] : null;
+  const signer = signers?.length === 1 && signers[0]?.type === 'scvVec' ? signers[0].vec ?? [] : null;
+  const isPasskey = signer !== null
+    && signer.length === 3
+    && signer[0]?.type === 'scvSymbol' && signer[0].sym?.toString() === 'External'
+    && signer[1]?.type === 'scvAddress'
+    && signer[2]?.type === 'scvBytes' && signer[2].bytes !== undefined;
+  const keyData = isPasskey ? signer![2]!.bytes!.toBytes() : null;
+  const keyLooksRight = keyData !== null && keyData.length > 65 && keyData[0] === 0x04;
+  const salt = from?.salt?.toBytes();
+
+  const wanted = create.toXdr();
+  return {
+    kind: 'create-wallet',
+    code: executable?.type === 'contractExecutableWasm' && executable.wasmHash ? toHex(executable.wasmHash.toBytes()) : null,
+    deployer: plainAddress(from?.address),
+    onePasskeySigner: isPasskey && keyLooksRight && policies !== null,
+    verifier: isPasskey ? plainAddress(signer![1]!.address, 'contract') : null,
+    saltMatchesPasskey: keyLooksRight && salt !== undefined && sameBytes(new Uint8Array(hash(keyData!.subarray(65) as never)), new Uint8Array(salt)),
+    // Policies that cannot be read count as present, so the request is refused.
+    policies: policies === null ? 1 : policies.length,
+    auth: auth.map((entry) => authFacts(entry, (authorized) =>
+      authorized.type === 'sorobanAuthorizedFunctionTypeCreateContractV2HostFn'
+      && authorized.createContractV2HostFn !== undefined
+      && sameBytes(authorized.createContractV2HostFn.toXdr(), wanted))),
+  };
+}
+
+/** Reads `{func, auth}` as sent by the app. Throws `BadRequest` when it is not that. */
+export function readCall(body: unknown): ReadCall {
+  const input = (body !== null && typeof body === 'object' ? body : {}) as { func?: unknown; auth?: unknown };
+  if (typeof input.func !== 'string' || input.func === '' || input.func.length > MAX_FIELD_CHARS) {
+    throw new BadRequest('"func" must be a base64 string.');
+  }
+  if (!Array.isArray(input.auth) || input.auth.length > MAX_AUTH_ENTRIES
+    || !input.auth.every((entry) => typeof entry === 'string' && entry !== '' && entry.length <= MAX_FIELD_CHARS)) {
+    throw new BadRequest(`"auth" must be a list of at most ${MAX_AUTH_ENTRIES} base64 strings.`);
+  }
+  let func: xdr.HostFunction;
+  let auth: xdr.SorobanAuthorizationEntry[];
+  try {
+    func = xdr.HostFunction.fromXdr(input.func, 'base64');
+    auth = (input.auth as string[]).map((entry) => xdr.SorobanAuthorizationEntry.fromXdr(entry, 'base64'));
+  } catch {
+    throw new BadRequest('"func" or "auth" is not valid transaction data.');
+  }
+
+  const loose = func as unknown as LooseFunction;
+  const looseAuth = auth as unknown as LooseAuth[];
+  let facts: CallFacts;
+  try {
+    if (loose.type === 'hostFunctionTypeInvokeContract' && loose.invokeContract) {
+      facts = transferFacts(loose.invokeContract, looseAuth);
+    } else if (loose.type === 'hostFunctionTypeCreateContractV2' && loose.createContractV2) {
+      facts = createWalletFacts(loose.createContractV2, looseAuth);
+    } else {
+      facts = { kind: 'unsupported', what: String(loose.type ?? 'unknown') };
+    }
+  } catch {
+    // Something in the data was not shaped as expected. Refuse rather than guess.
+    facts = { kind: 'unsupported', what: 'unreadable' };
+  }
+  return { func, auth, facts };
+}
+
+/** The code hash (hex) held by a contract instance entry, or null when it is not uploaded code. */
+export function codeOfInstance(entryValue: unknown): string | null {
+  const executable = (entryValue as {
+    contractData?: { val?: { type?: string; instance?: { executable?: { type?: string; wasmHash?: Bytes } } } };
+  } | null | undefined)?.contractData?.val?.instance?.executable;
+  if (executable?.type !== 'contractExecutableWasm' || !executable.wasmHash) return null;
+  return toHex(new Uint8Array(executable.wasmHash.toBytes()));
+}

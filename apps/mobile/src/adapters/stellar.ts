@@ -72,16 +72,23 @@ async function signAndWait(transaction: Parameters<rpc.Server['sendTransaction']
     // Refused at the door: it never entered the network.
     throw named('TransactionFailed', `The network did not accept the transaction (${sent.status}).`);
   }
-  // From here on the transaction is out. Anything short of a clear answer means the outcome is not known.
+  return waitForTransaction(sent.hash);
+}
+
+/**
+ * Waits until a submitted transaction is final. From the moment a transaction is out,
+ * anything short of a clear answer means the outcome is not known.
+ */
+export async function waitForTransaction(hash: string): Promise<Submitted> {
   let done: Awaited<ReturnType<rpc.Server['pollTransaction']>>;
   try {
-    done = await rpcServer().pollTransaction(sent.hash, { attempts: 40 });
+    done = await rpcServer().pollTransaction(hash, { attempts: 40 });
   } catch (error) {
-    throw named('OutcomeUnknown', `No answer about transaction ${sent.hash}: ${String((error as { message?: unknown })?.message ?? error)}`);
+    throw named('OutcomeUnknown', `No answer about transaction ${hash}: ${String((error as { message?: unknown })?.message ?? error)}`);
   }
-  if (done.status === 'FAILED') throw named('TransactionFailed', `Transaction ${sent.hash} failed on the network.`);
-  if (done.status !== 'SUCCESS') throw named('OutcomeUnknown', `Transaction ${sent.hash} was not confirmed in time.`);
-  return { hash: sent.hash, ledger: done.ledger };
+  if (done.status === 'FAILED') throw named('TransactionFailed', `Transaction ${hash} failed on the network.`);
+  if (done.status !== 'SUCCESS') throw named('OutcomeUnknown', `Transaction ${hash} was not confirmed in time.`);
+  return { hash, ledger: done.ledger };
 }
 
 /**
