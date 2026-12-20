@@ -210,9 +210,9 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 
 ## Chain pieces
 
-- **No contract of our own** if possible: audited OpenZeppelin account + WebAuthn verifier as deployed for the kit on testnet, pinned by WASM hash
+- **No wallet contract of our own**: audited OpenZeppelin account + WebAuthn verifier as deployed for the kit on testnet, pinned by WASM hash
 - Spending-limit policy: the kit's demo config lists a testnet deployment (see "Step B" above) → use it; no deployment of our own needed **(to confirm when first called)**
-- Test stablecoin: our own test asset minted by the faucet (simplest), or Circle's testnet USDC if its faucet can pay a `C…` address **(unverified)**
+- Test stablecoin (owner, 2026-12-20): **our own token contract built from the OpenZeppelin Stellar library**, minted by the faucet; a classic asset with its built-in token contract is the fallback. Details in `12-core-plan.md`, "Test token"
 - Data: balances and simulation from Stellar RPC; activity from RPC events (short retention is fine for a demo)
 - **Testnet resets** wipe everything *(general knowledge)* → check the reset calendar against demo day; keep a redeploy / re-fund script
 
@@ -220,7 +220,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 
 0. Read the rules; owner lifts "no installs" for the listed tools; create host account
 1. **Spike (1 day):** step A, passkey check page with no third-party code → bare page → passkey → smart account → sponsored transfer on testnet, first in browser-only mode (see "The spike environment"). Expo-web vs plain web is then decided in an isolated environment
-2. **Core:** build → simulate → decode → preview pipeline; send / receive; faucet; balances
+2. **Core:** build → simulate → decode → preview pipeline; send / receive; faucet; balances → planned in `12-core-plan.md`
 3. **Edge:** external XDR + risk rules; spending limit; recovery signer + lock-out guard
 4. **Shell:** brand (`brand/`, `10-brand.md`), wallet sheet, About, disclaimers; UI/UX top picks from `11-ui-ux.md`
 5. **Submission:** demo script, 2–3 minute video, README with screenshots, live link, list of testnet contract IDs and transaction hashes as proof

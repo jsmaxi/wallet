@@ -20,8 +20,8 @@ A non-custodial, mobile-first wallet for the Stellar network: passkey smart acco
 
 ## Documentation
 
-Planning notes live in [`docs/`](docs/) — start with the [product brief](docs/01-product-brief.md), the [hackathon plan](docs/09-hackathon-plan.md) and the [roadmap](docs/07-roadmap.md). Brand files are in [`brand/`](brand/) with notes in [`docs/10-brand.md`](docs/10-brand.md).
+Planning notes live in [`docs/`](docs/). Start with the [product brief](docs/01-product-brief.md), the [hackathon plan](docs/09-hackathon-plan.md) and the [roadmap](docs/07-roadmap.md). Brand files are in [`brand/`](brand/) with notes in [`docs/10-brand.md`](docs/10-brand.md).
 
 ## Licence
 
-Apache-2.0 — see [LICENSE](LICENSE). Provided as is, without warranty.
+Apache-2.0, see [LICENSE](LICENSE). Provided as is, without warranty.

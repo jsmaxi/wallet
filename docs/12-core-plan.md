@@ -1,0 +1,148 @@
+# Core — plan for work-order step 2
+
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). **Plan only: nothing here is built or installed.** Testnet only.
+
+## Goal
+
+- The first real slice of the wallet: **create or sign in → see balance → get test funds → send with a plain-language review → receive**
+- Everything that signs goes through one pipeline in `packages/core`; screens only display what the pipeline produced
+- Scope source: "Must" in `09-hackathon-plan.md`. Not in Core: external transaction intake, spending limit, recovery, wallet sheet, brand polish (steps 3–4 of the work order)
+
+## Done when
+
+- On a phone-sized browser over HTTPS: create wallet → get test XLM → send to a `C…` and to a `G…` address, each with a review screen built from a real simulation → status reaches "confirmed" with an explorer link → receive shows address + QR
+- Reload keeps the session; signing in again on a fresh browser profile works
+- The passkey prompt opens **at once** after Confirm (target: under 0.5 s, measured), because all network work happened before
+- Core unit tests pass; no secret, personal detail or machine detail in the repo
+
+## What the spikes fixed in place (design rules)
+
+- **Prepare, then confirm.** Build, simulate, decode and risk-check before the user can press Confirm. Browsers refuse a passkey request when the page lost focus during a wait (step B, second real run)
+- A cancelled or refused prompt means "try again", never "payment failed". Nothing was sent
+- Never send optional passkey extensions the flow does not need (step A)
+- Signatures come back in low or high form; conversion must always run (the kit does it)
+- Ship one bundle; no code from a CDN (first CDN load took ~12 s; a CDN build of one sub-library was broken)
+- First transfer of a new wallet costs the fee payer ~0.15 XLM, later ones ~0.001 XLM → show "fee: free" to the user, but meter sponsorship per wallet and per transfer
+- A wallet can be created with zero balance
+
+## Repository layout for this step
+
+Subset of `06-architecture.md`; nothing else is created yet.
+
+```
+apps/mobile/         Expo app, web target (grows out of spikes/expo-web)
+packages/core/       wallet engine, plain TypeScript, no React or React Native imports
+services/api/        /sponsor endpoint — last slice, needs a host account
+```
+
+- pnpm workspaces; no Turborepo for the hackathon (fewer packages)
+- One lockfile, committed; exact versions; install scripts off; release-age delay (`06-architecture.md`, supply chain)
+
+## `packages/core` — modules for this step
+
+| Module | Does | Depends on |
+|---|---|---|
+| `address` | Parse and validate `G…` / `C…`; classify; middle truncation; reject `M…` and memo-needing destinations for now | nothing (own strkey code, SEP-23 test vectors) |
+| `amount` | Text ⇄ integer units, 7 decimals, no floating point; Max; rounding rule | nothing |
+| `network` | Testnet constants: RPC, passphrase, pinned account code hash, verifier, native token contract, explorer links | nothing |
+| `pipeline` | Intent → **Prepared** → Signed → Submitted; state machine with plain states | `ledger`, `account` interfaces |
+| `decode` | Prepared transaction → "You send / To / Fee / What changes"; anything it cannot name is shown as **unverified** | SDK types, isolated |
+| `risk` | Rules → `info` / `caution` / `block` (first set below) | nothing |
+| `errors` | Kit, RPC and passkey errors → what happened + what to do; codes one level down | nothing |
+| `ledger` (interface) | Balances, latest ledger, simulate, submit status | implemented with the Stellar SDK |
+| `account` (interface) | Create, sign in, sign out, prepare transfer, sign and submit | implemented with the smart-account kit, **in one adapter file** |
+| `fees` (interface) | Who pays: development fee payer or `/sponsor` | — |
+
+- **The kit and the SDK are each imported in one adapter only.** Everything else is plain data in, plain data out → testable without a network and replaceable later (own client, native passkeys — `06-architecture.md`, "Smart-account client")
+- The **Prepared** object carries all a signature needs: built transaction, simulation result, signature expiry ledger, rule ids, decoded summary, risk results, fee estimate, time prepared. It goes stale after about a minute → the app re-prepares before enabling Confirm
+- The kit accepts a pre-computed expiry and a rule-id resolver as signing options, so both can be fetched during Prepare. Whether the rule ids can be pre-fetched through the kit's public surface is **(unverified)**; if not, the adapter calls the kit's internal resolver at one pinned version, covered by a test
+- First risk rules (wallet-built sends only): first time paying this address · amount is most of the balance · recipient is a contract that is not a known wallet or token · destination account does not exist **(behaviour of a native-token transfer to a missing `G…` account is unverified — test in slice 5)** · simulation failed or changed between Prepare and Confirm → block
+
+## `apps/mobile` — screens for this step
+
+- **Welcome** — Create wallet (one action; passkey explained in one sentence) · Sign in
+- **Home** — balance, last updated, Send / Receive / Get test funds, testnet marker, empty state
+- **Send** — recipient (paste, validate, truncation) → amount keypad → review (from the pipeline) → hold to confirm → passkey → status line with explorer link
+- **Receive** — address, copy, QR, note that this is a testnet smart-account address
+- **About (stub)** — versions, protocol number, disclaimers
+- Layout rules from `11-ui-ux.md`: safe areas, 44 px targets, risk by icon + label, signing view not dismissible by accident
+- Deliberately plain for now: Ink header, light surface, system fonts; brand and the wallet sheet arrive in step 4
+
+## Dependencies to add (each needs the owner's go-ahead; none installed)
+
+| Package | Why | Note |
+|---|---|---|
+| Expo SDK 58 set, React, React Native, react-native-web | The app | As in step C, exact versions |
+| `@stellar/stellar-sdk`, `smart-account-kit` | Chain access, smart account | As in step C |
+| `expo-router` | Screens, back button and addresses on the web | Expo's standard router **(version to pick at install)** |
+| A QR generator | Receive | Smallest maintained option, or own code — choose in slice 6 |
+| TypeScript | Type checks | Dev only |
+
+- No state library, no data-fetching library, no UI kit, no styling library in this step: React state plus one small store written by hand
+- Tests for `packages/core` use **Node's built-in test runner and type stripping** → no test framework to install **(unverified that the app's bundler accepts the import style this needs — proven in slice 0)**
+
+## Slices, in order
+
+Each ends in something that runs and a check that can fail.
+
+| # | Slice | Ends with | Check |
+|---|---|---|---|
+| 0 | Workspace skeleton | `apps/mobile` + `packages/core`, app shows a value from core; lockfile | Builds and runs in the cloud environment; core test runs with no installs |
+| 1 | Core basics | `address`, `amount`, `network`, `errors` | Unit tests, incl. SEP-23 vectors and amount edge cases |
+| 2 | Account | Create, reload-restore, sign out, sign in again; development fee payer behind `fees` | Real passkey: create → reload → still in; fresh profile → sign in **(sign-in without the kit's indexer is unverified — the riskiest item in this plan)** |
+| 3 | Balances and test funds | Home with XLM balance, Get test funds, skeleton and empty states | Balance matches the explorer; funds arrive |
+| 4 | Pipeline | Prepare → Prepared → sign → submit, with decode and risk | Unit tests on recorded simulations; press-to-prompt gap measured |
+| 5 | Send | Recipient → amount → review → confirm → status | Real sends to `C…` and `G…`; cancelled prompt; lost-focus prompt; missing destination |
+| 6 | Receive | Address, copy, QR | QR scans to the same address on a second device |
+| 7 | Sponsor endpoint | `/sponsor` on the chosen host; app switches fee payer | Wallet with zero XLM sends a token; fee cap and allow-list refuse a foreign call |
+| 8 | Test token | Our own test token on testnet, listed next to XLM; "Get test tokens" | Balance, send and receive work for it with no token-specific code in the app |
+
+- Slices 1 and 4 need no browser and no network → they can be built and tested first and independently
+- Slice 8 can start any time after slice 5 and does not block the others: the wallet treats every token through the same SEP-41 calls (`balance`, `decimals`, `name`, `symbol`, `transfer`), so XLM and the test token differ only by an entry in `network`
+- Slice 7 waits for a host account and a relayer key; until then the development fee payer (throwaway testnet key, as in the spikes) keeps everything else moving
+
+## Where things run
+
+| What | Where | Installs on a personal computer |
+|---|---|---|
+| Core unit tests (slices 1, 4) | Local, Node built-ins | None |
+| Screen logic pre-check | Local browser harness with a simulated passkey (as before step C) | None |
+| App install, bundle, dev server | Cloud development environment | None |
+| Real passkey runs | The tester's own browser, on the cloud environment's HTTPS address | None |
+| Shared demo link | Host build (step 0 decision) | None |
+| Test token build and deploy (slice 8) | Cloud development environment (Rust, `stellar-cli`) | None |
+
+- Cost of this arrangement: every app-level check is a push, a pull and a manual run in the cloud environment; bundler errors are only seen there
+- **Decided 2026-12-20: cloud only.** The faster alternative (a hardened local install) was not chosen
+
+## Test token (slice 8) — owner's direction, 2026-12-20
+
+- **Our own token contract, built from OpenZeppelin's Stellar library, shown alongside XLM** as the wallet's stand-in stablecoin
+- Source: `stellar-tokens` 0.8.0, the fungible-token module (same release family as the account contract we use) ([docs](https://docs.openzeppelin.com/stellar-contracts/tokens/fungible/fungible)). Extensions on offer: burnable, capped, allowlist, blocklist; allowlist and blocklist cannot be combined ([overview](https://developers.stellar.org/docs/tools/openzeppelin-contracts))
+- Our part is a few lines of Rust that wire the library together: name, symbol, 7 decimals (as Stellar assets use), an admin that can mint. **No logic of our own** → lives in `contracts/test-token/`
+- Honest labelling (condition 5 in `09-hackathon-plan.md`): the name and symbol say **test**; it has no value and no peg; it must not look like an existing stablecoin
+- Build and deploy happen in the cloud environment: Rust, the wasm target and `stellar-cli` are installed there only. OpenZeppelin's Contract Wizard can generate the starting code **(its Stellar "stablecoin" preset is unverified)**
+- "Get test tokens" needs the admin to sign a mint → a `/faucet` route next to `/sponsor` (fixed amount, rate-limited). The admin key is a testnet secret: host secret store only, never in the repo. During development: a throwaway admin key in the development build
+- Worth showing later (Edge): a token with a blocklist lets the review screen say "the issuer can freeze this token" — a real property of regulated stablecoins
+- Fallback if the Rust build costs more than half a day: a classic Stellar asset with its built-in token contract. No Rust, two transactions, same SEP-41 calls for the wallet — and it is how existing stablecoins on Stellar are issued. The wallet code is identical either way
+- This is the first contract of our own in the repo. It is not part of the wallet's security: the account and verifier contracts stay the audited upstream ones
+
+## Decisions
+
+1. **Where the app is installed and built** — **decided 2026-12-20: cloud environment only**
+2. **Test stablecoin** — **decided 2026-12-20: our own token contract from the OpenZeppelin library, alongside XLM** (slice 8, above). Slices 0–5 run on XLM alone
+3. **Host for `/sponsor`** — Cloudflare Workers or Vercel; account created by the owner. Needed before slice 7
+4. **Hackathon rules and deadline** — still open; decides how far past slice 5 Core goes before Edge starts
+
+## Open risks
+
+- Sign-in again without an indexer (slice 2) **(unverified)**
+- Pre-fetching rule ids through the kit's public surface (slice 4) **(unverified)**
+- pnpm workspace + the Expo bundler resolving `packages/core` from source (slice 0) **(unverified for SDK 58)**
+- Kit is unaudited and pre-1.0: pin exactly, one adapter, upgrade deliberately
+- Testnet reset wipes wallets → Welcome must handle "your wallet no longer exists" plainly; the test token must be redeployable by one script
+- Rust toolchain and contract build in the cloud environment (slice 8) **(not tried yet)**
+
+## Not in this step
+
+- External transaction intake and its risk rules · spending limit · second passkey and recovery code · wallet sheet · contacts · QR scanning · activity history beyond the current session · price display · native builds
