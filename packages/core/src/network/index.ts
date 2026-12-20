@@ -1,0 +1,63 @@
+// The one place that names the network the wallet talks to. Testnet only:
+// there is no mainnet entry in this build, by design.
+
+export type TokenInfo = {
+  /** Token contract address (C…). */
+  contract: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  /** True for XLM, the network's own token. */
+  native: boolean;
+};
+
+export type NetworkConfig = {
+  id: 'testnet';
+  label: string;
+  passphrase: string;
+  rpcUrl: string;
+  horizonUrl: string;
+  friendbotUrl: string;
+  explorerUrl: string;
+  /** Hash of the smart-account contract code the wallet creates accounts from. Any other code is refused. */
+  accountWasmHash: string;
+  /** Contract that checks passkey signatures on chain. */
+  webauthnVerifier: string;
+  tokens: TokenInfo[];
+};
+
+// Values published in the smart-account kit's demo configuration for the Stellar testnet.
+export const TESTNET: NetworkConfig = {
+  id: 'testnet',
+  label: 'Testnet',
+  passphrase: 'Test SDF Network ; September 2015',
+  rpcUrl: 'https://soroban-testnet.stellar.org',
+  horizonUrl: 'https://horizon-testnet.stellar.org',
+  friendbotUrl: 'https://friendbot.stellar.org',
+  explorerUrl: 'https://stellar.expert/explorer/testnet',
+  accountWasmHash: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',
+  webauthnVerifier: 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
+  tokens: [
+    {
+      contract: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
+      symbol: 'XLM',
+      name: 'Stellar Lumens',
+      decimals: 7,
+      native: true,
+    },
+  ],
+};
+
+export type ExplorerTarget = 'tx' | 'account' | 'contract';
+
+/** Link to the block explorer page for a transaction, an account (G…) or a contract (C…). */
+export function explorerLink(network: NetworkConfig, target: ExplorerTarget, id: string): string {
+  return `${network.explorerUrl}/${target}/${encodeURIComponent(id)}`;
+}
+
+/** The network's own token (XLM). */
+export function nativeToken(network: NetworkConfig): TokenInfo {
+  const token = network.tokens.find((t) => t.native);
+  if (!token) throw new Error('network has no native token configured');
+  return token;
+}

@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TESTNET, explorerLink, nativeToken } from './index.ts';
+import { parseAddress } from '../address/index.ts';
+
+test('this build knows the test network only', () => {
+  assert.equal(TESTNET.id, 'testnet');
+  assert.equal(TESTNET.passphrase, 'Test SDF Network ; September 2015');
+  for (const url of [TESTNET.rpcUrl, TESTNET.horizonUrl, TESTNET.friendbotUrl, TESTNET.explorerUrl]) {
+    assert.match(url, /^https:\/\//);
+  }
+  // The faucet exists on test networks only, so its address carries no "test" marker.
+  for (const url of [TESTNET.rpcUrl, TESTNET.horizonUrl, TESTNET.explorerUrl]) {
+    assert.match(url, /test/i, `${url} should be a testnet address`);
+  }
+});
+
+test('configured contract addresses are well-formed', () => {
+  assert.deepEqual(parseAddress(TESTNET.webauthnVerifier), { ok: true, kind: 'contract', text: TESTNET.webauthnVerifier });
+  for (const token of TESTNET.tokens) {
+    assert.deepEqual(parseAddress(token.contract), { ok: true, kind: 'contract', text: token.contract });
+    assert.ok(Number.isInteger(token.decimals) && token.decimals >= 0);
+  }
+  assert.match(TESTNET.accountWasmHash, /^[0-9a-f]{64}$/);
+});
+
+test('exactly one native token, and it is XLM with 7 decimals', () => {
+  assert.equal(TESTNET.tokens.filter((t) => t.native).length, 1);
+  const xlm = nativeToken(TESTNET);
+  assert.equal(xlm.symbol, 'XLM');
+  assert.equal(xlm.decimals, 7);
+});
+
+test('explorer links', () => {
+  assert.equal(explorerLink(TESTNET, 'tx', 'abc123'), 'https://stellar.expert/explorer/testnet/tx/abc123');
+  assert.equal(explorerLink(TESTNET, 'contract', TESTNET.webauthnVerifier), `https://stellar.expert/explorer/testnet/contract/${TESTNET.webauthnVerifier}`);
+  assert.equal(explorerLink(TESTNET, 'account', 'a/b?c'), 'https://stellar.expert/explorer/testnet/account/a%2Fb%3Fc');
+});

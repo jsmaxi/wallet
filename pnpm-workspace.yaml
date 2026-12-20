@@ -1,0 +1,19 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Layout the Expo bundler is most used with. The stricter "isolated" layout is supported too and can be tried later.
+nodeLinker: hoisted
+
+# Supply chain
+# Skip versions published in the last two days (value is in minutes). Raise it as the pinned versions age.
+minimumReleaseAge: 2880
+# Record exact versions, never ranges.
+saveExact: true
+# No dependency is allowed to run install scripts: nothing is listed under allowBuilds.
+# Unreviewed scripts are skipped with a notice instead of stopping the install.
+strictDepBuilds: false
+
+# One copy of the Stellar SDK for the app and the smart-account kit.
+overrides:
+  '@stellar/stellar-sdk': 17.5.0

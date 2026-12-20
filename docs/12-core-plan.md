@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). **Plan only: nothing here is built or installed.** Testnet only.
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slice 1 built and tested locally; slice 0 written and pre-checked, waiting for its first run in the cloud environment** (see "Progress").
 
 ## Goal
 
@@ -37,6 +37,9 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 
 - pnpm workspaces; no Turborepo for the hackathon (fewer packages)
 - One lockfile, committed; exact versions; install scripts off; release-age delay (`06-architecture.md`, supply chain)
+- As built: settings in `pnpm-workspace.yaml` (pnpm 11 reads them there, not from `.npmrc`) ([settings](https://pnpm.io/settings)): `saveExact`, `minimumReleaseAge` 2 days, no entry under `allowBuilds` → no dependency runs install scripts, `overrides` for one copy of the SDK
+- `nodeLinker: hoisted` for the first run: the layout the Expo bundler is most used with. The stricter default layout is supported since SDK 54 and can be tried once the build is green ([Expo monorepo guide](https://docs.expo.dev/guides/monorepos/))
+- pnpm itself is pinned with a checksum in the root `package.json` (`packageManager`), fetched through Corepack
 
 ## `packages/core` — modules for this step
 
@@ -79,7 +82,7 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 | TypeScript | Type checks | Dev only |
 
 - No state library, no data-fetching library, no UI kit, no styling library in this step: React state plus one small store written by hand
-- Tests for `packages/core` use **Node's built-in test runner and type stripping** → no test framework to install **(unverified that the app's bundler accepts the import style this needs — proven in slice 0)**
+- Tests for `packages/core` use **Node's built-in test runner and type stripping** → no test framework to install Confirmed locally on Node 22 (flag `--experimental-strip-types`; on by default from 22.18). It dictates the code style in core: imports carry the `.ts` file name, `import type` for types, no enums or namespaces ([Node docs](https://nodejs.org/api/typescript.html)). **(Unverified that the app's bundler accepts imports with the `.ts` file name — first cloud run of slice 0; a resolver fallback is in `apps/mobile/README.md`)**
 
 ## Slices, in order
 
@@ -97,9 +100,24 @@ Each ends in something that runs and a check that can fail.
 | 7 | Sponsor endpoint | `/sponsor` on the chosen host; app switches fee payer | Wallet with zero XLM sends a token; fee cap and allow-list refuse a foreign call |
 | 8 | Test token | Our own test token on testnet, listed next to XLM; "Get test tokens" | Balance, send and receive work for it with no token-specific code in the app |
 
+- Status: see "Progress" below
 - Slices 1 and 4 need no browser and no network → they can be built and tested first and independently
 - Slice 8 can start any time after slice 5 and does not block the others: the wallet treats every token through the same SEP-41 calls (`balance`, `decimals`, `name`, `symbol`, `transfer`), so XLM and the test token differ only by an entry in `network`
 - Slice 7 waits for a host account and a relayer key; until then the development fee payer (throwaway testnet key, as in the spikes) keeps everything else moving
+
+## Progress
+
+- **Slice 1 — done 2026-12-20.** `packages/core/src`: `address` (own strkey code), `amount`, `network`, `errors`. 38 unit tests pass locally with Node alone
+  - Address tests use all 10 valid and all 20 invalid examples from the specification ([SEP-23](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0023.md)), plus: every single-character change of an address is caught
+  - Accepted as a destination: `G…` and `C…`. Named and refused: secret key (with a warning), `M…` / `W…` (not supported yet), other key kinds, checksum failures ("mistyped or cut off")
+  - Typed input is forgiving where it is safe: spaces, line breaks and lower case are accepted, because the checksum still decides
+  - Amounts: integers only (`bigint`); "." or "," as decimal separator; no signs, exponents or thousands separators; limit is the token's 128-bit maximum
+  - **The rounding rule:** extra decimals are cut off for display, never rounded up → a balance is never shown larger than it is
+  - Errors: cancelled prompt, prompt refused because the page was not in front, device refusal, no passkey support, network, faucet, not signed in, invalid input, unknown — each with "what happened", "what to do" and "safe to retry"
+  - Not built yet from the module table: memo-needing destinations (needs a network lookup → slice 5)
+- **Slice 0 — written 2026-12-20, cloud run pending.** Root workspace files, `apps/mobile` (same pinned versions as step C) with one check screen: engine values, SDK and kit present in the bundle, where the code was loaded from, passkey availability, and two fields to try the address and amount rules
+  - Pre-checked in a local browser harness (libraries from a CDN, engine source with types removed): all checks pass, messages for wrong input appear, phone width has no sideways scroll, no console errors
+  - Still to prove in the cloud environment: install with pnpm, the bundler resolving `packages/core` from source, lockfile created. Steps in `apps/mobile/README.md`
 
 ## Where things run
 
@@ -138,7 +156,8 @@ Each ends in something that runs and a check that can fail.
 
 - Sign-in again without an indexer (slice 2) **(unverified)**
 - Pre-fetching rule ids through the kit's public surface (slice 4) **(unverified)**
-- pnpm workspace + the Expo bundler resolving `packages/core` from source (slice 0) **(unverified for SDK 58)**
+- pnpm workspace + the Expo bundler resolving `packages/core` from source, with `.ts` file names in imports (slice 0) **(unverified for SDK 58 — first cloud run)**
+- Node refuses to remove types from files under `node_modules` → anything that runs core under Node (later: `services/api`) must import it by path or bundle it, not through the workspace link ([Node docs](https://nodejs.org/api/typescript.html))
 - Kit is unaudited and pre-1.0: pin exactly, one adapter, upgrade deliberately
 - Testnet reset wipes wallets → Welcome must handle "your wallet no longer exists" plainly; the test token must be redeployable by one script
 - Rust toolchain and contract build in the cloud environment (slice 8) **(not tried yet)**

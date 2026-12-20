@@ -1,0 +1,70 @@
+# App
+
+The wallet app: an Expo project with the web target. Right now it shows one check screen that proves the app, the wallet engine in `packages/core` and the Stellar libraries are built together.
+
+- Testnet only. Not audited, use at your own risk
+- Not associated with the Stellar Development Foundation
+- Installed and run **inside a cloud development environment**, not on a personal computer
+
+## Run it
+
+1. Push the repository, including `.devcontainer/`
+2. On the repository page: **Code → Codespaces → Create codespace on main**. Use a new one so the updated settings are picked up. The smallest machine is enough
+3. In its terminal, from the repository root:
+
+   ```sh
+   corepack enable
+   pnpm --version
+   pnpm install
+   pnpm test
+   pnpm web
+   ```
+
+   `pnpm --version` should print the version named in the root `package.json`.
+
+4. Open the **Ports** tab, find port **8081** and open it in the browser. Leave the port **private**
+5. Check the list, try an address and an amount, then press **Copy report**
+6. Commit the new `pnpm-lock.yaml`. It fixes every dependency version for the next install
+
+**Pass:** `pnpm test` reports no failures, the verdict says "Workspace works" and the list says "All code came from this address".
+
+## If the dev server page stays blank or will not load
+
+Test the exported build instead. It is also closer to what gets deployed.
+
+```sh
+pnpm build:web
+pnpm serve:web
+```
+
+Then open port **8082** from the Ports tab.
+
+## Known things to try
+
+- **`corepack enable` reports an error**: skip it and run `pnpm --version`. If pnpm is present it switches to the version named in `package.json` by itself
+- **The install stops on a version that is "too new"**: the workspace skips versions published in the last two days. Copy the message. It names the package
+- **"Unable to resolve" a file ending in `.ts` inside `packages/core`**: the engine imports its own files with the full file name so that its tests run without a build step. If the bundler rejects that, create `metro.config.js` next to this file:
+
+  ```js
+  const { getDefaultConfig } = require('expo/metro-config');
+
+  const config = getDefaultConfig(__dirname);
+  config.resolver.resolveRequest = (context, moduleName, platform) =>
+    context.resolveRequest(
+      context,
+      /^\.{1,2}\/.*\.ts$/.test(moduleName) ? moduleName.slice(0, -3) : moduleName,
+      platform,
+    );
+
+  module.exports = config;
+  ```
+
+- **"Unable to resolve module @creit-tech/stellar-wallets-kit"**: an optional part of the smart-account kit that the app does not use. See the snippet in `spikes/expo-web/README.md`
+- **Type check**: `pnpm typecheck` is an extra check, not part of the pass condition yet
+- **Anything else**: copy the first error from the terminal or the browser page
+
+## Safety notes
+
+- Settings live in `pnpm-workspace.yaml`: exact versions, a release-age delay, and no dependency may run install scripts
+- The package manager version is fixed with a checksum in the root `package.json`
+- Delete the cloud environment when the test is done

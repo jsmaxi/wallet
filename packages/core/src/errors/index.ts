@@ -1,0 +1,107 @@
+// Turns whatever went wrong into: what happened, what to do next, and whether trying again is safe.
+// The raw error stays available one level down, never as the headline.
+
+export type ErrorKind =
+  | 'prompt-cancelled'    // the person closed the device prompt, or it timed out
+  | 'prompt-blocked'      // the browser refused to open the device prompt (page not in front)
+  | 'passkey-refused'     // the device could not create or use the passkey
+  | 'passkeys-unavailable'
+  | 'network'             // could not reach the network
+  | 'faucet'              // the testnet faucet did not pay out
+  | 'not-signed-in'
+  | 'invalid-input'
+  | 'unknown';
+
+export type ExplainedError = {
+  kind: ErrorKind;
+  /** One short sentence: what happened. */
+  title: string;
+  /** What to do next. */
+  action: string;
+  /** True when nothing was sent and pressing the same button again is safe. */
+  safeToRetry: boolean;
+  /** Technical text for a "details" view and for bug reports. */
+  detail: string;
+};
+
+type ErrorLike = { name?: unknown; code?: unknown; message?: unknown; status?: unknown };
+
+function describe(error: unknown): { name: string; code: string; message: string; detail: string } {
+  const e = (error !== null && typeof error === 'object' ? error : {}) as ErrorLike;
+  const name = typeof e.name === 'string' ? e.name : '';
+  const code = typeof e.code === 'string' || typeof e.code === 'number' ? String(e.code) : '';
+  const message = typeof e.message === 'string' ? e.message : typeof error === 'string' ? error : '';
+  const shownName = name && name !== 'Error' ? `${name}: ` : '';
+  const detail = `${shownName}${code ? `[${code}] ` : ''}${message || String(error)}`.slice(0, 600);
+  return { name, code, message, detail };
+}
+
+const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: boolean }> = {
+  'prompt-cancelled': {
+    title: 'The device prompt was closed or timed out.',
+    action: 'Nothing was sent. Press the button again when you are ready.',
+    safeToRetry: true,
+  },
+  'prompt-blocked': {
+    title: 'The browser did not open the device prompt.',
+    action: 'Nothing was sent. Keep this window in front and press the button again.',
+    safeToRetry: true,
+  },
+  'passkey-refused': {
+    title: 'The device could not complete the passkey request.',
+    action: 'Nothing was sent. Try again. If it keeps failing, check that screen lock is set up on this device.',
+    safeToRetry: true,
+  },
+  'passkeys-unavailable': {
+    title: 'This browser cannot use passkeys here.',
+    action: 'Open the wallet in a current browser, over HTTPS.',
+    safeToRetry: false,
+  },
+  'network': {
+    title: 'The network could not be reached.',
+    action: 'Check your connection and try again.',
+    safeToRetry: true,
+  },
+  'faucet': {
+    title: 'The test faucet did not pay out.',
+    action: 'Wait a moment and try again. The faucet limits how often it pays.',
+    safeToRetry: true,
+  },
+  'not-signed-in': {
+    title: 'No wallet is open.',
+    action: 'Sign in or create a wallet first.',
+    safeToRetry: false,
+  },
+  'invalid-input': {
+    title: 'Something in the request is not valid.',
+    action: 'Check the address and the amount.',
+    safeToRetry: false,
+  },
+  'unknown': {
+    title: 'Something went wrong.',
+    action: 'Try again. If it keeps happening, copy the details and report them.',
+    safeToRetry: false,
+  },
+};
+
+function classify(name: string, code: string, message: string): ErrorKind {
+  // Order matters: the most specific signals first.
+  if (/request is not allowed/i.test(message)) return 'prompt-blocked';
+  if (name === 'AbortError' || /timed out or was not allowed|operation was aborted|user cancel/i.test(message)) return 'prompt-cancelled';
+  if (name === 'NotAllowedError') return 'prompt-cancelled';
+  if (name === 'NotSupportedError' || /publickeycredential is not defined|webauthn is not supported/i.test(message)) return 'passkeys-unavailable';
+  if (name === 'UnknownError' || name === 'InvalidStateError' || name === 'ConstraintError') return 'passkey-refused';
+  if (name === 'WalletNotConnectedError' || /wallet (is )?not connected/i.test(message)) return 'not-signed-in';
+  if (/faucet|friendbot/i.test(message)) return 'faucet';
+  if (name === 'TypeError' && /fetch|network|load failed/i.test(message)) return 'network';
+  if (/networkerror|failed to fetch|network request failed|econn|enotfound|timeout/i.test(message)) return 'network';
+  if (code === 'INVALID_INPUT' || name === 'ValidationError') return 'invalid-input';
+  return 'unknown';
+}
+
+/** Explains any thrown value or failed result in plain words. Never throws. */
+export function explainError(error: unknown): ExplainedError {
+  const { name, code, message, detail } = describe(error);
+  const kind = classify(name, code, message);
+  return { kind, ...TEXT[kind], detail };
+}

@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "JAYX Wallet",
+    "slug": "jayx-wallet",
+    "version": "0.1.0",
+    "userInterfaceStyle": "automatic",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}
