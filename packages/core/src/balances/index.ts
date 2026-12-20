@@ -5,6 +5,9 @@ import type { ExplainedError } from '../errors/index.ts';
 import type { FaucetPort, LedgerPort } from '../ledger/index.ts';
 import type { TokenInfo } from '../network/index.ts';
 
+// The engine is checked without browser or Node typings, so the one timer it uses is declared here.
+declare function setTimeout(run: () => void, ms: number): unknown;
+
 export type TokenBalance = { token: TokenInfo; units: bigint };
 
 export type BalancesState = {
@@ -90,7 +93,7 @@ export function createBalances(options: BalancesOptions): Balances {
   function refresh(): Promise<void> {
     if (disposed) return Promise.resolve();
     if (!running) {
-      const current = read().finally(() => { if (running === current) running = null; });
+      const current: Promise<void> = read().finally(() => { if (running === current) running = null; });
       running = current;
     }
     return running;

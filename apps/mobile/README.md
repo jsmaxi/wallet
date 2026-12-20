@@ -25,7 +25,9 @@ The wallet app: an Expo project with the web target. Right now it can create a w
 4. Open the **Ports** tab, find port **8081** and open it in the browser. Leave the port **private**
 5. Walk through the checks below
 
-An existing cloud environment can be reused: `git pull`, then the same commands. `pnpm install` changes nothing when `pnpm-lock.yaml` is up to date.
+An existing cloud environment can be reused: `git pull`, then `pnpm install` and `pnpm web`. `pnpm install` changes nothing when `pnpm-lock.yaml` is up to date.
+
+The tests and the type check also run on GitHub for every push and pull request (`.github/workflows/ci.yml`, see the **Actions** tab). A second job checks the dependencies against known security advisories and fails on high or critical ones. In the cloud environment they are only needed when you want the answer before pushing.
 
 ## What to check
 
@@ -82,7 +84,7 @@ Then open port **8082** from the Ports tab.
   ```
 
 - **"Unable to resolve module @creit-tech/stellar-wallets-kit"**: an optional part of the smart-account kit that the app does not use. See the snippet in `spikes/expo-web/README.md`
-- **Type check**: run `pnpm typecheck` after pulling new code. It should print nothing but the two command lines. The exported build in `dist/` is left out of the check on purpose: the checker runs out of stack on a bundled file
+- **Type check**: runs on GitHub for every push. To run it by hand use `pnpm typecheck`, after `pnpm install`. It should print nothing but the two command lines. The exported build in `dist/` is left out of the check on purpose: the checker runs out of stack on a bundled file
 - **Anything else**: copy the first error from the terminal or the browser page
 
 ## Safety notes

@@ -155,6 +155,9 @@ Each ends in something that runs and a check that can fail.
 
 ## Where things run
 
+- **Checks on every push and pull request (added 2026-12-20, first run pending):** `.github/workflows/ci.yml` installs from the lockfile (`--frozen-lockfile`, install scripts blocked as everywhere), runs the engine tests and the type check for both packages. Read-only permissions, no secrets, actions pinned to a commit. Not covered there: anything that needs a browser or a passkey, and the web export
+  - Second job, **dependency audit** (`pnpm audit`, reads the lockfile, installs nothing): prints every known advisory, fails on high or critical. Also runs weekly, since advisories appear without a code change. What it reports for the current lockfile is not known until the first run
+
 | What | Where | Installs on a personal computer |
 |---|---|---|
 | Core unit tests (slices 1, 4) | Local, Node built-ins | None |

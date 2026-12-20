@@ -1,0 +1,87 @@
+# Runs on every push and pull request: install from the lockfile, engine tests, type check,
+# and a check of the dependencies against known security advisories.
+# The advisory check also runs once a week, because new advisories appear without a code change.
+# No secrets are used. The jobs can only read the repository.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Install, test, type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    steps:
+      # Actions are pinned to a commit, not a tag, so a moved tag cannot change what runs here.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      # Corepack reads the pnpm version and its checksum from package.json.
+      - name: Turn on pnpm
+        run: |
+          corepack enable
+          pnpm --version
+
+      # Fails if pnpm-lock.yaml does not match the package files. Install scripts stay blocked.
+      - name: Install from the lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Engine tests
+        run: pnpm test
+
+      - name: Type check
+        run: pnpm typecheck
+
+  # A job of its own, so a new advisory does not hide the test and type check results.
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Turn on pnpm
+        run: |
+          corepack enable
+          pnpm --version
+
+      # The audit reads pnpm-lock.yaml. Nothing is installed.
+      - name: Full report (never fails the job)
+        run: pnpm audit || true
+
+      - name: Fail on high or critical advisories
+        run: pnpm audit --audit-level high
