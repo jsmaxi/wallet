@@ -27,7 +27,7 @@ export function createSponsorFeePayer(url: string): FeePayer {
   async function check(): Promise<void> {
     let response: Response;
     try {
-      response = await fetch(`${url}/`);
+      response = await fetch(`${url}/sponsor`);
     } catch {
       throw named('SponsorUnavailable', 'The fee sponsor could not be reached.');
     }

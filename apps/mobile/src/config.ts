@@ -12,8 +12,9 @@ function sponsorUrl(): string | null {
     value = undefined;
   }
   const trimmed = (value ?? '').trim().replace(/\/+$/, '');
-  // Only a full web address counts. Anything else leaves the sponsor switched off.
-  return /^https?:\/\/[^\s/]+/.test(trimmed) ? trimmed : null;
+  // A full web address, or a path on the app's own address such as "/api".
+  // Anything else leaves the sponsor switched off.
+  return /^https?:\/\/[^\s/]+/.test(trimmed) || /^\/[\w\-/]+$/.test(trimmed) ? trimmed : null;
 }
 
 /** Address of the fee sponsor service. Null when none is set: then a test account in this browser pays. */

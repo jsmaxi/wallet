@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 to 6 done; slice 7 (fee sponsor) written and passing locally, cloud run pending, host not chosen yet** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-21: slices 0 to 6 done; slice 7 (fee sponsor) written and passing locally, host chosen (Vercel) and its entry written; the cloud run and the first deployment are pending** (see "Progress").
 
 ## Goal
 
@@ -212,9 +212,9 @@ Each ends in something that runs and a check that can fail.
   - Not checked: a scan with a phone camera or another wallet; Share (the test browser does not offer it); the type check for the new code
   - Said on the screen and worth knowing: some exchanges and older wallets cannot pay a `C…` address yet *(general knowledge)*
 
-- **Slice 7 — written 2026-12-20; passes locally; cloud run pending; host not chosen.**
+- **Slice 7 — written 2026-12-20; passes locally; cloud run and first deployment pending.**
   - New package `services/api` (`@jayx/api`): the fee sponsor. Its one dependency is the Stellar SDK at the version the app already pins, so no new package enters the lockfile
-  - Written against the web's standard request and response → the same code runs on Cloudflare Workers, on Vercel and under Node's own web server for development. The host entry file waits for decision 3
+  - Written against the web's standard request and response → the same code runs on a host and under Node's own web server for development
   - **Decision taken while building: the paying account is our own funded testnet account**, its key in the host's secret store. No third-party account or API key is needed. A hosted relayer service ([OpenZeppelin Relayer](https://docs.openzeppelin.com/relayer)) stays the option for many users at once
   - **Pays for two request kinds only:** a token `transfer` out of a wallet, and creating a wallet the way the app does. Rules modelled on the smart-account kit's reference relayer proxy ([repository](https://github.com/stellar/smart-account-kit)), stricter in places: no other wallet calls, an explicit token list, one fixed passkey verifier, no rules attached at creation
   - What a request must show: exactly one authorization, by a named address, for exactly the requested call, covering nothing further. An authorization "by the sending account" is never accepted, because the sending account is the paying account
@@ -230,6 +230,12 @@ Each ends in something that runs and a check that can fail.
     - Refused creations: the same wallet again, other wallet code, a token contract in place of code, another deployer, an address that belongs to another passkey, two signers, another verifier, a rule attached, no arguments
     - Fee limit set to 1,000 stroops: the app showed "The fee sponsor does not pay for this request", nothing was sent
     - Limit of 2 requests per caller: the third and fourth were answered "busy"
+  - **Vercel entry added 2026-12-21** (decision 3): `vercel.json` in the repository root and the function `api/sponsor.mjs`, reached at `/api/sponsor`. The app is built with the sponsor at `/api`, so both share one address and one origin
+    - Vercel compiles TypeScript itself and does not keep `.ts` file names in imports, so the function imports plain JavaScript. `services/api/build.mjs` writes it during the install step, with Node's own type removal and no extra dependency **(the import problem is deduced, not seen; the build step avoids the question)**
+    - From Vercel's documentation, read 2026-12-21: a function may export `{ fetch(request) }` ([functions reference](https://vercel.com/docs/functions/functions-api-reference)); the pinned pnpm version is used only with `ENABLE_EXPERIMENTAL_COREPACK=1` ([package managers](https://vercel.com/docs/package-managers)); the Node version follows `engines.node`, and an open range means the newest version, so the root `package.json` now names `22.x` ([Node versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)); the caller's address is in `x-forwarded-for`, which Vercel overwrites itself ([request headers](https://vercel.com/docs/headers/request-headers)); the project's own addresses come from system environment variables without the scheme ([list](https://vercel.com/docs/environment-variables/system-environment-variables))
+    - The service names no caller by default any more. Each host entry says which header to trust. Before, a header from another host was read first, which a caller could have set
+    - Status is also answered at `GET …/sponsor`, so one function address is enough. Checked locally under `/api`: status, refusals and one more real payment through the sponsor
+    - **Not checked: anything on Vercel.** The first deployment is the test of the install step, the function, and the app build there
   - **Not checked:** the development server under Node (it needs the SDK installed), the type check of the new code, whether the build setting reaches the app through the bundler, calls between two forwarded ports of the cloud environment, any real host
   - Limits of this version: one paying account, so one transaction at a time; the request counter lives in memory, per running copy; no check of the device or the app build (listed for later in `03-accounts-passkeys-sponsorship.md`, "Abuse controls")
 
@@ -267,7 +273,7 @@ Each ends in something that runs and a check that can fail.
 
 1. **Where the app is installed and built** — **decided 2026-12-20: cloud environment only**
 2. **Test stablecoin** — **decided 2026-12-20: our own token contract from the OpenZeppelin library, alongside XLM** (slice 8, above). Slices 0–5 run on XLM alone
-3. **Host for `/sponsor`** — Cloudflare Workers or Vercel; account created by the owner. **Still open (2026-12-20).** The service runs on both. Vercel can serve the app and the sponsor from one project at one fixed address, which is also what passkeys and phone testing need; Cloudflare has a shared request counter built in
+3. **Host for `/sponsor`** — **decided 2026-12-21: Vercel**, one project for the app and the sponsor at one fixed address, which is also what passkeys and phone testing need. Account and project are created by the owner
 4. **Hackathon rules and deadline** — still open; decides how far past slice 5 Core goes before Edge starts
 
 ## Open risks

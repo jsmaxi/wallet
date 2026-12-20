@@ -33,8 +33,10 @@ A refused request costs the paying account nothing. So does a request that the n
 
 | Route | Answer |
 |---|---|
-| `GET /` | Status: the network, the paying account's public address, the fee limit |
+| `GET /sponsor` | Status: the network, the paying account's public address, the fee limit. `GET /` answers the same |
 | `POST /sponsor` | Body `{ "func": "...", "auth": ["..."] }` in base64. Answers `202` with `{ "hash": "..." }`, or an error |
+
+A host may serve the service under a longer address, such as `/api/sponsor`. Any address that ends in `/sponsor` works.
 
 Errors look like `{ "error": { "code": "...", "message": "..." } }`. Codes: `not-covered`, `token-not-covered`, `wallet-code-not-covered`, `authorization-not-accepted`, `fee-too-high`, `origin-not-allowed` (all 403), `bad-request` (400 or 413), `would-fail` (422), `busy` (429 or 503), `not-accepted` (502), `sponsor-unavailable` (503).
 
@@ -65,6 +67,40 @@ It listens on port 8787. With no `SPONSOR_SECRET` it makes a throwaway test acco
 
 To use it from the app, see "Fee sponsor" in [apps/mobile/README.md](../../apps/mobile/README.md).
 
+## Deploy on Vercel
+
+One Vercel project serves the app and the sponsor from the same address. The app is the static web build. The sponsor is the function [api/sponsor.mjs](../../api/sponsor.mjs), reached at `/api/sponsor`. The project file is [vercel.json](../../vercel.json).
+
+What the build does on Vercel:
+
+1. `pnpm install --frozen-lockfile`, then `pnpm build:api`. That writes the service as plain JavaScript to `services/api/dist/`, using Node's own type removal. Nothing extra is installed for it
+2. `pnpm build:vercel`. That exports the app with the sponsor's address set to `/api`
+
+Steps, once:
+
+1. **Make the paying account.** On your own machine, with the Stellar CLI:
+
+```sh
+stellar keys generate sponsor-testnet --network testnet --fund
+stellar keys secret sponsor-testnet
+```
+
+   The second command prints the secret key. Copy it straight into Vercel in step 3. Do not paste it anywhere else.
+
+2. **Create the project.** In Vercel, import this repository as a new project. Keep the repository root as the root directory. The project file sets everything else.
+3. **Add two environment variables** in the project's settings, for all environments:
+   - `SPONSOR_SECRET`: the secret key from step 1. Mark it as sensitive
+   - `ENABLE_EXPERIMENTAL_COREPACK`: `1`. It makes Vercel use the pnpm version pinned in `package.json`
+4. **Deploy**, then check:
+   - `/api/sponsor` on the project's address shows the status, with `"network": "testnet"`
+   - the app opens at the project's address, a wallet can be created, and a payment shows "The sponsor" under "FEE PAID BY" in the review's details
+
+The function allows calls from the project's own addresses, which Vercel provides. `ALLOWED_ORIGINS` is only needed for a further address, such as a custom domain.
+
+A passkey belongs to the address it was created on. Wallets made on the project's address open only there. Use the production address for anything you want to keep, because every preview deployment has an address of its own.
+
+To stop the sponsor at once, remove `SPONSOR_SECRET` and redeploy. The function then answers that it is not set up, and the app says the sponsor is not available.
+
 ## Tests
 
 ```sh
@@ -82,11 +118,13 @@ The rules have unit tests in `src/rules.test.ts`. They need Node only.
 | `src/sponsor.ts` | The service itself: a function from a web request to a web response |
 | `src/settings.ts` | Builds the configuration from the host's settings, with the test network's values |
 | `dev-server.mjs` | Runs the service locally with Node's own web server |
+| `build.mjs` | Writes the service as plain JavaScript to `dist/`, for the host |
+| `../../api/sponsor.mjs` | The entry point on Vercel. It names the caller and the allowed origins, and hands the request to the service |
 
-The service is written against the web's standard request and response, so the same code runs on the hosts under consideration. The host entry file is added once the host is chosen.
+The service is written against the web's standard request and response, so the same code runs on the host and in the development server.
 
 ## Limits of this version
 
 - One paying account, so transactions go out one at a time. Enough for a demo, not for many users at once
-- The request limit is counted in memory, per running copy of the service. A host that runs several copies needs a shared counter
+- The request limit is counted in memory, per running copy of the service. The host may run several copies, so the limit is a brake, not a guarantee. A shared counter is needed before real use
 - No check of the device or the app build. Those belong to a later step, before any use with real funds

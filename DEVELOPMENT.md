@@ -8,7 +8,7 @@ Contribution guidelines will be added later. Until then, please open an issue be
 
 ## What you need
 
-- **Node.js 22.13 or newer.** Version 22 is what the project is developed and checked with.
+- **Node.js 22, version 22.13 or newer.** Version 22 is what the project is developed, checked and hosted with.
 - **Corepack**, which ships with Node 22. It fetches the exact pnpm version named in the root `package.json` and verifies its checksum. Do not install pnpm separately.
 - **Git.**
 - For the wallet screens: a browser with passkey support and a device with a screen lock (fingerprint, face or PIN).
@@ -37,6 +37,8 @@ All commands run from the repository root.
 | `pnpm typecheck` | Type-checks the engine, the app and the fee sponsor |
 | `pnpm web` | Starts the app's development server on port 8081 |
 | `pnpm sponsor` | Starts the fee sponsor for development on port 8787 |
+| `pnpm build:api` | Writes the fee sponsor as plain JavaScript to `services/api/dist/`. The host runs this |
+| `pnpm build:vercel` | Exports the app the way the host does, with the sponsor at `/api` |
 | `pnpm build:web` | Exports a static build of the app to `apps/mobile/dist/` |
 | `pnpm serve:web` | Serves that static build on port 8082 |
 | `pnpm audit` | Lists known security advisories for the dependencies |
@@ -68,6 +70,10 @@ The repository includes a dev container definition in [.devcontainer/](.devconta
 When the app runs in a cloud environment, open the forwarded port 8081 and keep it private.
 
 The image is pinned to a digest, so every new environment starts from the same files. It contains Node 22.23.5, and CI uses that exact version too.
+
+## Hosting
+
+The app and the fee sponsor are deployed to Vercel as one project, described by `vercel.json` in the repository root. The steps are in [services/api/README.md](services/api/README.md), section "Deploy on Vercel". The host reads the Node version from `engines` in the root `package.json`, which names version 22.
 
 ## Updating pinned versions
 

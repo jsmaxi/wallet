@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile && pnpm build:api",
+  "buildCommand": "pnpm build:vercel",
+  "outputDirectory": "apps/mobile/dist",
+  "functions": {
+    "api/sponsor.mjs": {
+      "maxDuration": 30
+    }
+  }
+}

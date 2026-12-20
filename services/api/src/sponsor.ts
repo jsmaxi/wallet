@@ -46,11 +46,9 @@ const refuse = (decision: Decision): void => {
 const textOf = (error: unknown): string => String((error as { message?: unknown } | null)?.message ?? error).slice(0, 400);
 const BUSY = /queue full|retry later|too many requests|rate limit/i;
 
-function defaultClientOf(request: Request): string {
-  const forwarded = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-real-ip')
-    ?? request.headers.get('x-forwarded-for')?.split(',')[0];
-  return forwarded?.trim() || 'unknown';
-}
+// Which header holds the caller's address, and whether a caller can forge it, differs per host.
+// So the host's entry file names the caller. Without one, all callers share a single allowance.
+const defaultClientOf = (): string => 'unknown';
 
 export function createSponsor(config: SponsorConfig): (request: Request) => Promise<Response> {
   const payer = Keypair.fromSecret(config.secret);
@@ -170,7 +168,9 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
     const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
     try {
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: headers(origin) });
-      if (request.method === 'GET' && path === '/') {
+      // The status is answered at the root and at the sponsor's own address, so that a host
+      // which serves this function under one address needs no second route.
+      if (request.method === 'GET' && (path === '/' || path.endsWith('/sponsor'))) {
         return answer(200, {
           service: 'sponsor',
           network: config.network,
@@ -179,7 +179,7 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
           maxFeeStroops: config.policy.maxFeeStroops.toString(),
         }, origin);
       }
-      if (request.method === 'POST' && path === '/sponsor') return await sponsor(request, origin);
+      if (request.method === 'POST' && path.endsWith('/sponsor')) return await sponsor(request, origin);
       throw new Stop(404, 'not-found', 'No such route.');
     } catch (error) {
       let stop: Stop;

@@ -6,11 +6,13 @@
     "test": "node --experimental-strip-types --test \"packages/*/src/**/*.test.ts\" \"services/*/src/**/*.test.ts\"",
     "web": "pnpm --filter mobile web",
     "sponsor": "pnpm --filter @jayx/api dev",
+    "build:api": "node services/api/build.mjs",
+    "build:vercel": "EXPO_PUBLIC_SPONSOR_URL=/api pnpm build:web",
     "build:web": "pnpm --filter mobile build:web",
     "serve:web": "pnpm --filter mobile serve:web",
     "typecheck": "pnpm -r typecheck"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": "22.x"
   }
 }
