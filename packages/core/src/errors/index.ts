@@ -12,6 +12,7 @@ export type ErrorKind =
   | 'wallet-not-found'    // no wallet exists at the address this passkey leads to
   | 'wallet-lookup'       // the wallet could not be looked up or confirmed right now
   | 'wallet-rejected'     // a wallet was found but it failed a safety check
+  | 'own-address'         // the recipient is the wallet that is paying
   | 'not-enough-funds'    // the wallet holds less than the payment needs
   | 'would-fail'          // the network's preview says the transaction would fail
   | 'failed-on-network'   // it was submitted and the network rejected or failed it: nothing moved
@@ -94,6 +95,11 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'It was not opened. Nothing was changed. Copy the details if you want to report this.',
     safeToRetry: false,
   },
+  'own-address': {
+    title: 'This is your own wallet\'s address.',
+    action: 'Nothing was sent. Enter the address of the wallet or account you want to pay.',
+    safeToRetry: false,
+  },
   'not-enough-funds': {
     title: 'The wallet does not hold enough for this.',
     action: 'Nothing was sent. Lower the amount or add funds.',
@@ -128,11 +134,18 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
 
 function classify(name: string, code: string, message: string): ErrorKind {
   // Order matters: the most specific signals first. Names set by the app's own adapters come first of all.
+  if (name === 'OwnAddress') return 'own-address';
   if (name === 'NotEnoughFunds') return 'not-enough-funds';
   if (name === 'SimulationFailed') return 'would-fail';
   if (name === 'TransactionFailed') return 'failed-on-network';
   if (name === 'OutcomeUnknown') return 'not-confirmed';
-  if (/request is not allowed/i.test(message)) return 'prompt-blocked';
+  // The app's passkey adapter tells a closed prompt from a refused one. Its wording survives
+  // even when a library wraps the error and changes the name.
+  if (name === 'PromptBlocked' || /prompt was refused by the browser/i.test(message)) return 'prompt-blocked';
+  if (name === 'PromptCancelled' || /device prompt was closed/i.test(message)) return 'prompt-cancelled';
+  // Without that help: one browser's refusal has its own wording. Its message for a closed prompt
+  // also contains "request is not allowed", so only the exact refusal text counts here.
+  if (/CredentialsContainer request is not allowed/i.test(message)) return 'prompt-blocked';
   if (name === 'AbortError' || /timed out or was not allowed|operation was aborted|user cancel/i.test(message)) return 'prompt-cancelled';
   if (name === 'NotAllowedError') return 'prompt-cancelled';
   if (name === 'NotSupportedError' || /publickeycredential is not defined|webauthn is not supported/i.test(message)) return 'passkeys-unavailable';

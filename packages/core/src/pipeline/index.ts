@@ -138,7 +138,7 @@ export function createPipeline(options: PipelineOptions): Pipeline {
     try {
       const to = parseAddress(intent.to);
       if (!to.ok) throw named('ValidationError', 'The recipient is not a valid address.');
-      if (sameAddress(intent.to, wallet)) throw named('ValidationError', 'The recipient is this wallet\'s own address.');
+      if (sameAddress(intent.to, wallet)) throw named('OwnAddress', 'The recipient is this wallet\'s own address.');
       if (typeof intent.units !== 'bigint' || intent.units <= 0n) throw named('ValidationError', 'The amount must be more than zero.');
 
       const balance = await ledger.balance(intent.token, wallet);

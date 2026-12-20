@@ -46,6 +46,7 @@ The tests and the type check also run on GitHub for every push and pull request 
 13. **Close the prompt on purpose.** Prepare again, press Confirm and close the device prompt. The page says nothing was sent and gets ready again. Confirm once more and let it through
 14. **Balance.** Back on Home the balance is lower by exactly what you sent. The wallet paid no fee
 15. **A wrong recipient.** Paste the XLM token's own address, `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`. The review says STOP and Confirm stays off
+16. **Your own address.** Paste the address of the wallet you are signed in to. The page says it is your own wallet's address and nothing is prepared
 
 If a step fails, press **Details** in the message and copy the text.
 

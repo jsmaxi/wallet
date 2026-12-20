@@ -1,6 +1,6 @@
 {
   "name": "wallet",
-  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm@sha256:48796309693b0f696394668b323afb5fb0b6907d31e20e1f8db19488659d4f65",
   "containerEnv": {
     "EXPO_NO_TELEMETRY": "1",
     "DO_NOT_TRACK": "1",

@@ -66,6 +66,18 @@ The repository includes a dev container definition in [.devcontainer/](.devconta
 
 When the app runs in a cloud environment, open the forwarded port 8081 and keep it private.
 
+The image is pinned to a digest, so every new environment starts from the same files. It contains Node 22.23.5, and CI uses that exact version too.
+
+## Updating pinned versions
+
+Pinned things do not update themselves. That is the point, and it means updates are a deliberate change:
+
+- **Dev container image:** look up the current digest of the `22-bookworm` tag and replace the part after `@` in `.devcontainer/devcontainer.json`. Rebuild the container afterwards.
+- **Node in CI:** set `NODE_VERSION` in `.github/workflows/ci.yml` to the Node version inside the new image (`node --version` in the rebuilt container).
+- **GitHub actions:** replace the commit after `@` in the workflow and keep the version comment next to it in step.
+- **pnpm:** change `packageManager` in the root `package.json`, version and checksum together.
+- **Dependencies:** change the exact version in the `package.json`, run `pnpm install`, read the lockfile diff and commit both files together.
+
 ## Checks on every push
 
 GitHub Actions runs two jobs for every push to `main` and every pull request, defined in [.github/workflows/ci.yml](.github/workflows/ci.yml):

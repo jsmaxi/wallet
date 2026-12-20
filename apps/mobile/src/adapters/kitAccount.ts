@@ -28,6 +28,9 @@ function fromBase64Url(text: string): Uint8Array {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
+/** A passkey request that fails faster than this was refused by the browser. No person closes a device prompt that quickly. */
+const REFUSED_WITHIN_MS = 400;
+
 // The library lets an app supply the two functions that talk to the device's passkey prompt.
 type PasskeyFunctions = NonNullable<ConstructorParameters<typeof SmartAccountKit>[0]['webAuthn']>;
 type PasskeyRequest = Parameters<PasskeyFunctions['startAuthentication']>[0];
@@ -66,11 +69,31 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   type Held = { request: PasskeyRequest; resolve: (answer: PasskeyAnswer | PromiseLike<PasskeyAnswer>) => void; reject: (reason: unknown) => void };
   let catcher: ((held: Held) => void) | null = null;
   let lastRequestAt: number | null = null;
+  // Browsers report "the person closed the prompt" and "the browser refused to open it" with the
+  // same error, and in some browsers with the same words. They differ in time: a refusal comes back
+  // at once, while closing a prompt takes a person a moment. The error is renamed here so that the
+  // right explanation is shown. The original text is kept. (Whether the page has focus is not used:
+  // that answer is wrong too often, for example while another panel of the browser is active.)
+  async function watched<T>(ask: () => Promise<T>): Promise<T> {
+    const askedAt = globalThis.performance.now();
+    try {
+      return await ask(); // ask() runs at once, before anything is awaited
+    } catch (error) {
+      const failure = error as { name?: unknown; message?: unknown } | null;
+      if (failure?.name !== 'NotAllowedError') throw error;
+      const refused = globalThis.performance.now() - askedAt < REFUSED_WITHIN_MS;
+      throw Object.assign(
+        new Error(`${refused ? 'The device prompt was refused by the browser' : 'The device prompt was closed'}: ${String(failure.message ?? '')}`),
+        { name: refused ? 'PromptBlocked' : 'PromptCancelled', cause: error },
+      );
+    }
+  }
+
   const passkeyFunctions: PasskeyFunctions = {
-    startRegistration: (request) => startRegistration(request),
+    startRegistration: (request) => watched(() => startRegistration(request)),
     startAuthentication: (request) => {
       const caught = catcher;
-      if (!caught) return startAuthentication(request);
+      if (!caught) return watched(() => startAuthentication(request));
       catcher = null;
       return new Promise<PasskeyAnswer>((resolve, reject) => { caught({ request, resolve, reject }); });
     },
@@ -172,7 +195,7 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
           used = true;
           // No await before this line. The browser gets the passkey request inside the press.
           lastRequestAt = globalThis.performance.now();
-          waiting.resolve(startAuthentication(waiting.request));
+          waiting.resolve(watched(() => startAuthentication(waiting.request)));
           return signing.then(() => undefined);
         },
         cancel() {

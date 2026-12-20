@@ -88,6 +88,7 @@ test('detail is capped', () => {
 
 test('named failures from the payment path are told apart', () => {
   const kind = (name: string) => explainError(Object.assign(new Error('x'), { name })).kind;
+  assert.equal(kind('OwnAddress'), 'own-address');
   assert.equal(kind('NotEnoughFunds'), 'not-enough-funds');
   assert.equal(kind('SimulationFailed'), 'would-fail');
   assert.equal(kind('TransactionFailed'), 'failed-on-network');
@@ -98,8 +99,20 @@ test('only an unconfirmed transaction is described as possibly still going throu
   const unconfirmed = explainError(Object.assign(new Error('x'), { name: 'OutcomeUnknown' }));
   assert.equal(unconfirmed.safeToRetry, false);
   assert.match(unconfirmed.action, /may still go through/);
-  for (const name of ['NotEnoughFunds', 'SimulationFailed']) {
+  for (const name of ['OwnAddress', 'NotEnoughFunds', 'SimulationFailed']) {
     assert.match(explainError(Object.assign(new Error('x'), { name })).action, /Nothing was sent/);
   }
   assert.match(explainError(Object.assign(new Error('x'), { name: 'TransactionFailed' })).action, /Nothing was moved/);
+});
+
+test('a closed prompt and a refused prompt are told apart, also when their browser wording is the same', () => {
+  const wording = 'The request is not allowed by the user agent or the platform in the current context, possibly because the user denied permission.';
+  // As the browser reports it, with nothing else to go on: treated as closed, which is the common case.
+  assert.equal(explainError(named('NotAllowedError', wording)).kind, 'prompt-cancelled');
+  // As renamed by the app's passkey adapter.
+  assert.equal(explainError(named('PromptCancelled', `The device prompt was closed: ${wording}`)).kind, 'prompt-cancelled');
+  assert.equal(explainError(named('PromptBlocked', `The device prompt was refused by the browser: ${wording}`)).kind, 'prompt-blocked');
+  // A library that wraps the error keeps the wording but not the name.
+  assert.equal(explainError(named('SmartAccountError', `The device prompt was closed: ${wording}`, 5002)).kind, 'prompt-cancelled');
+  assert.equal(explainError(named('SmartAccountError', `The device prompt was refused by the browser: ${wording}`, 5002)).kind, 'prompt-blocked');
 });

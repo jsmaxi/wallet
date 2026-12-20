@@ -189,7 +189,6 @@ test('asking for more than the balance fails before the network is asked to prev
 test('bad requests are refused without touching the network', async () => {
   const bad: TransferIntent[] = [
     { token: XLM, to: 'not an address', units: UNITS },
-    { token: XLM, to: WALLET, units: UNITS },
     { token: XLM, to: ACCOUNT, units: 0n },
     { token: XLM, to: ACCOUNT, units: -1n },
   ];
@@ -198,6 +197,17 @@ test('bad requests are refused without touching the network', async () => {
     await pipeline.prepare(intent);
     assert.equal(pipeline.getState().phase, 'failed', intent.to);
     assert.equal(pipeline.getState().error?.kind, 'invalid-input');
+    assert.deepEqual(log, []);
+  }
+});
+
+test('paying the wallet\'s own address is refused with its own explanation', async () => {
+  for (const to of [WALLET, ` ${WALLET.toLowerCase()} `]) {
+    const { pipeline, log } = setup();
+    await pipeline.prepare({ token: XLM, to, units: UNITS });
+    assert.equal(pipeline.getState().phase, 'failed');
+    assert.equal(pipeline.getState().error?.kind, 'own-address');
+    assert.match(pipeline.getState().error?.title ?? '', /your own wallet/);
     assert.deepEqual(log, []);
   }
 });

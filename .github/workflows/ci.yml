@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+# One exact Node version for every job. It is the version inside the dev container image
+# (.devcontainer/devcontainer.json). Change both together.
+env:
+  NODE_VERSION: '22.23.5'
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -36,7 +41,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
       # Corepack reads the pnpm version and its checksum from package.json.
@@ -71,7 +76,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
       - name: Turn on pnpm
