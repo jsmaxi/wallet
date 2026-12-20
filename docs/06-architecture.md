@@ -92,7 +92,7 @@ Proposed 2026-12-20. Nothing here is built or installed yet. Items marked **DECI
 - Why: native passkeys, Keychain/Keystore, biometrics, QR, NFC and push are first-class; the whole Stellar surface is TypeScript-first (stellar-sdk, smart-account-kit, Wallets Kit, Soroswap/Blend/Reflector clients); Varial, Phantom and Rainbow ship on it, so hard problems have public prior art
 - Rejected: PWA + Capacitor/Tauri (passkeys in WebViews are fragile, storage not hardware-backed) · Flutter (cannot reuse the TS kits, single-vendor Stellar SDK) · fully native (best security, too costly for a small team + separate web app)
 - Risks: fast Expo cadence; polyfill ordering for stellar-sdk on Hermes; large npm tree; web build has weaker key storage than native; react-native-passkeys is 0.x from one maintainer
-- **Hackathon build (2026-12-20):** the same Expo project, web target first, demoed in a phone browser; plain web app as fallback if the day-one spike fails. `packages/core` stays framework-free either way. Details in `09-hackathon-plan.md`; this does not settle the production stack
+- **Hackathon build (2026-12-20):** the same Expo project, web target first, demoed in a phone browser. The spike passed (kit + `stellar-sdk` bundle and run under Expo web with a real passkey), so the plain-web fallback is not needed. `packages/core` stays framework-free either way. Details in `09-hackathon-plan.md`; this does not settle the production stack
 
 ### Stack questions answered (2026-12-20; platform facts from general knowledge, not re-verified today)
 

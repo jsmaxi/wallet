@@ -77,7 +77,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 ## Platform for the hackathon
 
 - **Demo on the web, phone-sized.** The smart-account kit is written for browsers; passkeys work in any modern mobile browser over HTTPS; judges open a link, nothing to install
-- **Build it as the Expo app with the web target first** (same project later produces Android / iOS) — *if* a one-day spike passes: kit + `stellar-sdk` bundle and a passkey → smart account → sponsored transfer work under Expo web **(unverified)**
+- **Build it as the Expo app with the web target first** (same project later produces Android / iOS) — *if* a one-day spike passes: kit + `stellar-sdk` bundle and a passkey → smart account → sponsored transfer work under Expo web → **passed 2026-12-20** (see "Step C")
 - **Fallback, decided on day one, not day five:** if the spike is not green within a day, build the UI as a plain web app (Vite + React + TypeScript). `packages/core` (pipeline, decoder, addresses) is framework-free either way and moves into the native app unchanged; only screens would be redone later
 - This does **not** settle the production stack (`07-roadmap.md`, decision 1) — it only picks the fastest honest demo
 - Passkeys need HTTPS (or `localhost` on the dev machine). To test on a phone, deploy to a real HTTPS host early; that host name becomes the (throwaway) passkey domain
@@ -155,7 +155,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
   - **Fee, more data:** a second transfer from the same wallet cost the fee payer ~0.0013 XLM, against ~0.153 XLM for the first (three first transfers measured, one second transfer) → the first transfer carries a one-time cost **(cause unverified — likely first-use storage)**. Budget sponsorship per new wallet and per transfer separately
   - → **Step B is done: passkey → smart account → fee-paid transfer works on testnet with a real device passkey, with no code installed locally and no contract of our own.** Still open from this step: a real relayer instead of the throwaway fee payer; the cost per sponsored transfer
 
-### Step C — the same flow under Expo web (prepared 2026-12-20, not yet run)
+### Step C — the same flow under Expo web (2026-12-20: passed)
 
 - Question: does the flow still work when the kit is bundled by Expo (Metro) and drawn with React Native components on the web? Decides Expo-web vs plain web app
 - Project: `spikes/expo-web/` — Expo SDK 58.1.4, React 19.3.0, React Native 0.88.2, react-native-web 0.21.4, kit 0.11.1, stellar-sdk 17.5.0, all fixed at the top level; one screen (`App.tsx`) with the four steps, a verdict and a report. Steps to run are in its `README.md`
@@ -163,6 +163,13 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 - Written without installing anything, so **the bundling itself is untested** — that is the point of the run. Checked beforehand: config files parse; the screen's code runs end to end on testnet in a browser harness (react-native-web and the libraries from a CDN, simulated passkey), including the cancelled-prompt path and a phone-width layout
 - Known risks, with the first thing to try in the README: the kit's optional wallet-adapter import (inside a `try`, so Metro should skip it **(unverified)**); the dev server behind the Codespace's forwarded address (fallback: export the static build and serve it)
 - The page reports which addresses it loaded code from → a real Expo build must show only its own
+- **Run in a Codespace with a real device passkey (Firefox on Windows, Windows Hello, 2026-12-20): all four steps pass.** Verdict "Works under Expo web"
+  - Expo's bundler (Metro) accepted the kit and `stellar-sdk`; no bundler error was reported, and the page shows "All code came from this address" → nothing from a CDN
+  - Passkey created and used on the Codespace's forwarded HTTPS address, through the dev server on port 8081 → passkeys are not limited to `localhost`; the fallback (static export) was not needed
+  - Wallet created at no cost to itself; 1 XLM sent; the fee payer paid ~0.153 XLM for this first transfer, matching step B
+  - Not established: whether the exported static build behaves the same; other browsers; any phone
+- → **Stack for the hackathon build is settled: the Expo project with the web target.** The plain-web fallback is not needed. This still does not settle the production stack (`07-roadmap.md`, decision 1)
+- → **Step 1 of the work order (the spike) is complete.** Next: step 2, Core
 - Residual risk: a Codespace can write to the repo it was opened from → install scripts are blocked (`.npmrc`), do not push from it unread, delete it after the test. No lockfile yet → deeper dependencies float
 
 ### Soroban contracts
