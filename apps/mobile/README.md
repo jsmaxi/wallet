@@ -76,7 +76,7 @@ Then open port **8082** from the Ports tab.
   ```
 
 - **"Unable to resolve module @creit-tech/stellar-wallets-kit"**: an optional part of the smart-account kit that the app does not use. See the snippet in `spikes/expo-web/README.md`
-- **Type check**: run `pnpm typecheck` after pulling new code. It should print nothing but the two command lines
+- **Type check**: run `pnpm typecheck` after pulling new code. It should print nothing but the two command lines. The exported build in `dist/` is left out of the check on purpose: the checker runs out of stack on a bundled file
 - **Anything else**: copy the first error from the terminal or the browser page
 
 ## Safety notes
