@@ -103,13 +103,15 @@ export function Progress({ children }: { children: ReactNode }) {
 export function Field(props: {
   label: string; value: string; onChangeText: (text: string) => void;
   placeholder?: string; tall?: boolean; decimal?: boolean; big?: boolean; disabled?: boolean;
+  /** Put the cursor here when the field appears. */
+  autoFocus?: boolean;
 }) {
   return (
     <View>
       <Text style={styles.fieldLabel}>{props.label}</Text>
       <TextInput
         style={[styles.field, props.tall ? styles.fieldTall : null, props.big ? styles.fieldBig : null, props.disabled ? styles.fieldOff : null]}
-        value={props.value} onChangeText={props.onChangeText} editable={!props.disabled}
+        value={props.value} onChangeText={props.onChangeText} editable={!props.disabled} autoFocus={props.autoFocus}
         placeholder={props.placeholder} placeholderTextColor={colors.dim} accessibilityLabel={props.label}
         autoCapitalize={props.decimal ? 'none' : 'characters'} autoCorrect={false} spellCheck={false}
         inputMode={props.decimal ? 'decimal' : 'text'} multiline={props.tall}

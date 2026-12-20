@@ -18,7 +18,7 @@ const RECIPIENT: Record<RecipientKind, string> = {
   'account': 'An existing account',
   'missing-account': 'An account that does not exist yet',
   'memo-account': 'An account that needs a memo with every payment',
-  'wallet': 'A smart wallet of the kind this app creates',
+  'wallet': 'An existing smart wallet, the same kind as yours',
   'token': 'A token contract',
   'contract': 'A contract the wallet does not recognise',
   'missing-contract': 'A contract address with nothing at it yet',
@@ -167,7 +167,7 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
         <Card>
           <Row label="TO">{recipient.ok ? truncateMiddle(recipient.address, 6, 6) : ''}</Row>
           <TextButton label="Change the recipient" onPress={() => setStep('recipient')} />
-          <Field label={`Amount in ${token.symbol}`} value={amount} onChangeText={setAmount} placeholder="0" decimal big />
+          <Field key="amount" label={`Amount in ${token.symbol}`} value={amount} onChangeText={setAmount} placeholder="0" decimal big autoFocus />
           <Hint>
             {held === null
               ? (funds.error ? 'The balance could not be read. The amount is checked again in the next step.' : 'Reading the balance.')
@@ -215,12 +215,15 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
       <Title>{state.phase === 'failed' ? 'Not sent' : 'Review'}</Title>
       {state.phase === 'failed' ? null : <Hint>Step 3 of 3. Check it, then confirm with your passkey.</Hint>}
 
-      {state.error ? <ErrorNotice error={state.error} /> : null}
-      {state.refreshed ? <Notice>The review was out of date and has been prepared again. Check it and confirm once more.</Notice> : null}
+      {state.phase === 'failed' && state.error ? <ErrorNotice error={state.error} /> : null}
 
       {state.phase === 'preparing' || state.phase === 'idle' ? (
         <Card>
-          <Progress>Asking the network what this payment would do. This takes a few seconds.</Progress>
+          {/* After a closed or refused prompt the payment is prepared again. Say why, right here. */}
+          {state.error ? <ErrorNotice error={state.error} /> : null}
+          <Progress>
+            {state.error ? 'Getting the payment ready again. This takes a few seconds.' : 'Asking the network what this payment would do. This takes a few seconds.'}
+          </Progress>
         </Card>
       ) : null}
 
@@ -278,6 +281,9 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
           {prepared.risks.map((risk) => <RiskNote key={risk.code} risk={risk} />)}
 
           <Card>
+            {/* Messages about the last attempt sit next to the button, where the person is looking. */}
+            {state.error ? <ErrorNotice error={state.error} /> : null}
+            {state.refreshed ? <Notice>The review was out of date and has been prepared again. Check it and confirm once more.</Notice> : null}
             {prepared.blocked ? (
               <Hint>This payment cannot be confirmed. Change it or go back.</Hint>
             ) : (
