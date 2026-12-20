@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 to 4 done; slice 5 (Send) written and passing with a simulated passkey, cloud run pending** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 to 5 done; slice 6 (Receive) written, the code reads back correctly with an independent reader, scan with a real device pending** (see "Progress").
 
 ## Goal
 
@@ -51,6 +51,7 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 | `pipeline` | Intent → **Prepared** → Signed → Submitted; state machine with plain states; defines the `TransferPort` the app implements | `ledger`, `fees` interfaces, `decode`, `risk`, `errors` |
 | `decode` | The network's preview, as plain data → "You send / To / what the passkey approves"; anything it cannot tie to the payment is listed as **unverified** | nothing (the SDK adapter turns the preview into plain data) |
 | `send` | Checks for what a person types: recipient (valid, not the wallet itself) and amount (form, above zero, within the balance) | `address`, `amount` |
+| `qr` | Text → QR code modules → SVG drawing. Versions 1 to 6, level M | nothing |
 | `risk` | Rules → `info` / `caution` / `block` (first set below) | nothing |
 | `errors` | Kit, RPC and passkey errors → what happened + what to do; codes one level down | nothing |
 | `ledger` (interface) | Balances, latest ledger, simulate, submit status | implemented with the Stellar SDK |
@@ -83,7 +84,7 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 | `@stellar/stellar-sdk`, `smart-account-kit` | Chain access, smart account | As in step C |
 | `@simplewebauthn/browser` | Pass the kit's own device-prompt functions through, so that a prepared signature can be held until Confirm (slice 4) | Approved 2026-12-20. Same version the kit already depends on, so nothing new is downloaded |
 | `expo-router` | Screens, back button and addresses on the web | Expo's standard router **(version to pick at install)** |
-| A QR generator | Receive | Smallest maintained option, or own code — choose in slice 6 |
+| A QR generator | Receive | **Chosen in slice 6: own code in `packages/core`, no dependency** |
 | TypeScript | Type checks | Dev only |
 
 - No state library, no data-fetching library, no UI kit, no styling library in this step: React state plus one small store written by hand
@@ -177,7 +178,7 @@ Each ends in something that runs and a check that can fail.
   - Not checked: a real passkey; a real payment to a wallet (`C…`) or to a missing account; the type check for the new code; the not-confirmed path against the real network; the 90-second refresh in the browser (unit-tested)
   - A payment to an account that does not exist previewed without error. Whether it really goes through is for slice 5
 
-- **Slice 5 — written 2026-12-20; passes locally with a simulated passkey on testnet; run in the cloud environment pending.**
+- **Slice 5 — done 2026-12-20. Passed with a real passkey in the cloud environment (checks 11 to 20):** payments to an existing account and to a second smart wallet, a prompt closed on purpose, an account that does not exist (too small refused, 1.5 XLM opened it after the tick), the token address stopped, own address and a secret key refused, the whole balance cautioned, a narrow window. Three things from that run were changed: the closed-prompt message now sits next to Confirm, the smart wallet line was reworded, the amount field takes the cursor. Before that it passed locally with a simulated passkey on testnet
   - Screen `Send` replaces the payment test screen (removed): recipient → amount → review → passkey → result. Home shows Send once the wallet holds something
   - Engine: new module `send` (form checks), recipient kind "needs a memo", error kinds for "account not opened" and "network busy". 125 unit tests pass (115 before)
   - **Recipient step:** paste button (asks the browser for the clipboard only on a press), validation with the engine's messages, the address shown in groups of four, a short list of addresses paid before from this browser
@@ -195,6 +196,21 @@ Each ends in something that runs and a check that can fail.
   - A submitted payment with no confirmation says that it may still go through and links to the wallet on the explorer
   - Checked in the harness on testnet: payments to an existing account, to a smart wallet of ours (the explorer showed the 3 XLM there) and to a missing account (1.5 XLM opened it, 0.5 XLM was refused with the right message); a closed prompt and a refused prompt each sent nothing and the next Confirm went through; memo account, token address, unknown contract and empty contract address each gave the expected level; first-payment note gone on the second payment; busy answers simulated, once (retried unnoticed) and many (message, then Try again worked); phone width with no sideways scroll and all targets at least 44 px. Press to passkey request 0.9 to 1.4 ms
   - Not checked: a real passkey; the type check for the new code; a real lost-focus refusal (simulated only); the paste button's clipboard permission in a real browser; a phone
+
+- **Slice 6 — written 2026-12-20; passes locally; a scan with a real device in the cloud run is pending.**
+  - Screen `Receive`: QR code, the address shortened and in groups of four, Copy address with a confirmation that names the start and the end, Share address where the browser offers it, notes on what the address is
+  - Home: Send and Receive sit together. The copy button moved to Receive. Home keeps the explorer link and Sign out in one "Wallet" card
+  - **Decision: our own QR encoder, no dependency** (`packages/core/src/qr`, about 250 lines). Versions 1 to 6, error-correction level M, alphanumeric or byte mode ([ISO/IEC 18004](https://www.iso.org/standard/62021.html)). An address is 56 upper-case characters → version 3, 29 modules a side, in the compact alphanumeric mode
+  - **The code holds the plain address and nothing else.** No payment link: plain addresses are what wallets scan most widely. A payment-request link ([SEP-7](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0007.md)) can be added later **(whether other wallets accept a `C…` address from a scan is unverified)**
+  - **Decided 2026-12-20: no logo inside the code for now. It is left for the brand step** (work-order step 4). What it needs then: the next error-correction level up (about 25 percent recoverable, 33 modules a side for an address), the symbol alone at about a fifth of the code's width on a white patch, and a fresh read-back with the logo in place by the independent reader and a real phone
+  - Drawn as one SVG image made by the engine, black on white with the four-module light border, edges kept crisp. A first version built from many small views showed hairlines between rows at some zoom levels and was dropped
+  - The image is passed as base64. The app framework's image component re-encodes the other common form of an SVG address, which gave a blank square
+  - A native build cannot show an SVG this way → it will need a drawing library or the views approach (noted in the component)
+  - 136 unit tests pass (125 before). The QR tests include the textbook example ("HELLO WORLD", data and error-correction codewords), the published format-bit table, and a reader written for the tests that takes the modules apart again: format bits, mask, block order, error correction, text
+  - **Independent check:** a separate open-source QR reader, loaded in the test harness only, read the code exactly as the page shows it back to the wallet's address, at the shown size and scaled down to 111 px
+  - Checked in the harness: Receive opens from Home and returns, Copy puts the exact address on the clipboard, the code fits at 320, 375 and desktop widths with no sideways scroll, all targets at least 44 px
+  - Not checked: a scan with a phone camera or another wallet; Share (the test browser does not offer it); the type check for the new code
+  - Said on the screen and worth knowing: some exchanges and older wallets cannot pay a `C…` address yet *(general knowledge)*
 
 ## Where things run
 

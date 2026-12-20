@@ -51,6 +51,9 @@ The tests and the type check also run on GitHub for every push and pull request 
 18. **Your own address and a secret key.** Paste the address of the wallet you are signed in to: the page says so and Continue stays off. Paste any text starting with `S` that is a secret key of a throwaway test account: the field is emptied and a warning appears
 19. **The whole balance.** On the amount step press "Use the whole balance" and Review. The review shows a caution that nothing will be left. You do not need to confirm it
 20. **On a phone-sized window.** Make the browser window narrow or use a phone. Nothing should need sideways scrolling
+21. **Receive.** On Home press Receive. A QR code and your address appear. Press "Copy address" and paste it somewhere: it is the same address
+22. **Scan the code.** Point a phone camera or any QR reader at the code. It should read the same address, 56 characters starting with `C`
+23. **Pay the scanned address.** If you have a second wallet or the Stellar CLI at hand, send test XLM to the address you scanned and check that the balance on Home goes up
 
 If a step fails, press **Details** in the message and copy the text.
 
@@ -59,6 +62,7 @@ Good to know:
 - A passkey belongs to the site address it was made on. A new cloud environment has a new address, so wallets made on the old one do not show up there
 - The public faucet cannot pay a wallet directly. The page makes a throwaway account, lets the faucet fund it and passes 1,000 test XLM on. Its key is not kept
 - Send moves real test XLM. It has no value
+- The QR code holds the plain address and nothing else. The app draws it itself, with no QR library
 - An account address (`G`) that nobody has used does not exist yet. A first payment of at least 1 XLM opens it
 - An account that asks for a memo with every payment, as exchanges do, is refused for now. The wallet cannot add a memo yet
 - The public test network sometimes answers that it is busy. The app tries again by itself and says so if that does not help

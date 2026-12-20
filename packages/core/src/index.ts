@@ -30,6 +30,9 @@ export type { Risk, RiskLevel, RiskInput } from './risk/index.ts';
 export { checkRecipient, checkAmount, wholeBalanceText } from './send/index.ts';
 export type { RecipientCheck, AmountCheck } from './send/index.ts';
 
+export { encodeQr, qrSvg, QR_QUIET_ZONE } from './qr/index.ts';
+export type { QrCode } from './qr/index.ts';
+
 export { createPipeline } from './pipeline/index.ts';
 export type {
   Pipeline, PipelineState, PipelinePhase, PipelineOptions, Prepared, PreparedTransfer, RecipientKind, TransferIntent, TransferPort,

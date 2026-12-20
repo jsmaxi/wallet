@@ -92,3 +92,4 @@ Honest limits:
 - Trademark / name check before mainnet (`08-open-topics.md`)
 - PNG and store assets, splash screen, motion (the two birds sliding in is a natural loading animation)
 - Semantic colours, spacing scale and components → design system for `packages/ui`
+- Symbol in the centre of the Receive QR code: decided 2026-12-20 to do it in the brand step, not before. Needs a higher error-correction level and a fresh scan test (`12-core-plan.md`, slice 6)

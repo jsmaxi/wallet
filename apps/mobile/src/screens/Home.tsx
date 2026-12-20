@@ -1,31 +1,19 @@
 // Signed in: the balance, test funds, the wallet's address and the way out.
-import { useState } from 'react';
 import { Linking } from 'react-native';
-import { TESTNET, explorerLink, formatUnits, inGroups, truncateMiddle } from '@jayx/core';
+import { TESTNET, explorerLink, formatUnits, truncateMiddle } from '@jayx/core';
 import type { SessionState, Wallet } from '@jayx/core';
 import { TEST_FUNDS_XLM, session } from '../wallet';
 import { useBalances } from '../useBalances';
-import { Amount, Button, Card, ErrorNotice, Heading, Hint, Mono, Notice, Placeholder, Progress, Screen, Title } from '../ui';
+import { Amount, Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Progress, Screen, Title } from '../ui';
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-export function Home({ state, wallet, onSend }: { state: SessionState; wallet: Wallet; onSend: () => void }) {
-  const [note, setNote] = useState('');
-
+export function Home({ state, wallet, onSend, onReceive }: { state: SessionState; wallet: Wallet; onSend: () => void; onReceive: () => void }) {
   const { balances, funds } = useBalances(wallet.address);
 
   const main = funds.items[0];
   const empty = funds.status === 'ready' && funds.items.every((item) => item.units === 0n);
   const fundingBusy = funds.funding !== 'idle';
-
-  async function copyAddress() {
-    try {
-      await (globalThis as any).navigator.clipboard.writeText(wallet.address);
-      setNote('Address copied.');
-    } catch {
-      setNote('Could not copy. Select the address and copy it by hand.');
-    }
-  }
 
   return (
     <Screen>
@@ -49,13 +37,14 @@ export function Home({ state, wallet, onSend }: { state: SessionState; wallet: W
         </Notice>
       ) : null}
 
-      {!empty ? (
-        <Card>
-          <Heading>Send</Heading>
-          <Hint>Pay a Stellar address. You review the payment before your passkey confirms it. The network fee is paid for you.</Hint>
-          <Button label="Send" kind="primary" disabled={funds.status !== 'ready'} onPress={onSend} />
-        </Card>
-      ) : null}
+      <Card>
+        <Heading>{empty ? 'Receive' : 'Send and receive'}</Heading>
+        <Hint>
+          {empty ? '' : 'You review every payment before your passkey confirms it. The network fee is paid for you. '}Receive shows your address as a QR code.
+        </Hint>
+        {!empty ? <Button label="Send" kind="primary" disabled={funds.status !== 'ready'} onPress={onSend} /> : null}
+        <Button label="Receive" onPress={onReceive} />
+      </Card>
 
       <Card>
         <Heading>{empty ? 'This wallet is empty' : 'Test funds'}</Heading>
@@ -73,18 +62,10 @@ export function Home({ state, wallet, onSend }: { state: SessionState; wallet: W
       </Card>
 
       <Card>
-        <Heading>Your address</Heading>
-        <Hint>Wallet {truncateMiddle(wallet.address)}. A smart-account address on the Stellar test network. Do not send real funds to it.</Hint>
-        <Mono>{inGroups(wallet.address).join(' ')}</Mono>
-        <Button label="Copy address" onPress={() => void copyAddress()} />
-        <Button label="View on the explorer" kind="quiet" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))} />
-        {note ? <Hint>{note}</Hint> : null}
-      </Card>
-
-      <Card>
-        <Heading>Sign out</Heading>
-        <Hint>This closes the wallet on this browser. The wallet and its passkey stay. Sign in again with the same passkey.</Hint>
-        <Button label="Sign out" disabled={state.busy !== null} busy={state.busy === 'signing-out'} onPress={() => void session.signOut()} />
+        <Heading>Wallet</Heading>
+        <Hint>Wallet {truncateMiddle(wallet.address)}. A smart wallet on the Stellar test network. Signing out closes it on this browser. The wallet and its passkey stay, and the same passkey signs you in again.</Hint>
+        <Button label="View on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))} />
+        <Button label="Sign out" kind="quiet" disabled={state.busy !== null} busy={state.busy === 'signing-out'} onPress={() => void session.signOut()} />
       </Card>
     </Screen>
   );
