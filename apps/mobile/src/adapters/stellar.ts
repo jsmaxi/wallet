@@ -1,7 +1,8 @@
 // The one file in the app that talks to the Stellar SDK directly.
 // Test network only: every address and passphrase comes from the engine's network settings.
 import {
-  Address, BASE_FEE, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder, hash, rpc, scValToNative, xdr,
+  Account, Address, BASE_FEE, Contract, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder,
+  hash, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { TESTNET } from '@jayx/core';
 import type { HostCall, Submitted } from '@jayx/core';
@@ -28,10 +29,34 @@ export async function accountExists(address: string): Promise<boolean> {
   }
 }
 
-/** Asks the test network's faucet to create and fund an account. */
+/** Asks the test network's faucet to create and fund an account, and waits until the network shows it. */
 export async function fundFromFaucet(address: string): Promise<void> {
   const response = await fetch(`${TESTNET.friendbotUrl}/?addr=${encodeURIComponent(address)}`);
   if (!response.ok) throw new Error(`The test faucet answered ${response.status}.`);
+  // The faucet answers as soon as it has submitted. The account can take a ledger or two to appear.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (await accountExists(address)) return;
+    await new Promise((resolve) => { setTimeout(resolve, 1000); });
+  }
+  throw new Error('The test faucet answered, but the funded account did not appear.');
+}
+
+/** Signs a prepared transaction, submits it and waits until it is final. */
+async function signAndWait(transaction: Parameters<rpc.Server['sendTransaction']>[0], signer: Keypair): Promise<Submitted> {
+  transaction.sign(signer);
+  const sent = await rpcServer().sendTransaction(transaction);
+  if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
+    throw new Error(`The network did not accept the transaction (${sent.status}).`);
+  }
+  const done = await rpcServer().pollTransaction(sent.hash, { attempts: 40 });
+  if (done.status !== 'SUCCESS') {
+    throw new Error(
+      done.status === 'FAILED'
+        ? 'The transaction failed on the network.'
+        : 'The network request timed out before the transaction was confirmed.',
+    );
+  }
+  return { hash: sent.hash, ledger: done.ledger };
 }
 
 /**
@@ -49,21 +74,51 @@ export async function submitHostCall(payerSecret: string, call: HostCall): Promi
     .setTimeout(60)
     .build();
   // Simulation adds the resource limits and the resource fee. Authorizations already on the call are not replaced.
-  const prepared = await rpcServer().prepareTransaction(transaction);
-  prepared.sign(payer);
-  const sent = await rpcServer().sendTransaction(prepared);
-  if (sent.status !== 'PENDING' && sent.status !== 'DUPLICATE') {
-    throw new Error(`The network did not accept the transaction (${sent.status}).`);
-  }
-  const done = await rpcServer().pollTransaction(sent.hash, { attempts: 40 });
-  if (done.status !== 'SUCCESS') {
-    throw new Error(
-      done.status === 'FAILED'
-        ? 'The transaction failed on the network.'
-        : 'The network request timed out before the transaction was confirmed.',
-    );
-  }
-  return { hash: sent.hash, ledger: done.ledger };
+  return signAndWait(await rpcServer().prepareTransaction(transaction), payer);
+}
+
+// Reading from a contract is done by simulating a call. A simulation needs a source account in
+// its envelope but never charges or changes it, so the all-zero account is used: it belongs to no one.
+const NOBODY = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
+
+/** How much of a token an address holds, in the token's smallest units. Works for any token contract. */
+export async function tokenBalance(tokenContract: string, owner: string): Promise<bigint> {
+  const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+    .addOperation(new Contract(tokenContract).call('balance', Address.fromString(owner).toScVal()))
+    .setTimeout(30)
+    .build();
+  const simulation = await rpcServer().simulateTransaction(transaction);
+  if (rpc.Api.isSimulationError(simulation)) throw new Error(`The balance could not be read: ${simulation.error}`);
+  const value = simulation.result?.retval;
+  if (!value) throw new Error('The balance could not be read: the network returned no value.');
+  return BigInt(scValToNative(value));
+}
+
+/** Whole XLM that one "Get test funds" request adds. */
+export const TEST_FUNDS_XLM = 1000;
+
+/**
+ * Sends test XLM to an address. The faucet cannot pay a wallet contract directly, so a
+ * throwaway account is made, the faucet funds it, and it passes the amount on.
+ * Its key is dropped afterwards. The rest of its test funds are simply left behind.
+ */
+export async function sendTestFunds(to: string): Promise<Submitted> {
+  const xlm = TESTNET.tokens.find((token) => token.native);
+  if (!xlm) throw new Error('This network has no native token configured.');
+  const helper = Keypair.random();
+  await fundFromFaucet(helper.publicKey());
+  const source = await rpcServer().getAccount(helper.publicKey());
+  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+    .addOperation(new Contract(xlm.contract).call(
+      'transfer',
+      Address.fromString(helper.publicKey()).toScVal(),
+      Address.fromString(to).toScVal(),
+      nativeToScVal(BigInt(TEST_FUNDS_XLM) * 10n ** BigInt(xlm.decimals), { type: 'i128' }),
+    ))
+    .setTimeout(60)
+    .build();
+  // The helper is both the sender and the paying account, so its transaction signature covers the transfer.
+  return signAndWait(await rpcServer().prepareTransaction(transaction), helper);
 }
 
 /** Where and how a wallet was created. A hint only: whoever uses it must verify it. */

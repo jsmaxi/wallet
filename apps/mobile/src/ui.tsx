@@ -62,6 +62,34 @@ export function Button({ label, onPress, kind = 'secondary', disabled = false, b
   );
 }
 
+/** The headline figure of a screen. */
+export function Amount({ value, unit }: { value: string; unit: string }) {
+  return (
+    <Text style={styles.amount} accessibilityLabel={`${value} ${unit}`} selectable>
+      {value}<Text style={styles.amountUnit}> {unit}</Text>
+    </Text>
+  );
+}
+
+/** A grey bar shown where a value will appear once it has been read. */
+export function Placeholder({ label }: { label: string }) {
+  return <View style={styles.placeholder} accessibilityLabel={label} accessibilityRole="progressbar" />;
+}
+
+/** A calm, positive or neutral message that is not an error. */
+export function Notice({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
+  return (
+    <View style={[styles.notice, styles.noticeGood]} accessibilityLiveRegion="polite">
+      <Text style={styles.noticeTitle}>{children}</Text>
+      {onDismiss ? (
+        <Pressable accessibilityRole="button" onPress={onDismiss} style={styles.link}>
+          <Text style={styles.linkText}>Dismiss</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export function Progress({ children }: { children: ReactNode }) {
   return (
     <View style={styles.progress} accessibilityLiveRegion="polite">
@@ -118,6 +146,10 @@ const styles = StyleSheet.create({
   progress: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
   progressText: { color: colors.soft, fontSize: 14, lineHeight: 20, flex: 1 },
   notice: { borderRadius: 12, borderWidth: 1, padding: 14, marginTop: 16 },
+  noticeGood: { backgroundColor: '#123D2A', borderColor: '#1F6B49' },
+  amount: { color: colors.text, fontSize: 40, fontWeight: '700', marginTop: 8, letterSpacing: -0.5 },
+  amountUnit: { color: colors.faint, fontSize: 20, fontWeight: '600', letterSpacing: 0 },
+  placeholder: { height: 44, width: '60%', borderRadius: 10, backgroundColor: colors.line, marginTop: 12 },
   noticeCalm: { backgroundColor: '#16233F', borderColor: colors.field },
   noticeBad: { backgroundColor: '#3A1620', borderColor: '#7A2A3A' },
   noticeTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },

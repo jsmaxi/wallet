@@ -14,7 +14,11 @@ export type { NetworkConfig, TokenInfo, ExplorerTarget } from './network/index.t
 export { createSession } from './session/index.ts';
 export type { Session, SessionState, SessionStatus, SessionActivity } from './session/index.ts';
 
+export { createBalances } from './balances/index.ts';
+export type { Balances, BalancesState, BalancesOptions, TokenBalance } from './balances/index.ts';
+
 export type { AccountPort, Wallet } from './account/index.ts';
+export type { LedgerPort, FaucetPort } from './ledger/index.ts';
 export type { FeePayer, HostCall, Submitted } from './fees/index.ts';
 
 export { explainError } from './errors/index.ts';

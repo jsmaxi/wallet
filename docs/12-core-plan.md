@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0 and 1 done; slice 2 written and passing with a simulated passkey, real-passkey run pending** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-20: slices 0, 1 and 2 done; slice 3 (balances, test funds) written and passing with a simulated passkey, cloud run pending** (see "Progress").
 
 ## Goal
 
@@ -54,6 +54,8 @@ services/api/        /sponsor endpoint — last slice, needs a host account
 | `errors` | Kit, RPC and passkey errors → what happened + what to do; codes one level down | nothing |
 | `ledger` (interface) | Balances, latest ledger, simulate, submit status | implemented with the Stellar SDK |
 | `session` | Sign-in state store: starting / signed out / signed in; one action at a time; never opens a wallet whose address fails the address check | `account` interface, `errors` |
+| `ledger` (interfaces) | Read a token balance; ask for test funds | implemented with the SDK, **in the one SDK adapter file** |
+| `balances` | One store per open wallet: loading / ready, last known values kept when a refresh fails, test-funds request with a measured "arrived" amount | `ledger` interfaces, `errors` |
 | `account` (interface) | Create, sign in, sign out, prepare transfer, sign and submit | implemented with the smart-account kit, **in one adapter file** |
 | `fees` (interface) | Who pays: development fee payer or `/sponsor` | — |
 
@@ -124,7 +126,7 @@ Each ends in something that runs and a check that can fail.
   - Also passed there: the static export (`pnpm build:web` wrote `dist/`) and the type check for both packages (`pnpm typecheck`, no errors). Lockfile committed
   - Not done: opening the exported build in a browser (`pnpm serve:web`)
 
-- **Slice 2 — written 2026-12-20; passes locally with a simulated passkey on testnet; real-passkey run in the cloud environment pending.**
+- **Slice 2 — done 2026-12-20. Passed with a real passkey in the cloud environment:** create, reload, sign out and sign in, sign in after the site's data was cleared, a prompt closed on purpose, build check. Before that it passed locally with a simulated passkey
   - Engine: `session` store plus the `account` and `fees` interfaces; new error kinds for "no wallet for this passkey", "wallet could not be confirmed right now" and "wallet failed a safety check". 52 unit tests pass
   - App: `apps/mobile/src/adapters/kitAccount.ts` (the only file that imports the kit), `stellar.ts` (the only file that imports the SDK), `devFeePayer.ts`; screens Welcome and Home (address, copy, explorer link, sign out); the slice 0 screen moved to "Build check"
   - **Design change against the spikes: the wallet address now comes from the kit's shared deployer, not from a per-browser key.** The address is a function of the deployer and the passkey identifier. With a per-browser deployer a second browser could never find the wallet. The shared deployer is public, sign-only, holds nothing and cannot act for the wallet ([kit security notes](https://github.com/stellar/smart-account-kit/blob/main/docs/security-deterministic-deployer.md))
@@ -135,8 +137,21 @@ Each ends in something that runs and a check that can fail.
   - What is built instead: during sign-in only, the adapter finds the creation transaction itself (wallet address from deployer + passkey identifier → ledger from the wallet record's last-modified ledger, second guess the lookup service's first-seen ledger → that ledger's transactions from Horizon → the one that creates a contract from this deployer and salt) and puts it in the kit's storage as a hint. **The kit still verifies everything**: creation transaction, deployer, salt, code hash, the live signer and a fresh passkey signature. A hint that fails is deleted
   - Limits of that finder: it needs Horizon history; the first guess fails once the wallet's record has been rewritten (then it depends on the lookup service's first-seen ledger). Proper fix later: our own lookup endpoint that speaks the kit's indexer format, next to `/sponsor`
   - Checked in the harness (simulated passkey, testnet): create → reload restores without a prompt → sign out → sign in (one prompt) → all browser storage wiped, sign in (one prompt, same wallet) → cancelled prompts → passkey without a wallet → failed submission then retry → phone width, no console errors
-  - Not checked: a real passkey; a second physical device with a synced passkey; `pnpm typecheck` on the new files
+  - Type check passes in the cloud environment for both packages, once the exported build folder (`dist/`) is excluded: the base settings include JavaScript files, and the checker overflowed its stack on the minified bundle
+  - Not checked: a second physical device with a synced passkey; a phone
   - To know when testing: a passkey belongs to the site address it was created on. A new cloud environment has a new address, so earlier wallets do not appear there. A fixed address arrives with the host build
+
+- **Slice 3 — written 2026-12-20; passes locally with a simulated passkey on testnet; run in the cloud environment pending.**
+  - Engine: `ledger` interfaces (read a balance, ask for test funds) and the `balances` store. 66 unit tests pass
+  - App: Home now leads with the balance, then "Get test funds" and "Refresh balance", then address and sign out. `stellar.ts` gained `tokenBalance` and `sendTestFunds`. No new dependencies, lockfile unchanged
+  - **Balance = the token contract's own `balance` call, run as a simulation.** Nothing is submitted, nothing is signed and no fee is paid. The simulation's source account is the all-zero address, which belongs to no one. The same call works for any token contract, so slice 8 needs no new balance code ([SEP-41](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0041.md))
+  - **Test funds:** the public faucet can only pay classic accounts, not a wallet contract. So the page makes a throwaway account, the faucet funds it, and it transfers 1,000 test XLM to the wallet. Its key is never stored. The rest of its test funds are left behind. No passkey prompt is involved
+  - "Arrived" is measured, not assumed: the store reads the balance before and after, waits a few seconds if the new balance does not show at once, and reports the difference. A faucet that reports success without a higher balance is shown as a faucet problem
+  - A refresh that fails keeps the last known balance on screen with its time and shows the reason. A first read that fails shows a placeholder, never a zero
+  - One balances store per open wallet, disposed when the wallet closes → a late answer cannot appear under another wallet. The page also reads again when it becomes visible
+  - Checked in the harness: new wallet reads 0.00 → Get test funds → 1,000.00 XLM after about twelve seconds, no passkey call → reload shows it again → **a public explorer's figure for the same wallet matched** → second request gives 2,000.00 → faucet answering 429 leaves the balance alone and can be retried → unreachable network keeps the old balance and time, and the notice clears on the next good read → sign out and into another wallet never showed the first wallet's balance → phone width, no console errors beyond the harness's own
+  - Not checked: the cloud build and its type check for the new code; a real passkey session (the balance code does not touch the passkey); the faucet's rate limit in practice
+  - Left for later: automatic refresh on a timer or on new ledgers; fiat value; more than one token on screen (slice 8)
 
 ## Where things run
 
@@ -173,7 +188,7 @@ Each ends in something that runs and a check that can fail.
 
 ## Open risks
 
-- ~~Sign-in again without an indexer~~ → works with the adapter's own finder (slice 2, simulated passkey); real passkey pending
+- ~~Sign-in again without an indexer~~ → works with the adapter's own finder (slice 2, simulated and real passkey)
 - The public lookup service returned incomplete data for a new wallet (2026-12-20) → do not depend on it; own lookup endpoint later
 - The kit's rule ids for sends may also come from that lookup service → check in slice 4 that sends work when it is incomplete
 - Pre-fetching rule ids through the kit's public surface (slice 4) **(unverified)**

@@ -29,18 +29,24 @@ An existing cloud environment can be reused: `git pull`, then the same commands.
 
 ## What to check
 
-1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet's address is shown
+1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with a balance of 0.00 XLM
 2. **Reload the page.** The same wallet opens again without a prompt
 3. **Sign out, then Sign in.** One prompt, the same wallet
 4. **A browser that has never seen the wallet.** Sign out, clear the site's data in the browser or open the address in a second browser, then Sign in. One prompt, the same wallet
 5. **Close a prompt on purpose.** The page should say that nothing was sent
 6. **Build check** (link on the first screen). The verdict says "Workspace works" and the list says "All code came from this address"
+7. **Get test funds.** No device prompt. After about fifteen seconds the balance reads 1,000.00 XLM and a note says "1,000 XLM arrived"
+8. **Compare with the explorer.** Press "View on the explorer". The XLM balance there should be the same
+9. **Reload the page.** The balance is read again and shows the same figure
+10. **Get test funds a second time.** The balance reads 2,000.00 XLM
 
 If a step fails, press **Details** in the message and copy the text.
 
 Good to know:
 
 - A passkey belongs to the site address it was made on. A new cloud environment has a new address, so wallets made on the old one do not show up there
+- The public faucet cannot pay a wallet directly. The page makes a throwaway account, lets the faucet fund it and passes 1,000 test XLM on. Its key is not kept
+- If the faucet refuses, wait a minute and press the button again. It limits how often it pays
 - Network fees are paid by a throwaway test account that the page makes for itself. Its key stays in the browser and is worth nothing
 - Wallets live on the test network, which is reset from time to time
 

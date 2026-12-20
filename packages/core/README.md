@@ -9,6 +9,8 @@ Plain TypeScript with no dependencies. No React, no React Native, no network cod
 | `network` | The test network's addresses and constants, the token list and explorer links. There is no mainnet entry |
 | `errors` | Turns a failure into what happened, what to do next and whether trying again is safe |
 | `session` | The sign-in state: starting, signed out or signed in. One action at a time. A wallet with a bad address is never opened |
+| `ledger` | Interfaces: read a token balance, ask for test funds. The app implements them with the Stellar SDK |
+| `balances` | The balances of the open wallet. Keeps the last known value when a refresh fails. Reports how much a test-funds request really added |
 | `account` | Interface: restore, create, sign in, sign out. The app implements it with the smart-account library |
 | `fees` | Interface: who submits a transaction and pays its fee. A development account now, a sponsor service later |
 
