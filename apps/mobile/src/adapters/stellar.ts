@@ -105,17 +105,43 @@ export async function submitHostCall(payerSecret: string, call: HostCall): Promi
     }))
     .setTimeout(60)
     .build();
-  // Simulation adds the resource limits and the resource fee. Authorizations already on the call are not replaced.
+  // The preview adds the resource limits and the resource fee. Authorizations already on the call are not replaced.
   // It also runs the wallet's own signature check, so a call the wallet would refuse stops here, unsent.
-  let prepared: Awaited<ReturnType<rpc.Server['prepareTransaction']>>;
-  try {
-    prepared = await rpcServer().prepareTransaction(transaction);
-  } catch (error) {
-    const message = String((error as { message?: unknown })?.message ?? error);
-    if (/failed to fetch|networkerror|load failed/i.test(message)) throw error;
-    throw named('SimulationFailed', message);
+  const preview = await rpcServer().simulateTransaction(transaction);
+  if (rpc.Api.isSimulationError(preview)) {
+    const said = String(preview.error).slice(0, 600);
+    // The error itself only says that the wallet did not approve. Why is in the events that come with it.
+    if (refusedByLimit((preview as { events?: unknown }).events)) {
+      throw named('OverLimit', `The wallet's spending-limit contract refused the payment (contract error #${SPENDING_LIMIT_EXCEEDED}): ${said}`);
+    }
+    throw named('SimulationFailed', said);
   }
-  return signAndWait(prepared, payer);
+  if (rpc.Api.isSimulationRestore(preview)) {
+    throw named('SimulationFailed', 'Some of the data this call needs has been archived by the network and has to be restored first.');
+  }
+  return signAndWait(rpc.assembleTransaction(transaction, preview).build(), payer);
+}
+
+/** The spending-limit contract's own error for "this payment is over the limit". */
+const SPENDING_LIMIT_EXCEEDED = 3221;
+
+/**
+ * Did the wallet's spending-limit contract refuse the call? Read from the diagnostic events of
+ * a failed preview: the contract that failed and its error code are named there and nowhere else.
+ */
+export function refusedByLimit(events: unknown): boolean {
+  if (!Array.isArray(events)) return false;
+  for (const item of events as LooseEvent[]) {
+    try {
+      const event = item.event;
+      if (!event?.contractId || StrKey.encodeContract(event.contractId.toBytes() as never) !== TESTNET.spendingLimitPolicy) continue;
+      for (const topic of event.body?.v0?.topics ?? []) {
+        const value = scValToNative(topic) as { type?: unknown; code?: unknown } | null;
+        if (value !== null && typeof value === 'object' && value.type === 'contract' && value.code === SPENDING_LIMIT_EXCEEDED) return true;
+      }
+    } catch { /* an event that cannot be read says nothing */ }
+  }
+  return false;
 }
 
 // Reading from a contract is done by simulating a call. A simulation needs a source account in
@@ -305,25 +331,31 @@ export async function buildTransfer(tokenContract: string, from: string, to: str
       parseResultXdr: (value: xdr.ScVal) => value as unknown,
     },
   ));
+  return { transaction, record: recordOf(transaction) };
+}
+
+/**
+ * What the network's preview of a built transaction says, as plain data for the engine:
+ * the call, every approval it needs, the token movements and the fee.
+ * Throws when the preview failed.
+ */
+export function recordOf(transaction: BuiltTransfer['transaction']): SimulationRecord {
   const simulation = transaction.simulation;
   if (!simulation) throw named('SimulationFailed', 'The network returned no preview.');
   if (rpc.Api.isSimulationError(simulation)) throw named('SimulationFailed', simulation.error);
   if (rpc.Api.isSimulationRestore(simulation)) {
-    throw named('SimulationFailed', 'Some of the data this payment needs has been archived by the network and has to be restored first.');
+    throw named('SimulationFailed', 'Some of the data this call needs has been archived by the network and has to be restored first.');
   }
   const operation = transaction.built?.operations[0];
   const call = operation?.type === 'invokeHostFunction' && operation.func.type === 'hostFunctionTypeInvokeContract'
     ? plainCall(operation.func.invokeContract)
     : null;
   return {
-    transaction,
-    record: {
-      call,
-      auth: (simulation.result?.auth ?? []).map(plainAuth),
-      moves: readMoves((simulation as { events?: unknown }).events),
-      resourceFee: BigInt(simulation.minResourceFee),
-      latestLedger: simulation.latestLedger,
-    },
+    call,
+    auth: (simulation.result?.auth ?? []).map(plainAuth),
+    moves: readMoves((simulation as { events?: unknown }).events),
+    resourceFee: BigInt(simulation.minResourceFee),
+    latestLedger: simulation.latestLedger,
   };
 }
 

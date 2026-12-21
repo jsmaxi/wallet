@@ -16,7 +16,9 @@ Plain TypeScript with no dependencies. No React, no React Native, no network cod
 | `qr` | Makes QR codes, so that no library is needed to show the wallet's address |
 | `risk` | Rules that mark a prepared payment, or any other prepared call, with notes, cautions or a block |
 | `rules` | The wallet's own rules as plain data: which rule a signature names, what is left of a spending limit, and the guard that refuses a change which would lock the wallet |
-| `pipeline` | Prepare, review, confirm, submit. All network work happens in Prepare, so that Confirm opens the device prompt at once. The steps live in one shared flow (`flow.ts`), and payments are its first user |
+| `pipeline` | Prepare, review, confirm, submit. All network work happens in Prepare, so that Confirm opens the device prompt at once. The steps live in one shared flow (`flow.ts`), which payments and rule changes use. A flow can take a second look after the network confirmed. What it finds is shown, and it never turns a confirmed transaction into a failed one |
+| `changes` | Changes to the wallet's own rules: set or remove a spending limit. The guard is asked before anything is built, the network's preview must be exactly the expected call, and after confirmation the rules are read again and compared with the review |
+| `limits` | The spending limits of the open wallet, per token, with what is left of each |
 | `account` | Interface: restore, create, sign in, sign out. The app implements it with the smart-account library |
 | `fees` | Interface: who submits a transaction and pays its fee. A development account now, a sponsor service later |
 

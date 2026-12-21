@@ -13,6 +13,7 @@ function refusal(status: number, answer: Answer): Error {
   const code = typeof answer?.error?.code === 'string' ? answer.error.code : '';
   const said = typeof answer?.error?.message === 'string' ? answer.error.message.slice(0, 300) : `status ${status}`;
   const message = `The fee sponsor answered: ${said}`;
+  if (code === 'over-limit') return named('OverLimit', message);
   if (code === 'would-fail') return named('SimulationFailed', message);
   if (code === 'not-accepted') return named('TransactionFailed', message);
   // "Retry later" in the text is what marks it as busy for the engine.

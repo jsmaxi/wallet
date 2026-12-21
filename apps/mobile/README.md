@@ -119,10 +119,26 @@ curl -s -X POST http://localhost:8787/sponsor \
 
 The app now reads the wallet's own rules from the network before every payment. It names the rule each signature is made under, and it knows about a spending limit before the device prompt opens. No screen has changed yet, so these checks make sure that everything still works as before.
 
-35. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 220 passed. The type check prints no error. This is the first type check of this code
+35. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 251 passed. The type check prints no error. This is the first type check of this code
 36. **Send as before.** Repeat checks 11 and 12 with XLM, then check 29 with JTEST. Both payments confirm with one device prompt each. The review may take a moment longer than before
 37. **A browser that has never seen the wallet.** Repeat check 4. The wallet opens
 38. **Close the prompt on purpose.** Repeat check 14. The page says nothing was sent and gets ready again
+
+### Spending limit
+
+The wallet card on the first screen has a **Settings** button. Settings shows one line per token: its spending limit, or "No limit". A limit is a rule in the wallet's own contract on the network. The app shows it and asks for your passkey to change it. The contract is what enforces it.
+
+With the fee sponsor, the sponsor must run the code of this version. Restart `pnpm sponsor`, or deploy again on the host, before these checks.
+
+39. **Set a limit.** Open **Settings** and press **Set a limit for XLM**. Enter `5` and press **Review**. The review says "Payments of XLM from this wallet: at most 5 XLM within about a day" and names who can open the wallet afterwards: the passkey you are using now. Press **Details**: the call is `add_context_rule` on your own wallet. Confirm with your passkey. The page says **Changed**, then "The wallet's rules on the network are as the review said". Press **Done**. The XLM line now reads "At most 5 XLM within about a day. 5 XLM is left right now"
+40. **Send under the limit.** Go back and open **Send**. The amount step shows "Spending limit: 5 XLM of 5 XLM is left" and the button under the field reads **Use all that the limit allows**. Send 2 XLM to any address. It confirms with one device prompt. In the review's details, **Signed under** names the rule that carries the limit
+41. **The app stops a payment over the limit.** Send again, 4 XLM this time. The amount step shows 3 XLM left. The review shows a STOP: "This is more than your XLM spending limit allows right now". There is no Confirm button and no device prompt
+42. **The contract refuses it too.** On that same review press **Let the contract refuse it**. The STOP becomes a caution that says the wallet's contract will refuse the payment. Tick the box and confirm with your passkey. The page says **Not sent**: "The wallet's contract refused this payment: it is over the spending limit". Press **Details**: the text names contract error 3221, or the sponsor's answer that says the same. Your balance has not changed
+43. **Exactly what is left.** Send 3 XLM. It confirms. Settings then shows 0 XLM left
+44. **The other token is not limited.** Send any amount of JTEST. It confirms, and the amount step shows no limit line for it
+45. **A second limit is not offered.** In Settings the XLM row offers **Remove the XLM limit** and no way to set another one. To change a limit, remove it and set a new one
+46. **Remove the limit.** Press **Remove the XLM limit**. The review says the limit is removed and that the wallet can still be opened by your passkey. Confirm. The page says **Changed** and that the rules are as the review said. The XLM line reads "No limit" again, and a payment of 6 XLM confirms
+47. **Close the prompt on a change.** Start setting a limit again and close the device prompt. The page says the prompt was closed and gets the same change ready again. Press **Cancel**. Settings still shows "No limit"
 
 If a step fails, press **Details** in the message and copy the text.
 
@@ -131,6 +147,9 @@ Good to know:
 - A passkey belongs to the site address it was made on. A new cloud environment has a new address, so wallets made on the old one do not show up there
 - The public faucet cannot pay a wallet directly. The page makes a throwaway account, lets the faucet fund it and passes 1,000 test XLM on. Its key is not kept
 - Send moves real test XLM or JTEST. Neither has any value
+- A spending limit counts the payments of about the last day. It is counted in ledgers of the network, 17,280 of them. Each payment stops counting about a day after it was made
+- A spending limit holds for payments signed through this wallet app. It is not a lock against someone who holds your passkey: that person can remove the limit the same way you set it
+- A limit belongs to the passkey that set it. The wallet of this version has one passkey, so that is the same thing for now
 - Test JTEST does not come from the public faucet. The token's contract hands out 1,000 to any address that asks, and the fee payer submits that request
 - Only XLM opens an account. JTEST sent to an account that does not exist waits at that address until the account is opened
 - The QR code holds the plain address and nothing else. The app draws it itself, with no QR library

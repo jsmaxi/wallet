@@ -18,6 +18,7 @@ export type ErrorKind =
   | 'account-not-opened'  // the recipient account does not exist and the amount is too small to open it
   | 'over-limit'          // the wallet's contract refused a payment because of its spending limit
   | 'would-lock-wallet'   // a change to the wallet's rules that the app refuses to build
+  | 'change-not-possible' // a change to the wallet's rules that makes no sense as things are
   | 'would-fail'          // the network's preview says the transaction would fail
   | 'failed-on-network'   // it was submitted and the network rejected or failed it: nothing moved
   | 'not-confirmed'       // it was submitted, but no confirmation arrived: the outcome is not known
@@ -131,6 +132,11 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'Nothing was changed. The details say what is missing.',
     safeToRetry: false,
   },
+  'change-not-possible': {
+    title: 'This change cannot be made as things are.',
+    action: 'Nothing was changed. The details say why.',
+    safeToRetry: false,
+  },
   'would-fail': {
     title: 'The network reports that this transaction would fail.',
     action: 'Nothing was sent. Check the address and the amount. The details hold the network\'s reason.',
@@ -177,6 +183,7 @@ function classify(name: string, code: string, message: string): ErrorKind {
   // because it arrives inside a failed preview.
   if (name === 'OverLimit' || /SpendingLimitExceeded|Error\(Contract, #3221\)/.test(message)) return 'over-limit';
   if (name === 'WouldLockWallet') return 'would-lock-wallet';
+  if (name === 'ChangeNotPossible') return 'change-not-possible';
   if (name === 'SimulationFailed') return 'would-fail';
   if (name === 'TransactionFailed') return 'failed-on-network';
   if (name === 'OutcomeUnknown') return 'not-confirmed';

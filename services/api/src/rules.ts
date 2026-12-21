@@ -57,10 +57,23 @@ export type CreateWalletFacts = {
   auth: AuthFacts[];
 };
 
+/** A wallet adding or removing one of its own rules, for example a spending limit. */
+export type WalletRuleFacts = {
+  kind: 'wallet-rule';
+  /** The wallet whose rules change: the contract that is called. */
+  wallet: string;
+  functionName: 'add_context_rule' | 'remove_context_rule';
+  argCount: number;
+  /** Policy contracts a new rule attaches. Empty for a removal. Null when they could not be read. */
+  policies: string[] | null;
+  auth: AuthFacts[];
+};
+
 export type CallFacts =
   | TransferFacts
   | ClaimFacts
   | CreateWalletFacts
+  | WalletRuleFacts
   | { kind: 'other-call'; contract: string | null; functionName: string }
   | { kind: 'unsupported'; what: string };
 
@@ -75,6 +88,11 @@ export type SponsorPolicy = {
   tokens: string[];
   /** Test tokens whose `claim` is paid for. Each must also be in `tokens`. */
   claimTokens: string[];
+  /**
+   * Spending-limit policy contracts. A new wallet rule may attach these and no other policy,
+   * and when one of them refuses a payment the caller is told so.
+   */
+  limitPolicies: string[];
   /** The most one request may cost, in stroops (1 XLM = 10,000,000 stroops). */
   maxFeeStroops: bigint;
 };
@@ -148,6 +166,18 @@ export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
     if (facts.policies !== 0) return no('not-covered', 'A new wallet with extra rules attached is not paid for.');
     return authIsExact(facts.auth, facts.deployer);
   }
+  if (facts.kind === 'wallet-rule') {
+    // A wallet changes its own rules by calling itself, and approves exactly that call. The
+    // wallet's code decides whether the approval is good enough. That code is checked after this.
+    if (facts.argCount !== (facts.functionName === 'add_context_rule' ? 5 : 1)) {
+      return no('not-covered', 'This is not a plain change to a wallet\'s rules.');
+    }
+    // Attaching a policy runs that policy's code inside the paid transaction, so only known ones pass.
+    if (facts.policies === null || !facts.policies.every((address) => policy.limitPolicies.includes(address))) {
+      return no('not-covered', 'A wallet rule with a policy that is not approved is not paid for.');
+    }
+    return authIsExact(facts.auth, facts.wallet);
+  }
   if (facts.kind === 'other-call') {
     return no('not-covered', `Calls to "${facts.functionName.slice(0, 32)}" are not paid for.`);
   }
@@ -155,7 +185,7 @@ export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
 }
 
 /**
- * The wallet a transfer comes from, or a claim goes to, must run approved wallet code.
+ * The wallet a transfer comes from, a claim goes to, or whose rules change must run approved wallet code.
  * `code` is what the network holds for it.
  */
 export function checkWalletCode(code: string | null, policy: SponsorPolicy): Decision {

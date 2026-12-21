@@ -6,10 +6,12 @@
 // address. It cannot sign for the wallet, holds nothing and pays nothing. Because of it, a
 // passkey alone is enough to find its wallet again on any browser.
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
-import { IndexedDBStorage, SmartAccountKit } from 'smart-account-kit';
+import {
+  IndexedDBStorage, SmartAccountKit, createCallContractContext, createDefaultContext, createDelegatedSigner, createExternalSigner,
+} from 'smart-account-kit';
 import type { StorageAdapter, StoredCredential } from 'smart-account-kit';
 import { TESTNET } from '@jayx/core';
-import type { AccountPort, FeePayer, HostCall, RuleSigner, Wallet } from '@jayx/core';
+import type { AccountPort, FeePayer, HostCall, LimitSetting, RuleChange, RuleSigner, Wallet } from '@jayx/core';
 import { findWalletCreation } from './stellar';
 
 const APP_NAME = 'JAYX Wallet';
@@ -24,6 +26,11 @@ function shortLabel(label: string): string {
 }
 
 const toHex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+function fromHex(hex: string): Uint8Array {
+  if (!/^([0-9a-fA-F]{2})+$/.test(hex)) throw new Error('A key in the wallet\'s rules is not readable.');
+  return Uint8Array.from(hex.match(/../g) as string[], (pair) => parseInt(pair, 16));
+}
 
 function fromBase64Url(text: string): Uint8Array {
   const binary = globalThis.atob(text.replace(/-/g, '+').replace(/_/g, '/'));
@@ -61,15 +68,25 @@ export type PasskeySigner = {
    * Does all the work a signature needs (the wallet's rules, the exact bytes to sign) and stops
    * right before the device prompt. Nothing is shown to the person yet.
    * `ruleId` is the wallet rule the signature names. Without it the library chooses one.
+   * `what` is 'wallet-change' for a call that changes the wallet itself. The library signs such
+   * a call only when it is told that this is meant, so that no other call can slip one in.
    */
-  arm(transaction: SignableTransaction, expiresAtLedger: number, ruleId?: number | null): Promise<ArmedSignature>;
+  arm(transaction: SignableTransaction, expiresAtLedger: number, ruleId?: number | null, what?: 'call' | 'wallet-change'): Promise<ArmedSignature>;
   /** The passkey that is signed in, as the wallet's rules list it. Null when no wallet is open or the key is not known. */
   identity(): RuleSigner | null;
   /** When the last passkey request for a signature was handed to the browser (performance.now()). For measuring. */
   lastRequestAt(): number | null;
 };
 
-export type KitWallet = { account: AccountPort; signer: PasskeySigner };
+export type RuleBuilder = {
+  /**
+   * Builds the call that makes one change to the open wallet's rules and lets the network
+   * preview it. Nothing is signed. `limit` is what a new rule's spending-limit policy is set up with.
+   */
+  build(change: RuleChange, limit: LimitSetting | null): Promise<SignableTransaction>;
+};
+
+export type KitWallet = { account: AccountPort; signer: PasskeySigner; rules: RuleBuilder };
 
 export function createKitWallet(feePayer: FeePayer): KitWallet {
   const saved = new IndexedDBStorage();
@@ -197,15 +214,16 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   }
 
   const signer: PasskeySigner = {
-    async arm(transaction, expiresAtLedger, ruleId) {
+    async arm(transaction, expiresAtLedger, ruleId, what) {
       if (catcher) throw new Error('Another signature is already being prepared.');
       let held: Held | null = null;
       const caught = new Promise<void>((resolve) => { catcher = (value) => { held = value; resolve(); }; });
       // With a rule named, the library signs under that rule and does not pick one itself.
       const rule = typeof ruleId === 'number' ? [ruleId] : null;
-      const signing = kit.sign(transaction, rule
+      const options = rule
         ? { expiration: expiresAtLedger, resolveContextRuleIds: () => rule }
-        : { expiration: expiresAtLedger });
+        : { expiration: expiresAtLedger };
+      const signing = what === 'wallet-change' ? kit.signAdmin(transaction, options) : kit.sign(transaction, options);
       signing.catch(() => { /* reported through release(), or just below */ });
       try {
         // Either the library reaches the device prompt (caught), or it stops earlier with an error.
@@ -304,5 +322,26 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
     signOut: () => { identity = null; return kit.disconnect(); },
   };
 
-  return { account, signer };
+  /** A key or address from the engine's plain form, in the form the library builds rules from. */
+  const librarySigner = (signer: RuleSigner) =>
+    (signer.type === 'key' ? createExternalSigner(signer.verifier, fromHex(signer.keyHex)) : createDelegatedSigner(signer.address));
+
+  const rules: RuleBuilder = {
+    async build(change, limit) {
+      if (change.type === 'remove-rule') return await kit.rules.remove(change.id) as unknown as SignableTransaction;
+      if (change.type !== 'add-rule') throw new Error('This kind of change to the wallet\'s rules is not built by this app yet.');
+      const rule = change.rule;
+      if (rule.scope.type === 'other') throw new Error('A rule of this kind is not built by this app.');
+      const policies = new Map<string, unknown>();
+      for (const policy of rule.policies) {
+        // A policy is set up with values when it is attached. Only the spending limit is known here.
+        if (policy !== TESTNET.spendingLimitPolicy || !limit) throw new Error('A rule with this policy is not built by this app.');
+        policies.set(policy, kit.convertPolicyParams('spending_limit', { spending_limit: limit.units, period_ledgers: limit.periodLedgers }));
+      }
+      const context = rule.scope.type === 'contract' ? createCallContractContext(rule.scope.contract) : createDefaultContext();
+      return await kit.rules.add(context, rule.name, rule.signers.map(librarySigner), policies, rule.validUntil ?? undefined) as unknown as SignableTransaction;
+    },
+  };
+
+  return { account, signer, rules };
 }

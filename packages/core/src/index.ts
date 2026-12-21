@@ -30,13 +30,20 @@ export { assessTransfer, assessCall, worstLevel, UNLIMITED_APPROVAL_UNITS, LONG_
 export type { Risk, RiskLevel, RiskInput, CallRiskInput } from './risk/index.ts';
 
 export {
-  chooseRule, limitStatus, checkRuleChange, compareRules, describeWaysIn, isWayIn, waysIn, holds, sameSigner, signerKey, signerKind,
+  chooseRule, limitStatus, limitRuleFor, newLimitRule, periodWords, checkRuleChange, compareRules, describeWaysIn, isWayIn, waysIn, holds,
+  sameSigner, signerKey, signerKind,
   NEW_RULE_ID, MAX_RULE_SIGNERS, MAX_RULE_POLICIES, MAX_RULE_NAME_BYTES, MAX_LIMIT_ENTRIES,
 } from './rules/index.ts';
 export type {
   RuleScope, RuleSigner, WalletRule, LimitData, LimitStatus, RulesPort, RuleChoice, RuleQuestion, RuleChange, GuardProblem, GuardResult,
-  ChangeOutcome, KeyKinds,
+  ChangeOutcome, KeyKinds, LimitSetting,
 } from './rules/index.ts';
+
+export { createRuleChanges, describeRequest } from './changes/index.ts';
+export type { RuleRequest, RuleChangePort, ChangeReview, RuleChanges, RuleChangesState, RuleChangesOptions } from './changes/index.ts';
+
+export { createLimits } from './limits/index.ts';
+export type { Limits, LimitsState, LimitsOptions, TokenLimit } from './limits/index.ts';
 
 export { checkRecipient, checkAmount, wholeBalanceText } from './send/index.ts';
 export type { RecipientCheck, AmountCheck } from './send/index.ts';

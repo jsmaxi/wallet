@@ -20,10 +20,11 @@ The app follows the transaction by its hash. The service keeps no user data.
 
 ## What it pays for
 
-Three things, and nothing else:
+Four things, and nothing else:
 
 - **A token transfer out of a wallet.** The token must be on the list: XLM, the project's test token, and any token named in `EXTRA_TOKENS`. The paying wallet must run the approved wallet code. The request must carry exactly one authorization, by that wallet, for exactly that transfer.
 - **A claim of test tokens.** A call to `claim` on the project's test token, [contracts/test-token/](../../contracts/test-token/), with one argument. The receiving address must be a wallet that runs the approved wallet code. The request must carry no authorization at all, because a claim asks nobody's approval. Only that one token: a `claim` function on any other contract is never paid for.
+- **A wallet changing its own rules.** A call to `add_context_rule` or `remove_context_rule` on a wallet, authorized once by that same wallet for exactly that call. The wallet must run the approved wallet code. A new rule may attach the spending-limit policy and no other policy, because attaching a policy runs that policy's code in the paid transaction. This is how the app sets and removes a spending limit.
 - **Creating a wallet** the way the app creates one: the approved wallet code, one passkey, the approved passkey verifier, an address that belongs to that passkey, no extra rules attached.
 
 Everything else is refused: other functions, other tokens, other code, more than one authorization, an authorization that covers further calls, and any authorization "by the account that sends the transaction". That last one would be an authorization by the paying account itself, so it is never accepted.
@@ -41,7 +42,7 @@ A refused request costs the paying account nothing. So does a request that the n
 
 A host may serve the service under a longer address, such as `/api/sponsor`. Any address that ends in `/sponsor` works.
 
-Errors look like `{ "error": { "code": "...", "message": "..." } }`. Codes: `not-covered`, `token-not-covered`, `wallet-code-not-covered`, `authorization-not-accepted`, `fee-too-high`, `origin-not-allowed` (all 403), `bad-request` (400 or 413), `would-fail` (422), `busy` (429 or 503), `not-accepted` (502), `sponsor-unavailable` (503).
+Errors look like `{ "error": { "code": "...", "message": "..." } }`. Codes: `not-covered`, `token-not-covered`, `wallet-code-not-covered`, `authorization-not-accepted`, `fee-too-high`, `origin-not-allowed` (all 403), `bad-request` (400 or 413), `would-fail` (422), `over-limit` (422, the wallet's spending-limit contract refused the payment), `busy` (429 or 503), `not-accepted` (502), `sponsor-unavailable` (503).
 
 ## Settings
 

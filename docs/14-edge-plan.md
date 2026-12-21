@@ -1,6 +1,6 @@
 # 14 — Edge plan (work-order step 3)
 
-Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slice 10 (engine) is written and passed in the test page, the cloud run is open (section "Progress").**
+Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slice 10 (engine) is written and passed in the test page, the cloud run is open (section "Progress"). Slice 11 (spending limit) is written and passed in the test page with both fee payers, the cloud run is open (checks 39 to 47).**
 
 - Scope source: "Should" in `09-hackathon-plan.md`: transactions from outside with risk flags, a spending limit, a second way in with a lock-out guard
 - Not in this step: the wallet sheet, brand, About (step 4); approvals list, contacts, price (Stretch)
@@ -214,7 +214,7 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
 |---|---|---|---|
 | 9 | **Spike, no screens. Done 2026-12-21** | On testnet from the test page: a limit rule set through `signAdmin` and the fee payer, a payment over it refused with #3221, the engine naming the rule, a recovery-code rule added, a rule change signed by the code with our own routine, a passkey made outside wallet creation signing in, the address-in-user-ID idea. Fees measured. Every "unverified" below is settled here | nothing |
 | 10 | **Engine: rules, guard, one-call pipeline. Written 2026-12-21, cloud run open** | `rules`, wider `decode` and `risk`, the pipeline for any call, the creation search fixed. Payments keep working unchanged (all 34 checks) | 9 |
-| 11 | **Spending limit (L1)** | Settings: set and remove a daily limit per token. Send shows what is left. Over the limit is refused by the contract and explained. Sponsor pays for the two rule functions | 10 |
+| 11 | **Spending limit (L1). Written 2026-12-21, cloud run open** | Settings: set and remove a daily limit per token. Send shows what is left. Over the limit is refused by the contract and explained. Sponsor pays for the two rule functions | 10 |
 | 12 | **Transactions from outside** | Paste screen, examples, risk table, STOP cases. Sponsor pays for `approve` on listed tokens | 10 |
 | 13 | **Recovery code and guard** | Add a code, recover with it on a clean browser, put the new passkey on the limit rules, remove a lost passkey. Guard checks on every path | 10, 11 for the sponsor rules |
 | 14 | **If time is left** | A second passkey (R2), then "Lock the limit" (L2) | 13 |
@@ -222,9 +222,125 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
 - Cut order if time runs short, last first: 14 → the recover-on-a-clean-browser polish in 13 → the examples in 12. Slices 11 and 12 are independent of each other after 10
 - Where things run: as before. Test page on the PC with no installs, then the cloud environment with a real passkey, then the host
 
+## Slice 11 plan: spending limit (L1)
+
+Written 2026-12-21 after slice 10. **The owner chose all four recommended options the same day ("Build as recommended"): 1A, 2A, a Settings screen, a day only.** Built the same day, results in "Progress".
+
+### Done when
+
+- Settings lists every token with its limit: none, or "5 XLM a day, 3 left"
+- A limit can be set: amount → review → one device prompt → confirmed → the rules are read again and compared with what the review promised
+- A limit can be removed the same way
+- Send shows what is left on the amount step. "Use the whole balance" stops at the limit when that is lower
+- A payment over the limit is stopped at the review. The contract's own refusal can be shown on purpose (choice 1) and is then named "over the spending limit", with either fee payer
+- The sponsor pays for the two rule functions and for payments under a limit
+- Checks in the app README, run in the test page first, then with a real passkey
+
+### Screens
+
+- **Home**: the Wallet card gets a "Settings" button
+- **Settings** (new): one card "Spending limits", one row per token, "Set a limit" or "Remove"
+  - The card says what a limit is and what it is not, in two sentences: the wallet's contract refuses a payment through this wallet that goes over it. Someone who holds your passkey and uses other software is not held by it (the honest limit of L1, section B)
+- **Set a limit**: amount field for one token → Review
+- **Review of a rule change**, same layout as a payment review
+  - What changes, in plain words: "Payments of XLM from this wallet: at most 5 XLM within about a day"
+  - "After this change the wallet can be opened by: …", from the guard
+  - Who pays the fee. Details: the call as the network previewed it, the rule the signature names, the signature's end
+  - Confirm with passkey. Afterwards: "Confirmed", then "The wallet's rules are as promised" or a warning that lists what differs
+- **Send**: a line under the amount field ("Daily limit: 3 XLM of 5 XLM left"), the capped whole-balance button, one more row in the review's details
+
+### Engine
+
+- `pipeline/flow`: one more optional step, **verify**, that runs after the network confirmed and puts its finding into the state. It can never turn a confirmed transaction into a failed one
+- **Rule-change flow** (new, on the shared flow). Prepare does, in this order:
+  - reads the rules
+  - asks the guard. A refusal ends here with "would lock the wallet" and the guard's sentence
+  - refuses a second limit rule for a token that already has one
+  - has the adapter build and preview the call, signed under the key's own way in
+  - checks the preview: it must be exactly the expected function on this wallet, approved once by this wallet, nothing beneath it, nobody else to sign. Anything else is STOP
+  - Verify reads the rules again, a few times if the network is a moment behind, and compares
+- **Limits store** (new), like the balances store: per token the limit rule and what is left, with refresh. Used by Settings and Send
+- `rules`: build the limit rule for a token (name "limit XLM", the signed-in key, the policy, no end), find a token's limit rule
+- Payments: an intent can say "past the limit on purpose" (choice 1). The over-limit finding is then a caution with a tick box instead of a STOP
+- Not checked before signing: that the previewed call's arguments describe the same rule as the review. They are opaque to the decoder (maps). The adapter builds them from the same request, and verify compares the outcome on the network
+
+### App adapters
+
+- Passkey adapter: build "add rule" and "remove rule" with the kit, and a prepared signature for them (`signAdmin` behind the held prompt, **(unverified)**, first thing to prove)
+- Network adapter: one function that turns any previewed call into the engine's plain record (today it is inside the payment builder). Submitting reads the preview's diagnostic events and names the limit policy's refusal (#3221)
+- Sponsor fee payer: maps the sponsor's new answer "over the limit"
+
+### Fee sponsor
+
+- New rule: `add_context_rule` or `remove_context_rule`, called on a wallet by that same wallet, one approval by that wallet for exactly this call, nothing beneath it, and the wallet runs the approved code. As narrow as the transfer rule
+- A failed preview is checked for the limit policy's refusal and answered with its own code
+- Unit tests for both. The status answer lists the new calls
+- **The host must be redeployed** before the hosted app can set a limit. Until then the sponsor answers "not covered"
+
+### Order of work
+
+1. Prove in the test page: `signAdmin` behind the held prompt · the fee the network reserves for the first payment under a limit, against the sponsor's limit of 0.5 XLM · the shape of the refusal in the preview's events
+2. Engine with unit tests
+3. Adapters and sponsor with unit tests
+4. Screens
+5. Test page run with both fee payers, README checks, docs
+
+### Risks
+
+- `signAdmin` behind the held prompt **(unverified)**. If the kit reaches the device prompt by another road there, the prepared signature needs its own code
+- The first payment under a limit was charged 0.273 XLM. What the network reserves for it is higher and was not measured. If it is above 0.5 XLM the sponsor refuses it, and the sponsor's limit has to be raised
+- Slice 10 is not type-checked yet. Its checks (35 to 38) should run before or while this slice is built, so that this slice does not stand on an error
+- The day is counted in ledgers (17,280). It is about a day, not exactly one. The screens say "about a day"
+
+### Choices
+
+1. **Showing the contract's own refusal** (the demo line in `09`)
+   - A, recommended: the STOP stays. Next to it, only on this STOP, a link "Let the contract refuse it". It prepares the same payment as a caution with a tick box. Confirm opens the prompt, the contract refuses, nothing is sent, and the app names the refusal
+   - B: STOP only. The demo says "the wallet stops it, and the contract would too"
+   - C: no STOP, always the caution with a tick box
+2. **Changing a limit**
+   - A, recommended: remove it, then set a new one. Two confirmations. The count starts again, which is in line with L1: whoever can change the limit can also remove it
+   - B: one confirmation through the policy's `set_spending_limit`. Keeps the count. Needs a third sponsor rule and more code
+3. **Where**: a Settings screen behind a button on Home (recommended), or a card on Home itself
+4. **Period**: a day only (recommended), or a choice of day and week
+
 ## Progress
 
 - **Slice 9 — done 2026-12-21.** Results above
+- **Slice 11 — written 2026-12-21 and checked in the test page on the real test network, with the test fee account and with the sponsor. Not yet run in the cloud environment: the type check and a real passkey (checks 39 to 47 in `apps/mobile/README.md`).**
+  - The three open points of the plan, proven first
+    - The library's signature for wallet changes (`signAdmin`) goes through the same held prompt: one prompt, three network reads before it, none after it. No extra code was needed
+    - What the network reserves: first payment under a limit 0.318 XLM (charged 0.276), later ones 0.037, adding a limit rule 0.16 to 0.20, removing one 0.096. All under the sponsor's 0.5 XLM. The sponsor's limit stays as it is
+    - The refusal in a failed preview: the error text is `Error(Auth, InvalidAction)`. The diagnostic events name the limit policy contract and its error 3221. Both fee payers now read that
+  - Engine
+    - `flow`: an optional second look after the network confirmed (`verify`). Its finding or its failure is kept beside the result. The outcome never changes
+    - `changes` (new): the flow for "set a limit" and "remove a limit". Order: read the rules, refuse a second limit for the same token, ask the guard, pick the rule to sign under, build and preview, require the preview to be exactly the expected call on this wallet (one approval by the wallet, nothing beneath it, nobody else, nothing moving, and for a removal the right rule number), else STOP. Afterwards the rules are read up to five times and compared
+    - `limits` (new): per token, the limit that binds the signed-in key and what is left
+    - `rules`: the limit rule of a token, a new limit rule (name "limit XLM"), a period in words
+    - Payments: "past the limit on purpose" turns the STOP into a caution with a tick box
+    - `errors`: "this change cannot be made as things are" (a second limit, nothing to remove)
+    - 251 unit tests pass (220 before): changes 14, limits 6, flow 3, rules 3, risk 1, pipeline 1, sponsor 3
+  - App
+    - Passkey adapter: builds `add_context_rule` and `remove_context_rule` with the library from the engine's plain rule, and prepares the wallet-change signature
+    - Network adapter: one function turns any previewed call into the engine's record. Submitting no longer hides why a preview failed: the limit policy's refusal is named
+    - Screens: **Settings** (new, behind a button on the wallet card) with the limits, "Set a limit", the review of a change and its outcome. **Send**: what is left under the amount field, "Use all that the limit allows", the rule and its limit in the review's details, and the link "Let the contract refuse it" on the over-limit STOP
+    - No dependency added
+  - Fee sponsor
+    - Pays for a wallet adding or removing one of its own rules: called on a wallet by that wallet, one approval for exactly that call, approved wallet code. A new rule may attach the spending-limit policy and no other, because attaching a policy runs its code in the paid transaction
+    - Answers `over-limit` (422) when the limit policy refused a payment
+    - **The host has to be deployed again** before the hosted app can set a limit or name the refusal
+  - Run in the test page, simulated passkey, real test network
+    - Settings read an existing 5 XLM limit with 3 left. Removed it through the screens: review names `remove_context_rule(5)`, rule 0, one prompt, "the rules are as the review said"
+    - Set 5 XLM again: review names `add_context_rule` with the name "limit XLM", one prompt, rule 6 on the network, verified
+    - Send: "5 XLM of 5 XLM is left", the capped button fills 5. 2 XLM passed under rule 6. Then 4 XLM: STOP, no Confirm. "Let the contract refuse it": caution, tick box, one prompt, **Not sent** with the over-limit explanation and contract error 3221 in the details. Balance unchanged
+    - A second XLM limit and removing a limit that is not there: refused before anything is built. A closed prompt on a change: ready again, then confirmed
+    - Through the sponsor: a first JTEST payment under a new limit, an over-limit payment answered `over-limit`, a limit removed and one set from the screens. Refused by the sponsor: the same request twice (would fail), another contract as the policy, an approval for a different call, `add_signer`, a rule change on a contract that is not a wallet, no approval
+    - Settings at phone width: nothing runs off the side
+    - Both limits were removed again. The test wallet is back to one rule
+  - Not covered
+    - The type check, a real passkey, the deployed sponsor
+    - A rule change is not offered for anything but a limit yet (recovery is slice 13)
+    - The previewed call's arguments (signers, policy values) are shown as "vec" and "map". They are compared with the review only after confirmation, by reading the rules. The limit's amount itself is not compared: the rules hold the policy, not its values. Settings shows the amount the policy holds right after
 - **Slice 10 — written 2026-12-21 and checked in the test page on the real test network. Not yet run in the cloud environment: the type check and a real passkey (checks 35 to 38 in `apps/mobile/README.md`).**
   - Engine
     - `rules` (new): rules, keys and limits as plain data. Which rule a signature names (a transfer of a token with a limit rule goes under that rule, everything else under the key's own way in). What is left of a limit, counted the way the policy counts and never more than it will allow. The lock-out guard as one function that takes the rules, a change and the keys at hand, and answers with the rules as they will be or with a refusal in a sentence. A comparison of the rules after a change with what was promised
@@ -247,7 +363,7 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
     - With the limit rule in place, the lookup service cut off and the browser's wallet storage emptied: Sign in opened the wallet in under 3 seconds, and the creation search looked in one ledger, the right one
     - A closed prompt gets the payment ready again, as before. A payment through the sponsor works as before
     - The limit rule was removed again. The test wallet is back to one rule
-  - Open for slice 11
+  - Open for slice 11 (the first two were settled there: the link "Let the contract refuse it", and both fee payers name the refusal)
     - **The demo line "try to exceed it → refused by the wallet's own contract" no longer happens by itself**: the app now stops an over-limit payment before the prompt, as planned. The STOP text says that the contract would refuse it. If the demo should show the contract's own refusal, slice 11 needs a deliberate way to send such a payment anyway. Owner's call
     - The contract's refusal code is not yet read from the preview's events. The explanation for it exists in the engine, the adapter and the sponsor still have to name it
     - A payment now makes two more reads before the review (the rule count and rule 0, in parallel). Measured prepare time stayed at about 1.5 seconds

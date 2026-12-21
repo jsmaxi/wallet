@@ -5,6 +5,7 @@ import { BuildCheck } from './src/screens/BuildCheck';
 import { Home } from './src/screens/Home';
 import { Receive } from './src/screens/Receive';
 import { Send } from './src/screens/Send';
+import { Settings } from './src/screens/Settings';
 import { Welcome } from './src/screens/Welcome';
 import { Progress, Screen, Title } from './src/ui';
 
@@ -13,6 +14,7 @@ export default function App() {
   const [showBuildCheck, setShowBuildCheck] = useState(false);
   const [showSend, setShowSend] = useState(false);
   const [showReceive, setShowReceive] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => { void session.start(); }, []);
 
@@ -28,7 +30,13 @@ export default function App() {
   if (state.status === 'signed-in' && state.wallet) {
     if (showSend) return <Send wallet={state.wallet} onClose={() => setShowSend(false)} />;
     if (showReceive) return <Receive wallet={state.wallet} onClose={() => setShowReceive(false)} />;
-    return <Home state={state} wallet={state.wallet} onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} />;
+    if (showSettings) return <Settings wallet={state.wallet} onClose={() => setShowSettings(false)} />;
+    return (
+      <Home
+        state={state} wallet={state.wallet}
+        onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onSettings={() => setShowSettings(true)}
+      />
+    );
   }
   return <Welcome state={state} onBuildCheck={() => setShowBuildCheck(true)} />;
 }

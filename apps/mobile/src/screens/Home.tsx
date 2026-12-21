@@ -1,4 +1,4 @@
-// Signed in: the balances, test funds, the wallet's address and the way out.
+// Signed in: the balances, test funds, the wallet's address, its settings and the way out.
 import { Linking } from 'react-native';
 import { TESTNET, explorerLink, formatUnits, nativeToken, truncateMiddle } from '@jayx/core';
 import type { SessionState, TokenInfo, Wallet } from '@jayx/core';
@@ -12,7 +12,9 @@ const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { h
 /** How much one request for test funds adds, in whole tokens. */
 const perRequest = (token: TokenInfo): string => formatUnits(BigInt(token.native ? TEST_FUNDS_XLM : TEST_TOKEN_CLAIM), 0);
 
-export function Home({ state, wallet, onSend, onReceive }: { state: SessionState; wallet: Wallet; onSend: () => void; onReceive: () => void }) {
+export function Home({ state, wallet, onSend, onReceive, onSettings }: {
+  state: SessionState; wallet: Wallet; onSend: () => void; onReceive: () => void; onSettings: () => void;
+}) {
   const { balances, funds } = useBalances(wallet.address);
 
   const empty = funds.status === 'ready' && funds.items.every((item) => item.units === 0n);
@@ -83,7 +85,8 @@ export function Home({ state, wallet, onSend, onReceive }: { state: SessionState
 
       <Card>
         <Heading>Wallet</Heading>
-        <Hint>Wallet {truncateMiddle(wallet.address)}. A smart wallet on the Stellar test network. Signing out closes it on this browser. The wallet and its passkey stay, and the same passkey signs you in again.</Hint>
+        <Hint>Wallet {truncateMiddle(wallet.address)}. A smart wallet on the Stellar test network. Settings holds its spending limits. Signing out closes it on this browser. The wallet and its passkey stay, and the same passkey signs you in again.</Hint>
+        <Button label="Settings" onPress={onSettings} />
         <Button label="View on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))} />
         <Button label="Sign out" kind="quiet" disabled={state.busy !== null} busy={state.busy === 'signing-out'} onPress={() => void session.signOut()} />
       </Card>

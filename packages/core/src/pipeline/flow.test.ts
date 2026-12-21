@@ -63,3 +63,57 @@ test('flow: a request that cannot be prepared is explained, with nothing to drop
   assert.equal(flow.getState().error?.kind, 'invalid-input');
   assert.deepEqual(log, []);
 });
+
+test('flow: a second look runs after the network confirmed and its finding is kept', async () => {
+  const seen: string[] = [];
+  let release: (finding: string) => void = () => {};
+  const flow = createFlow<string, Note, string>({
+    prepare: async (intent) => ({ handle: 'h', review: { intent, blocked: false, words: 1 } }),
+    sign: async () => ({ func: 'FUNC', auth: [] }),
+    discard: () => {},
+    submit: async () => ({ hash: 'HASH', ledger: 7 }),
+    verify: (review, result) => new Promise<string>((resolve) => { release = (finding) => resolve(`${finding} for ${review.intent} in ${result.ledger}`); }),
+  });
+  flow.subscribe(() => { const s = flow.getState(); seen.push(`${s.phase}${s.verifying ? ' verifying' : ''}${s.finding ? ' found' : ''}`); });
+  await flow.prepare('change');
+  const confirmed = flow.confirm();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(flow.getState().phase, 'done');
+  assert.equal(flow.getState().verifying, true);
+  assert.equal(flow.getState().finding, null);
+  release('as promised');
+  await confirmed;
+  assert.equal(flow.getState().verifying, false);
+  assert.equal(flow.getState().finding, 'as promised for change in 7');
+  assert.deepEqual(seen.slice(-2), ['done verifying', 'done found']);
+  // Starting again clears the finding.
+  flow.reset();
+  assert.equal(flow.getState().finding, null);
+});
+
+test('flow: a second look that fails leaves the confirmation standing', async () => {
+  const flow = createFlow<string, Note, string>({
+    prepare: async (intent) => ({ handle: 'h', review: { intent, blocked: false, words: 1 } }),
+    sign: async () => ({ func: 'FUNC', auth: [] }),
+    discard: () => {},
+    submit: async () => ({ hash: 'HASH', ledger: 7 }),
+    verify: async () => { throw new Error('fetch failed'); },
+  });
+  await flow.prepare('change');
+  await flow.confirm();
+  const state = flow.getState();
+  assert.equal(state.phase, 'done');
+  assert.deepEqual(state.result, { hash: 'HASH', ledger: 7 });
+  assert.equal(state.error, null);
+  assert.equal(state.verifying, false);
+  assert.ok(state.verifyError);
+});
+
+test('flow: without a second look nothing is said to be verifying', async () => {
+  const { flow } = setup();
+  await flow.prepare('pay');
+  await flow.confirm();
+  assert.equal(flow.getState().verifying, false);
+  assert.equal(flow.getState().finding, null);
+  assert.equal(flow.getState().verifyError, null);
+});

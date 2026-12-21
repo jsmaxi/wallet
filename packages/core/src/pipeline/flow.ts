@@ -26,7 +26,7 @@ export type Stamp = {
 
 export type FlowPhase = 'idle' | 'preparing' | 'ready' | 'signing' | 'submitting' | 'done' | 'failed';
 
-export type FlowState<Review> = {
+export type FlowState<Review, Finding = never> = {
   phase: FlowPhase;
   prepared: (Review & Stamp) | null;
   result: Submitted | null;
@@ -34,10 +34,16 @@ export type FlowState<Review> = {
   error: ExplainedError | null;
   /** True when Confirm found the review out of date and prepared it again instead of signing. */
   refreshed: boolean;
+  /** True while a confirmed transaction's outcome is looked at once more. Only while 'done'. */
+  verifying: boolean;
+  /** What that second look found. Null before it finished, and for flows without one. */
+  finding: Finding | null;
+  /** Why the second look could not be completed. The transaction itself stays confirmed. */
+  verifyError: ExplainedError | null;
 };
 
-export type Flow<Intent, Review> = {
-  getState(): FlowState<Review>;
+export type Flow<Intent, Review, Finding = never> = {
+  getState(): FlowState<Review, Finding>;
   subscribe(listener: () => void): () => void;
   prepare(intent: Intent): Promise<void>;
   /** Call directly from the press. Opens the device prompt at once when the review is current. */
@@ -48,7 +54,7 @@ export type Flow<Intent, Review> = {
 };
 
 /** What a kind of transaction brings to the flow. */
-export type FlowSteps<Intent, Review extends Reviewed<Intent>> = {
+export type FlowSteps<Intent, Review extends Reviewed<Intent>, Finding = never> = {
   /**
    * All checks and all network work. Opens no device prompt. Returns the review and a handle to
    * the signature that waits. Throws when there is nothing to review.
@@ -63,6 +69,12 @@ export type FlowSteps<Intent, Review extends Reviewed<Intent>> = {
   submit(call: HostCall): Promise<Submitted>;
   /** Called once the network has confirmed. A failure here changes nothing about the outcome. */
   done?(review: Review, result: Submitted): void;
+  /**
+   * A second look after the network has confirmed: is the outcome what the review promised?
+   * Its answer is shown next to the confirmation. It can never turn a confirmed transaction
+   * into a failed one.
+   */
+  verify?(review: Review, result: Submitted): Promise<Finding>;
 };
 
 export type FlowOptions = {
@@ -71,18 +83,21 @@ export type FlowOptions = {
   staleAfterMs?: number;
 };
 
-export function createFlow<Intent, Review extends Reviewed<Intent>>(steps: FlowSteps<Intent, Review>, options: FlowOptions = {}): Flow<Intent, Review> {
+export function createFlow<Intent, Review extends Reviewed<Intent>, Finding = never>(
+  steps: FlowSteps<Intent, Review, Finding>, options: FlowOptions = {},
+): Flow<Intent, Review, Finding> {
   const now = options.now ?? (() => Date.now());
   const staleAfterMs = options.staleAfterMs ?? 90_000;
 
-  let state: FlowState<Review> = { phase: 'idle', prepared: null, result: null, error: null, refreshed: false };
+  const untouched = { verifying: false, finding: null, verifyError: null };
+  let state: FlowState<Review, Finding> = { phase: 'idle', prepared: null, result: null, error: null, refreshed: false, ...untouched };
   const listeners = new Set<() => void>();
   let disposed = false;
   let handle: string | null = null;
   // Every prepare gets a number. A prepare that was overtaken by a newer one must not write its result.
   let run = 0;
 
-  function set(patch: Partial<FlowState<Review>>): void {
+  function set(patch: Partial<FlowState<Review, Finding>>): void {
     if (disposed) return;
     state = { ...state, ...patch };
     for (const listener of [...listeners]) listener();
@@ -99,7 +114,7 @@ export function createFlow<Intent, Review extends Reviewed<Intent>>(steps: FlowS
   async function runPrepare(intent: Intent, keep: { error: ExplainedError | null; refreshed: boolean }): Promise<void> {
     const mine = ++run;
     drop();
-    set({ phase: 'preparing', prepared: null, result: null, error: keep.error, refreshed: keep.refreshed });
+    set({ phase: 'preparing', prepared: null, result: null, error: keep.error, refreshed: keep.refreshed, ...untouched });
     try {
       const prepared = await steps.prepare(intent);
       if (disposed || mine !== run) {
@@ -160,14 +175,25 @@ export function createFlow<Intent, Review extends Reviewed<Intent>>(steps: FlowS
         }
         if (disposed || mine !== run) return;
         set({ phase: 'submitting' });
+        let result: Submitted;
         try {
-          const result = await steps.submit(call);
+          result = await steps.submit(call);
           if (disposed || mine !== run) return;
           try { steps.done?.(prepared, result); } catch { /* the outcome stands */ }
-          set({ phase: 'done', result, error: null });
+          set({ phase: 'done', result, error: null, verifying: steps.verify !== undefined });
         } catch (error) {
           if (disposed || mine !== run) return;
           set({ phase: 'failed', prepared: null, error: explainError(error) });
+          return;
+        }
+        if (!steps.verify) return;
+        try {
+          const finding = await steps.verify(prepared, result);
+          if (disposed || mine !== run) return;
+          set({ verifying: false, finding });
+        } catch (error) {
+          if (disposed || mine !== run) return;
+          set({ verifying: false, verifyError: explainError(error) });
         }
       })();
     },
@@ -176,7 +202,7 @@ export function createFlow<Intent, Review extends Reviewed<Intent>>(steps: FlowS
       if (disposed || state.phase === 'signing' || state.phase === 'submitting') return;
       run++;
       drop();
-      set({ phase: 'idle', prepared: null, result: null, error: null, refreshed: false });
+      set({ phase: 'idle', prepared: null, result: null, error: null, refreshed: false, ...untouched });
     },
 
     dispose() {

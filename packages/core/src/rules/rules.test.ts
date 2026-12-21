@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_LIMIT_ENTRIES, NEW_RULE_ID, checkRuleChange, chooseRule, compareRules, describeWaysIn, isWayIn, limitStatus, sameSigner, signerKind, waysIn,
+  MAX_LIMIT_ENTRIES, MAX_RULE_NAME_BYTES, NEW_RULE_ID, checkRuleChange, chooseRule, compareRules, describeWaysIn, isWayIn, limitRuleFor, limitStatus,
+  newLimitRule, periodWords, sameSigner, signerKind, waysIn,
 } from './index.ts';
 import type { GuardProblem, RuleChange, RuleSigner, WalletRule } from './index.ts';
 import { TESTNET } from '../network/index.ts';
@@ -234,4 +235,28 @@ test('ways in are named by the kind of key and by whether it is the one in use',
     'The passkey you are using now', 'A recovery code', 'Another passkey', `The account or contract ${OTHER_ACCOUNT.slice(0, 4)}…${OTHER_ACCOUNT.slice(-4)}`,
   ]);
   assert.deepEqual(describeWaysIn(rules.slice(1, 4), [CODE, NEW_PASSKEY], KINDS), ['Another passkey', 'The recovery code you entered']);
+});
+
+test('the limit rule of a token is found for the key it binds, and only for that key', () => {
+  const rules = [...FRESH, limit(2, XLM.contract), limit(5, XLM.contract)];
+  assert.equal(limitRuleFor(rules, XLM.contract, PASSKEY, POLICY, 1_000_000)?.id, 2);
+  assert.equal(limitRuleFor(rules, JTEST, PASSKEY, POLICY, 1_000_000), null);
+  assert.equal(limitRuleFor(rules, XLM.contract, NEW_PASSKEY, POLICY, 1_000_000), null);
+  assert.equal(limitRuleFor(FRESH, XLM.contract, PASSKEY, POLICY, 1_000_000), null);
+});
+
+test('a new limit rule passes the guard and its name fits the contract\'s limit', () => {
+  const rule = newLimitRule(XLM, PASSKEY, POLICY);
+  assert.deepEqual(rule, { scope: { type: 'contract', contract: XLM.contract }, name: 'limit XLM', signers: [PASSKEY], policies: [POLICY], validUntil: null });
+  assert.equal(problem(FRESH, { type: 'add-rule', rule }), 'ok');
+  const long = newLimitRule({ ...XLM, symbol: 'AVERYLONGTOKENSYMBOLNAME' }, PASSKEY, POLICY);
+  assert.ok(new TextEncoder().encode(long.name).length <= MAX_RULE_NAME_BYTES);
+});
+
+test('a period is said in plain words', () => {
+  assert.equal(periodWords(17_280), 'about a day');
+  assert.equal(periodWords(7 * 17_280), 'about 7 days');
+  assert.equal(periodWords(720), 'about an hour');
+  assert.equal(periodWords(4_320), 'about 6 hours');
+  assert.equal(periodWords(10), 'less than an hour');
 });

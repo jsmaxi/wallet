@@ -227,3 +227,13 @@ test('call: the most serious finding comes first', () => {
   assert.deepEqual(levels, [...levels].sort((a, b) => ['block', 'caution', 'info'].indexOf(a) - ['block', 'caution', 'info'].indexOf(b)));
   assert.equal(worstLevel(callRisks(record)), 'block');
 });
+
+test('a payment over the limit that was asked for on purpose is a caution that can be confirmed', () => {
+  const limit = { limit: 50_000_000n, periodLedgers: 17_280, spent: 40_000_000n, left: 10_000_000n, full: false };
+  const risks = assessTransfer(input({ limit, pastLimit: true }));
+  assert.deepEqual(risks.map((risk) => `${risk.level}:${risk.code}`), ['caution:over-limit-on-purpose']);
+  assert.match(risks[0]?.detail ?? '', /1 XLM is left/);
+  assert.match(risks[0]?.detail ?? '', /Nothing will be sent/);
+  // Asking for it changes nothing about a payment that fits.
+  assert.deepEqual(codes({ intent: { token: XLM, to: ACCOUNT, units: 10_000_000n }, summary: decodeSimulation(recordedTransfer(ACCOUNT, 10_000_000n), { wallet: WALLET, tokens: [XLM] }), limit, pastLimit: true }), []);
+});

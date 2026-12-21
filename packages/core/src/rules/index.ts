@@ -9,6 +9,8 @@
 // - A rule without a policy needs every one of its keys. So a second key on such a rule is not
 //   a second way in: it makes every signature need both.
 import { truncateMiddle } from '../address/index.ts';
+import { LEDGERS_PER_DAY } from '../network/index.ts';
+import type { TokenInfo } from '../network/index.ts';
 
 /** Which calls a rule covers. */
 export type RuleScope =
@@ -115,6 +117,30 @@ export function chooseRule(rules: WalletRule[], question: RuleQuestion): RuleCho
   }
   const open = rules.filter((rule) => isWayIn(rule) && holds(rule, signer)).sort(byId)[0];
   return open ? { rule: open, limited: false } : null;
+}
+
+/** The rule that limits this key's payments of a token, if there is one. The lowest number when there are several. */
+export function limitRuleFor(rules: WalletRule[], token: string, signer: RuleSigner, limitPolicy: string, latestLedger: number): WalletRule | null {
+  const choice = chooseRule(rules, { signer, contract: token, fn: 'transfer', limitPolicy, latestLedger });
+  return choice && choice.limited ? choice.rule : null;
+}
+
+/** A new limit rule for one token: this key, the limit policy, no end. */
+export function newLimitRule(token: TokenInfo, signer: RuleSigner, limitPolicy: string): Omit<WalletRule, 'id'> {
+  let name = `limit ${token.symbol}`;
+  while (utf8Length(name) > MAX_RULE_NAME_BYTES) name = name.slice(0, -1);
+  return { scope: { type: 'contract', contract: token.contract }, name, signers: [signer], policies: [limitPolicy], validUntil: null };
+}
+
+/** What a limit policy is set up with. */
+export type LimitSetting = { units: bigint; periodLedgers: number };
+
+/** A period in plain words. Ledgers close about every five seconds, so every figure is "about". */
+export function periodWords(ledgers: number): string {
+  if (ledgers === LEDGERS_PER_DAY) return 'about a day';
+  if (ledgers % LEDGERS_PER_DAY === 0) return `about ${ledgers / LEDGERS_PER_DAY} days`;
+  const hours = Math.round((ledgers * 5) / 3600);
+  return hours < 1 ? 'less than an hour' : hours === 1 ? 'about an hour' : `about ${hours} hours`;
 }
 
 export type LimitStatus = {

@@ -14,7 +14,13 @@ import { createFlow } from './flow.ts';
 import type { Flow, FlowPhase, FlowState, Stamp } from './flow.ts';
 
 /** What the person asked for. */
-export type TransferIntent = { token: TokenInfo; to: string; units: bigint };
+export type TransferIntent = {
+  token: TokenInfo;
+  to: string;
+  units: bigint;
+  /** Send a payment over the spending limit anyway, to see the wallet's contract refuse it. */
+  pastLimit?: boolean;
+};
 
 /** What is at the recipient's address, as far as the network can tell. */
 export type RecipientKind =
@@ -145,6 +151,7 @@ export function createPipeline(options: PipelineOptions): Pipeline {
           recipient: prepared.recipient,
           paidBefore: options.paidBefore ? options.paidBefore(to.text) : false,
           limit: rule ? rule.limit : null,
+          pastLimit: intent.pastLimit === true,
         });
         return {
           handle: prepared.handle,

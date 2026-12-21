@@ -1,10 +1,11 @@
 // Wires the engine to the outside world. Screens import from here.
-import { TESTNET, createBalances, createPipeline, createSession } from '@jayx/core';
-import type { Balances, FaucetPort, LedgerPort, Pipeline, RulesPort } from '@jayx/core';
+import { TESTNET, createBalances, createLimits, createPipeline, createRuleChanges, createSession } from '@jayx/core';
+import type { Balances, FaucetPort, LedgerPort, Limits, Pipeline, RuleChanges, RulesPort } from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
 import { claimCall, readLimit, readRules, sendTestFunds, tokenBalance } from './adapters/stellar';
+import { createRuleChangePort } from './adapters/ruleChanges';
 import { createTransfers } from './adapters/transfers';
 import { SPONSOR_URL } from './config';
 
@@ -16,6 +17,7 @@ export const feePayer = SPONSOR_URL ? createSponsorFeePayer(SPONSOR_URL) : creat
 const kitWallet = createKitWallet(feePayer);
 export const session = createSession(kitWallet.account);
 const transfers = createTransfers(kitWallet.signer);
+const ruleChanges = createRuleChangePort(kitWallet.signer, kitWallet.rules);
 
 const ledger: LedgerPort = { balance: (token, owner) => tokenBalance(token.contract, owner) };
 // The wallet's rules are read from the network for every payment, so that the wallet names the
@@ -63,6 +65,29 @@ export function pipelineOf(address: string): Pipeline {
       const list = paidList(address);
       if (!list.includes(to)) globalThis.localStorage.setItem(paidKey(address), JSON.stringify([...list, to].slice(-200)));
     },
+  });
+}
+
+/** The spending limits of one wallet, as they bind the passkey that is signed in. Whoever makes it disposes of it. */
+export function limitsOf(address: string): Limits {
+  return createLimits({
+    rules, wallet: address, tokens: TESTNET.tokens,
+    signer: () => kitWallet.signer.identity(), limitPolicy: TESTNET.spendingLimitPolicy,
+  });
+}
+
+/** Changes to one wallet's rules: review, confirm, then compare with the network. Whoever makes it disposes of it. */
+export function ruleChangesOf(address: string, onChanged?: () => void): RuleChanges {
+  return createRuleChanges({
+    wallet: address,
+    rules,
+    changes: ruleChanges,
+    fees: feePayer,
+    signer: () => kitWallet.signer.identity(),
+    limitPolicy: TESTNET.spendingLimitPolicy,
+    kinds: { webauthnVerifier: TESTNET.webauthnVerifier, ed25519Verifier: TESTNET.ed25519Verifier },
+    tokens: TESTNET.tokens,
+    onChanged,
   });
 }
 

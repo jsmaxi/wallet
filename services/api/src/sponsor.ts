@@ -4,7 +4,7 @@
 // Written against the web's own Request and Response, so the same function runs on any host
 // that speaks them, and in the local development server.
 import { BASE_FEE, Contract, Keypair, Operation, TransactionBuilder, rpc } from '@stellar/stellar-sdk';
-import { BadRequest, codeOfInstance, readCall } from './read.ts';
+import { BadRequest, codeOfInstance, contractRefused, readCall } from './read.ts';
 import type { ReadCall } from './read.ts';
 import { checkCall, checkFee, checkWalletCode } from './rules.ts';
 import type { Decision, Limiter, SponsorPolicy } from './rules.ts';
@@ -45,6 +45,8 @@ const refuse = (decision: Decision): void => {
 
 const textOf = (error: unknown): string => String((error as { message?: unknown } | null)?.message ?? error).slice(0, 400);
 const BUSY = /queue full|retry later|too many requests|rate limit/i;
+/** The spending-limit contract's own error for "this payment is over the limit". */
+const SPENDING_LIMIT_EXCEEDED = 3221;
 
 // Which header holds the caller's address, and whether a caller can forge it, differs per host.
 // So the host's entry file names the caller. Without one, all callers share a single allowance.
@@ -108,7 +110,12 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
       // The preview runs the call with its authorizations, including the wallet's own signature
       // check. A call the wallet would refuse stops here, before anything is paid.
       const preview = await server.simulateTransaction(raw);
-      if (rpc.Api.isSimulationError(preview)) throw new Stop(422, 'would-fail', `The network reports that this would fail: ${String(preview.error).slice(0, 300)}`);
+      if (rpc.Api.isSimulationError(preview)) {
+        if (contractRefused((preview as { events?: unknown }).events, config.policy.limitPolicies, SPENDING_LIMIT_EXCEEDED)) {
+          throw new Stop(422, 'over-limit', 'The wallet\'s own spending-limit contract refused this payment: it is over the limit.');
+        }
+        throw new Stop(422, 'would-fail', `The network reports that this would fail: ${String(preview.error).slice(0, 300)}`);
+      }
       if (rpc.Api.isSimulationRestore(preview)) throw new Stop(422, 'would-fail', 'Part of the wallet\'s data has expired on the network and must be restored first.');
 
       const prepared = rpc.assembleTransaction(raw, preview).build();
@@ -163,6 +170,9 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
     if (call.facts.kind === 'claim' && call.facts.to !== null) {
       refuse(checkWalletCode(await codeOf(call.facts.to), config.policy));
     }
+    if (call.facts.kind === 'wallet-rule') {
+      refuse(checkWalletCode(await codeOf(call.facts.wallet), config.policy));
+    }
     const hash = await inLine(() => submit(call));
     // Accepted by the network, not yet final. The caller follows the transaction by its hash.
     return answer(202, { hash }, origin);
@@ -180,7 +190,7 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
           service: 'sponsor',
           network: config.network,
           payer: payer.publicKey(),
-          pays: ['create-wallet', 'transfer', 'claim'],
+          pays: ['create-wallet', 'transfer', 'claim', 'wallet-rule'],
           maxFeeStroops: config.policy.maxFeeStroops.toString(),
         }, origin);
       }

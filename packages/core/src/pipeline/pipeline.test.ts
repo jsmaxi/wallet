@@ -437,3 +437,17 @@ test('a failure while the review is put together drops the prepared signature', 
   assert.equal(pipeline.getState().phase, 'failed');
   assert.deepEqual(log, ['prepare account 125000000', 'discard h1']);
 });
+
+test('rules: a payment over the limit can be sent on purpose, to let the contract refuse it', async () => {
+  const { option } = withRules([MAIN, LIMIT], [20_000_000n, 20_000_000n]);
+  const refuse = Object.assign(new Error('The wallet\'s contract refused it: over the spending limit.'), { name: 'OverLimit' });
+  const { pipeline, log } = setup({ rules: option, submit: async () => { throw refuse; } });
+  await pipeline.prepare({ ...INTENT, units: 40_000_000n, pastLimit: true });
+  const prepared = pipeline.getState().prepared;
+  assert.equal(prepared?.blocked, false);
+  assert.deepEqual(prepared?.risks.map((risk) => `${risk.level}:${risk.code}`), ['caution:over-limit-on-purpose']);
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().phase, 'failed');
+  assert.equal(pipeline.getState().error?.kind, 'over-limit');
+  assert.ok(log.some((line) => line.startsWith('sign')));
+});

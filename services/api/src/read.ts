@@ -1,7 +1,7 @@
 // Turns a request into the plain facts that `rules.ts` decides on.
 // This is the only file that takes a request's transaction data apart. Anything it does not
 // recognise is reported as "unsupported", so that the rules refuse it.
-import { Address, hash, xdr } from '@stellar/stellar-sdk';
+import { Address, StrKey, hash, scValToNative, xdr } from '@stellar/stellar-sdk';
 import type { AuthFacts, CallFacts } from './rules.ts';
 
 /** A request that cannot be read at all. */
@@ -86,7 +86,8 @@ function invokeFacts(invoke: LooseInvoke, auth: LooseAuth[]): CallFacts {
   const contract = plainAddress(invoke.contractAddress, 'contract');
   const functionName = invoke.functionName?.toString() ?? '';
   const args = invoke.args ?? [];
-  if (contract === null || (functionName !== 'transfer' && functionName !== 'claim')) {
+  const changesRules = functionName === 'add_context_rule' || functionName === 'remove_context_rule';
+  if (contract === null || (functionName !== 'transfer' && functionName !== 'claim' && !changesRules)) {
     return { kind: 'other-call', contract, functionName };
   }
   const first = args[0];
@@ -96,6 +97,18 @@ function invokeFacts(invoke: LooseInvoke, auth: LooseAuth[]): CallFacts {
     authorized.type === 'sorobanAuthorizedFunctionTypeContractFn'
     && authorized.contractFn !== undefined
     && sameBytes(authorized.contractFn.toXdr(), wanted)));
+  if (changesRules) {
+    // add_context_rule(context_type, name, valid_until, signers, policies): the policies are a
+    // map from policy contract to the values it is set up with. remove_context_rule(id) has none.
+    let policies: string[] | null = [];
+    if (functionName === 'add_context_rule') {
+      const last = args[4];
+      const entries = last?.type === 'scvMap' ? last.map ?? [] : null;
+      const read = entries === null ? null : entries.map((entry) => (entry.key?.type === 'scvAddress' ? plainAddress(entry.key.address, 'contract') : null));
+      policies = read !== null && read.every((address): address is string => address !== null) ? read : null;
+    }
+    return { kind: 'wallet-rule', wallet: contract, functionName, argCount: args.length, policies, auth: authList };
+  }
   if (functionName === 'claim') {
     return { kind: 'claim', token: contract, to: firstAddress, argCount: args.length, auth: authList };
   }
@@ -184,4 +197,25 @@ export function codeOfInstance(entryValue: unknown): string | null {
   } | null | undefined)?.contractData?.val?.instance?.executable;
   if (executable?.type !== 'contractExecutableWasm' || !executable.wasmHash) return null;
   return toHex(new Uint8Array(executable.wasmHash.toBytes()));
+}
+
+/**
+ * Does a failed preview show one of `contracts` failing with its own error number `code`?
+ * The preview's error text only says that a wallet did not approve. Which contract refused,
+ * and with which of its errors, is in the diagnostic events that come with it.
+ */
+export function contractRefused(events: unknown, contracts: string[], code: number): boolean {
+  if (!Array.isArray(events)) return false;
+  type LooseEvent = { event?: { contractId?: Bytes | null; body?: { v0?: { topics?: xdr.ScVal[] } } } };
+  for (const item of events as LooseEvent[]) {
+    try {
+      const event = item.event;
+      if (!event?.contractId || !contracts.includes(StrKey.encodeContract(event.contractId.toBytes() as never))) continue;
+      for (const topic of event.body?.v0?.topics ?? []) {
+        const value = scValToNative(topic) as { type?: unknown; code?: unknown } | null;
+        if (value !== null && typeof value === 'object' && value.type === 'contract' && value.code === code) return true;
+      }
+    } catch { /* an event that cannot be read says nothing */ }
+  }
+  return false;
 }

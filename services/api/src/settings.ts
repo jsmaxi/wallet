@@ -21,6 +21,8 @@ const TESTNET = {
   nativeToken: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
   /** This project's own test token (contracts/test-token). Anyone can claim it: it has no value. */
   testToken: 'CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG',
+  /** Policy contract that holds a wallet's spending limits. */
+  spendingLimitPolicy: 'CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5',
 };
 
 /**
@@ -70,6 +72,7 @@ export function configFromSettings(
       verifier: TESTNET.verifier,
       tokens: [TESTNET.nativeToken, TESTNET.testToken, ...listSetting(settings.EXTRA_TOKENS)],
       claimTokens: [TESTNET.testToken],
+      limitPolicies: [TESTNET.spendingLimitPolicy],
       maxFeeStroops: stroopsSetting(settings.MAX_FEE_STROOPS, DEFAULT_MAX_FEE_STROOPS, 'MAX_FEE_STROOPS'),
     },
     limiter: parts.limiter ?? createWindowLimiter({

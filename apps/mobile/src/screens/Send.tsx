@@ -3,16 +3,20 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Linking } from 'react-native';
 import {
-  TESTNET, checkAmount, checkRecipient, explorerLink, formatUnits, inGroups, nativeToken, parseAddress, truncateMiddle, wholeBalanceText, worstLevel,
+  TESTNET, checkAmount, checkRecipient, explorerLink, formatUnits, inGroups, nativeToken, parseAddress, periodWords, truncateMiddle, wholeBalanceText,
+  worstLevel,
 } from '@jayx/core';
 import type { Pipeline, PipelineState, RecipientKind, TokenInfo, Wallet } from '@jayx/core';
 import { lastPasskeyRequestAt, paidAddresses, pipelineOf } from '../wallet';
 import { useBalances } from '../useBalances';
+import { useLimits } from '../useLimits';
 import {
   Amount, Button, Card, Check, Choice, ErrorNotice, Field, Heading, Hint, Mono, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
 } from '../ui';
 
-const IDLE: PipelineState = { phase: 'idle', prepared: null, result: null, error: null, refreshed: false };
+const IDLE: PipelineState = {
+  phase: 'idle', prepared: null, result: null, error: null, refreshed: false, verifying: false, finding: null, verifyError: null,
+};
 
 const RECIPIENT: Record<RecipientKind, string> = {
   'account': 'An existing account',
@@ -58,6 +62,11 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
   const heldOf = (which: TokenInfo): bigint | null =>
     (funds.status === 'ready' ? funds.items.find((item) => item.token.contract === which.contract)?.units ?? null : null);
   const held = heldOf(token);
+  // What the wallet's spending limit leaves for this token. Null: no limit, or not read yet.
+  const { limits: limitStore, state: limits } = useLimits(wallet.address);
+  const limit = limits.items.find((item) => item.token.contract === token.contract)?.limit ?? null;
+  // The most one payment can be right now: the balance, or what is left of the limit when that is less.
+  const most = held !== null && limit && limit.left < held ? limit.left : held;
 
   // Start with the first token the wallet holds any of. After that the choice is the person's.
   const tokenSettled = useRef(false);
@@ -81,6 +90,10 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
   const prepared = state.prepared;
   const busy = state.phase === 'signing' || state.phase === 'submitting';
   const worst = prepared ? worstLevel(prepared.risks) : null;
+
+  // A payment that went through, or one the contract refused, changes what the limit leaves. Read it again.
+  const settled = state.phase === 'done' || state.phase === 'failed';
+  useEffect(() => { if (settled) void limitStore?.refresh(); }, [settled, limitStore]);
 
   // How long Prepare took, from the press to "ready".
   const prepareStarted = useRef<number | null>(null);
@@ -114,15 +127,18 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
     }
   }
 
-  function onReview() {
+  function review(pastLimit: boolean) {
     if (!pipeline || !recipient.ok || !amountCheck.ok) return;
     prepareStarted.current = nowMs();
     setTiming({ prepareMs: null, promptMs: null });
     setDetails(false);
     setRead(false); // a new review starts unread
     setStep('payment');
-    void pipeline.prepare({ token, to: recipient.address, units: amountCheck.units });
+    void pipeline.prepare(pastLimit
+      ? { token, to: recipient.address, units: amountCheck.units, pastLimit: true }
+      : { token, to: recipient.address, units: amountCheck.units });
   }
+  const onReview = () => review(false);
 
   function onConfirm() {
     if (!pipeline) return;
@@ -203,7 +219,17 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
               ? (funds.error ? 'The balance could not be read. The amount is checked again in the next step.' : 'Reading the balance.')
               : `Available: ${formatUnits(held, token.decimals)} ${token.symbol}. The network fee is paid for you.`}
           </Hint>
-          {held !== null && held > 0n ? <TextButton label="Use the whole balance" onPress={() => setAmount(wholeBalanceText(held, token))} /> : null}
+          {limit ? (
+            <Hint>
+              Spending limit: {formatUnits(limit.left, token.decimals)} {token.symbol} of {formatUnits(limit.limit, token.decimals)} {token.symbol} is left, counted over {periodWords(limit.periodLedgers)}.
+            </Hint>
+          ) : null}
+          {most !== null && most > 0n ? (
+            <TextButton
+              label={most === held ? 'Use the whole balance' : 'Use all that the limit allows'}
+              onPress={() => setAmount(wholeBalanceText(most, token))}
+            />
+          ) : null}
           {!amountCheck.ok && amountCheck.problem !== 'empty' ? <Problem>{amountCheck.message}</Problem> : null}
           <Button label="Review" kind="primary" disabled={!recipient.ok || !amountCheck.ok || !pipeline} onPress={onReview} />
           <Button label="Cancel" kind="quiet" onPress={onClose} />
@@ -304,11 +330,28 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
                   The {prepared.feePaidBy === 'development' ? 'test fee account' : 'sponsor'}, about {formatUnits(prepared.resourceFee, feeToken.decimals)} {feeToken.symbol}
                 </Row>
                 <Row label="SIGNATURE VALID UNTIL">Ledger {prepared.expiresAtLedger}, about five minutes after the review was made</Row>
+                {prepared.rule ? (
+                  <Row label="SIGNED UNDER">
+                    {prepared.rule.limit
+                      ? `Rule ${prepared.rule.id} of the wallet, which carries the spending limit: ${formatUnits(prepared.rule.limit.left, prepared.intent.token.decimals)} of ${formatUnits(prepared.rule.limit.limit, prepared.intent.token.decimals)} ${prepared.intent.token.symbol} left`
+                      : `Rule ${prepared.rule.id} of the wallet, which has no spending limit`}
+                  </Row>
+                ) : null}
               </>
             ) : null}
           </Card>
 
           {prepared.risks.map((risk) => <RiskNote key={risk.code} risk={risk} />)}
+          {/* The app stops a payment over the limit before the device prompt. The limit is not the app's, though:
+              the wallet's contract enforces it. This sends the payment anyway, so that the contract's refusal can be seen. */}
+          {state.phase === 'ready' && prepared.risks.some((risk) => risk.code === 'over-limit') ? (
+            <Card>
+              <Hint>
+                The app stopped this before asking your device. The limit itself is kept by the wallet's contract on the network. You can sign this payment anyway and watch the contract refuse it. Nothing will be sent.
+              </Hint>
+              <TextButton label="Let the contract refuse it" onPress={() => review(true)} />
+            </Card>
+          ) : null}
 
           <Card>
             {/* Messages about the last attempt sit next to the button, where the person is looking. */}
@@ -319,7 +362,10 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
             ) : (
               <>
                 {worst === 'caution' ? (
-                  <Check label="I have read the cautions and checked the address." checked={read} onChange={setRead} disabled={busy} />
+                  <Check
+                    label={prepared.intent.pastLimit ? 'I want to see the wallet\'s contract refuse this payment.' : 'I have read the cautions and checked the address.'}
+                    checked={read} onChange={setRead} disabled={busy}
+                  />
                 ) : null}
                 {state.phase === 'ready' ? (
                   <Button label="Confirm with passkey" kind="primary" disabled={worst === 'caution' && !read} onPress={onConfirm} />

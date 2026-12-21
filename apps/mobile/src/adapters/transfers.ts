@@ -10,7 +10,7 @@ import type { BuiltTransfer } from './stellar';
  * How long a signature stays valid, in ledgers of about five seconds each.
  * Long enough to read the review and submit, short enough that an unused signature soon means nothing.
  */
-const SIGNATURE_LEDGERS = 60;
+export const SIGNATURE_LEDGERS = 60;
 
 export function createTransfers(signer: PasskeySigner): TransferPort {
   const open = new Map<string, { armed: ArmedSignature; built: BuiltTransfer }>();

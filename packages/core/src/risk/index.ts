@@ -15,7 +15,7 @@ export type RiskLevel = 'info' | 'caution' | 'block';
 export type Risk = {
   code:
     | 'does-not-match' | 'unverified' | 'own-address' | 'not-enough'
-    | 'whole-balance' | 'most-of-balance' | 'over-limit' | 'limit-full'
+    | 'whole-balance' | 'most-of-balance' | 'over-limit' | 'over-limit-on-purpose' | 'limit-full'
     | 'recipient-is-token' | 'recipient-unknown-contract' | 'recipient-nothing-there'
     | 'recipient-new-account' | 'recipient-needs-memo' | 'recipient-not-checked' | 'first-time'
     // For calls that are not a payment built by the wallet:
@@ -38,6 +38,11 @@ export type RiskInput = {
   paidBefore: boolean;
   /** What is left of the spending limit this payment is signed under. Absent or null: no limit applies. */
   limit?: LimitStatus | null;
+  /**
+   * True when the person asked to send a payment over the limit anyway, to see the wallet's
+   * contract refuse it. The finding is then a caution that can be confirmed, not a block.
+   */
+  pastLimit?: boolean;
 };
 
 /** A payment that takes this share of the balance or more gets a caution (in hundredths of a percent). */
@@ -80,7 +85,10 @@ export function assessTransfer(input: RiskInput): Risk[] {
 
   // The wallet's contract enforces the limit. Saying so here saves a device prompt for a payment it would refuse.
   const limit = input.limit ?? null;
-  if (limit && intent.units > limit.left) {
+  if (limit && intent.units > limit.left && input.pastLimit) {
+    add('over-limit-on-purpose', 'caution', 'The wallet\'s contract will refuse this payment.',
+      `It is more than your ${symbol} spending limit allows right now: ${formatUnits(limit.left, intent.token.decimals)} ${symbol} is left. You asked to send it anyway, to see the contract refuse it. Confirm opens the device prompt. Nothing will be sent and nothing is charged.`);
+  } else if (limit && intent.units > limit.left) {
     add('over-limit', 'block', `This is more than your ${symbol} spending limit allows right now.`,
       `${formatUnits(limit.left, intent.token.decimals)} ${symbol} of the limit of ${formatUnits(limit.limit, intent.token.decimals)} ${symbol} is left. The wallet's contract would refuse this payment. The limit frees up again as earlier payments get older.`);
   } else if (limit && limit.full) {
