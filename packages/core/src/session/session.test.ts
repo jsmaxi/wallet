@@ -195,3 +195,20 @@ test('listeners are told about every change and can stop listening', async () =>
   await session.signOut();
   assert.equal(count, 3);
 });
+
+test('a wallet opened by a recovery is taken as signed in, after the same address check', () => {
+  const { account } = fakeAccount();
+  const session = createSession(account);
+  // Not before the start check has finished: only a signed-out session takes a wallet.
+  session.adopt(WALLET);
+  assert.equal(session.getState().status, 'starting');
+  return session.start().then(() => {
+    session.adopt({ address: 'not an address', passkeyId: 'p' });
+    assert.equal(session.getState().status, 'signed-out');
+    assert.ok(session.getState().error);
+    session.adopt(WALLET);
+    assert.deepEqual(session.getState().wallet, WALLET);
+    assert.equal(session.getState().status, 'signed-in');
+    assert.equal(session.getState().error, null);
+  });
+});

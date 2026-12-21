@@ -11,7 +11,7 @@ type Readiness = 'preparing' | 'ready' | ExplainedError;
 // Shown in the device prompt and in the device's passkey list. The date and time are added for us.
 const PASSKEY_LABEL = 'JAYX testnet wallet';
 
-export function Welcome({ state, onBuildCheck }: { state: SessionState; onBuildCheck: () => void }) {
+export function Welcome({ state, onBuildCheck, onRecover }: { state: SessionState; onBuildCheck: () => void; onRecover: () => void }) {
   // The account that pays the network fees is made ready before "Create wallet" can be pressed,
   // so that the passkey prompt opens at once and nothing can fail between prompt and wallet.
   const [readiness, setReadiness] = useState<Readiness>('preparing');
@@ -58,6 +58,12 @@ export function Welcome({ state, onBuildCheck }: { state: SessionState; onBuildC
         <Hint>Pick the passkey you created before. It works on this site address only.</Hint>
         <Button label="Sign in" disabled={busy} busy={state.busy === 'signing-in'} onPress={() => void session.signIn()} />
         {state.busy === 'signing-in' ? <Progress>Finding your wallet and checking it against the network.</Progress> : null}
+      </Card>
+
+      <Card>
+        <Heading>Lost the passkey</Heading>
+        <Hint>If the wallet has a recovery code, the code gets you back in and puts a new passkey on this device.</Hint>
+        <Button label="Recover with a code" disabled={busy} onPress={onRecover} />
       </Card>
 
       <Pressable accessibilityRole="button" onPress={onBuildCheck} style={styles.link}>

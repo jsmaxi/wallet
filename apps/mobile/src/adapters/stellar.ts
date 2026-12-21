@@ -2,7 +2,7 @@
 // Test network only: every address and passphrase comes from the engine's network settings.
 import {
   Account, Address, BASE_FEE, Contract, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder,
-  contract, hash, nativeToScVal, rpc, scValToNative, xdr,
+  buildAuthorizationEntryPreimage, contract, hash, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { LEDGERS_PER_DAY, TESTNET } from '@jayx/core';
 import type {
@@ -564,14 +564,25 @@ export type WalletCreation = {
   hash: string;
   ledger: number;
   wasmHash: string;
-  /** The passkey's public key as written at creation, when it could be read. */
+  /** Fingerprint of what the wallet was set up with, as the smart-account library computes it. */
+  argsHash: string;
+  /** The first passkey's public key as written at creation, when it could be read. */
   publicKey?: Uint8Array;
 };
 
-const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((value, i) => value === b[i]);
+/** The address a wallet gets: it follows from who creates it and from a salt, and from nothing else. */
+function addressFromPreimage(preimage: xdr.ContractIdPreimage): string {
+  return StrKey.encodeContract(hash(xdr.HashIdPreimage.envelopeTypeContractId(
+    new xdr.HashIdPreimageContractId({ networkId: hash(new TextEncoder().encode(TESTNET.passphrase)), contractIdPreimage: preimage }),
+  ).toXdr()));
+}
 
-/** Looks through one ledger's transactions for the one that created a wallet from this deployer and salt. */
-async function creationInLedger(ledger: number, deployer: string, salt: Uint8Array, address: string): Promise<WalletCreation | null> {
+/**
+ * Looks through one ledger's transactions for the one that created the contract at this address.
+ * The address is computed from each candidate's own data, so a match cannot be claimed by a
+ * transaction that created something else.
+ */
+async function creationInLedger(ledger: number, address: string): Promise<WalletCreation | null> {
   const response = await fetch(`${TESTNET.horizonUrl}/ledgers/${ledger}/transactions?limit=200&order=asc`);
   if (!response.ok) return null;
   const records: { hash: string; ledger: number; successful: boolean; envelope_xdr: string }[] =
@@ -584,10 +595,8 @@ async function creationInLedger(ledger: number, deployer: string, salt: Uint8Arr
       for (const operation of transaction.operations) {
         if (operation.type !== 'invokeHostFunction' || operation.func.type !== 'hostFunctionTypeCreateContractV2') continue;
         const create = operation.func.createContractV2;
-        const preimage = create.contractIdPreimage;
-        if (preimage.type !== 'contractIdPreimageFromAddress') continue;
-        if (Address.fromScAddress(preimage.fromAddress.address).toString() !== deployer) continue;
-        if (!sameBytes(preimage.fromAddress.salt.toBytes(), salt)) continue;
+        if (create.contractIdPreimage.type !== 'contractIdPreimageFromAddress') continue;
+        if (addressFromPreimage(create.contractIdPreimage) !== address) continue;
         if (create.executable.type !== 'contractExecutableWasm') continue;
         let publicKey: Uint8Array | undefined;
         try {
@@ -602,6 +611,7 @@ async function creationInLedger(ledger: number, deployer: string, salt: Uint8Arr
           hash: record.hash,
           ledger: record.ledger,
           wasmHash: xdr.encodeBytes(create.executable.wasmHash.toBytes(), 'hex'),
+          argsHash: xdr.encodeBytes(hash(xdr.ScVal.scvVec(create.constructorArgs).toXdr()), 'hex'),
           publicKey,
         };
       }
@@ -611,54 +621,211 @@ async function creationInLedger(ledger: number, deployer: string, salt: Uint8Arr
 }
 
 /**
- * Finds the transaction that created the wallet belonging to a passkey, if that wallet exists.
- * The wallet's address follows from the deployer and the passkey's identifier alone.
+ * Finds the transaction that created the wallet at an address, if a wallet is there.
+ * The network does not say when a contract was made, so ledgers are guessed and each guess is
+ * checked against the network's history. `hints` are guesses the caller already has.
  */
-export async function findWalletCreation(deployer: string, passkeyId: Uint8Array): Promise<WalletCreation | null> {
-  const salt = hash(passkeyId);
-  const address = StrKey.encodeContract(hash(xdr.HashIdPreimage.envelopeTypeContractId(
-    new xdr.HashIdPreimageContractId({
-      networkId: hash(new TextEncoder().encode(TESTNET.passphrase)),
-      contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
-        new xdr.ContractIdPreimageFromAddress({ address: Address.fromString(deployer).toScAddress(), salt }),
-      ),
-    }),
-  ).toXdr()));
-
-  // Which ledger to look in. The wallet's main record tells whether a wallet is there at all,
-  // but not when it was made: that record is rewritten by every change to the wallet's rules.
-  const ledgers: number[] = [];
+export async function findCreationOf(address: string, hints: { ledger?: number; passkeyId?: Uint8Array } = {}): Promise<WalletCreation | null> {
+  // The wallet's main record tells whether a wallet is there at all, but not when it was made:
+  // that record is rewritten by every change to the wallet's rules.
   let instanceLedger: number | undefined;
   try {
     instanceLedger = (await rpcServer().getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance())).lastModifiedLedgerSeq;
   } catch {
-    return null; // no wallet at that address
+    return null; // nothing at that address
   }
-  // First guess: the ledger in which the wallet's first rule was last written. That rule is
-  // written at creation, and it stays as it is for as long as nobody changes that rule itself.
-  try {
-    const firstRule = await rpcServer().getContractData(
+  const tried = new Set<number>();
+  const look = async (ledger: unknown): Promise<WalletCreation | null> => {
+    const number = Number(ledger);
+    if (!Number.isSafeInteger(number) || number < 1 || tried.has(number)) return null;
+    tried.add(number);
+    return creationInLedger(number, address);
+  };
+  const guesses: (() => Promise<unknown>)[] = [
+    // A ledger the caller knows of: a recovered passkey carries the one its wallet was made in.
+    async () => hints.ledger,
+    // The ledger in which the wallet's first rule was last written. That rule is written at
+    // creation, and it stays as it is for as long as nobody changes or removes that rule itself.
+    async () => (await rpcServer().getContractData(
       address, xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('ContextRuleData'), xdr.ScVal.scvU32(0)]), rpc.Durability.Persistent,
-    );
-    if (firstRule.lastModifiedLedgerSeq) ledgers.push(firstRule.lastModifiedLedgerSeq);
-  } catch { /* the first rule is gone or cannot be read: the other guesses remain */ }
-  // Second guess: the main record's own ledger, right for a wallet whose rules were never changed.
-  if (instanceLedger && !ledgers.includes(instanceLedger)) ledgers.push(instanceLedger);
-  // Third guess: the ledger in which the public lookup service first saw the wallet.
-  try {
-    const hex = Array.from(passkeyId, (b) => b.toString(16).padStart(2, '0')).join('');
-    const lookup = await (await fetch(`${TESTNET.walletIndexUrl}/api/lookup/${hex}`)).json();
-    for (const entry of lookup?.contracts ?? []) {
-      const seen = Number(entry?.first_seen_ledger);
-      if (entry?.contract_id === address && Number.isSafeInteger(seen) && seen > 0 && !ledgers.includes(seen)) ledgers.push(seen);
-    }
-  } catch { /* the lookup service is optional here */ }
-
-  for (const ledger of ledgers) {
-    const found = await creationInLedger(ledger, deployer, salt, address);
+    )).lastModifiedLedgerSeq,
+    // The main record's own ledger, right for a wallet whose rules were never changed.
+    async () => instanceLedger,
+    // The ledger in which the public lookup service first saw the wallet, asked by passkey and by address.
+    async () => {
+      if (!hints.passkeyId) return undefined;
+      const lookup = await (await fetch(`${TESTNET.walletIndexUrl}/api/lookup/${toHex(hints.passkeyId)}`)).json();
+      const entry = (lookup?.contracts ?? []).find((candidate: { contract_id?: unknown }) => candidate?.contract_id === address);
+      return entry?.first_seen_ledger;
+    },
+    async () => (await (await fetch(`${TESTNET.walletIndexUrl}/api/contract/${address}`)).json())?.summary?.first_seen_ledger,
+  ];
+  for (const guess of guesses) {
+    let ledger: unknown;
+    try { ledger = await guess(); } catch { continue; /* this guess is not available: the others remain */ }
+    const found = await look(ledger);
     if (found) return found;
   }
   return null;
+}
+
+/**
+ * Finds the transaction that created the wallet belonging to a first passkey, if that wallet exists.
+ * Such a wallet's address follows from the deployer and the passkey's identifier alone.
+ */
+export async function findWalletCreation(deployer: string, passkeyId: Uint8Array): Promise<WalletCreation | null> {
+  const address = addressFromPreimage(xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+    new xdr.ContractIdPreimageFromAddress({ address: Address.fromString(deployer).toScAddress(), salt: hash(passkeyId) }),
+  ));
+  return findCreationOf(address, { passkeyId });
+}
+
+// ---------------------------------------------------------------------------------------------
+// What a later passkey carries. A wallet's first passkey leads to the wallet by itself: the
+// address follows from the passkey's identifier. A passkey that is added later has no such
+// link. So the wallet's address and the ledger it was made in are written into the passkey's
+// "user ID", a field the device stores with the passkey and hands back at every sign-in.
+// Both are public. They are a hint: whoever reads them checks them against the network.
+// ---------------------------------------------------------------------------------------------
+
+/** First byte of such a user ID. The smart-account library's own user IDs are readable text and never start with it. */
+const CARRIED_FORMAT = 1;
+/** Format (1), contract (32), ledger (4), random (8). A user ID may be at most 64 bytes. */
+const CARRIED_LENGTH = 45;
+
+/** The user ID for a passkey that is added to an existing wallet. */
+export function walletUserId(wallet: string, createdAtLedger: number): Uint8Array {
+  if (!Number.isInteger(createdAtLedger) || createdAtLedger < 1 || createdAtLedger > 0xffffffff) throw new Error('The ledger the wallet was made in is not known.');
+  const bytes = new Uint8Array(CARRIED_LENGTH);
+  bytes[0] = CARRIED_FORMAT;
+  bytes.set(StrKey.decodeContract(wallet), 1);
+  new DataView(bytes.buffer).setUint32(33, createdAtLedger);
+  // The rest is random, so that two passkeys for one wallet do not replace each other on a device.
+  globalThis.crypto.getRandomValues(bytes.subarray(37));
+  return bytes;
+}
+
+/** Reads such a user ID back. Null for anything else, including the library's own user IDs. */
+export function readWalletUserId(bytes: Uint8Array): { wallet: string; createdAtLedger: number } | null {
+  if (bytes.length !== CARRIED_LENGTH || bytes[0] !== CARRIED_FORMAT) return null;
+  try {
+    const createdAtLedger = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(33);
+    return createdAtLedger > 0 ? { wallet: StrKey.encodeContract(bytes.slice(1, 33) as Parameters<typeof StrKey.encodeContract>[0]), createdAtLedger } : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Recovery codes. A code is a second key of the wallet: an ordinary signing key in the standard
+// secret-key text form (S…). It is made here, shown once by the screen, and never stored, sent
+// or logged by this app. Functions that take a code use it and let go of it.
+// ---------------------------------------------------------------------------------------------
+
+/** The public half of a signing key, as the wallet's rules list it. */
+const codeSigner = (pair: Keypair): RuleSigner => ({ type: 'key', verifier: TESTNET.ed25519Verifier, keyHex: toHex(pair.rawPublicKey()) });
+
+/** A new recovery code and its public half. */
+export function newRecoveryCode(): { code: string; key: RuleSigner } {
+  const pair = Keypair.random();
+  return { code: pair.secret(), key: codeSigner(pair) };
+}
+
+/** The public half of a code. Throws, without repeating the text, when it is not a code. */
+export function keyOfCode(code: string): RuleSigner {
+  let pair: Keypair;
+  try {
+    pair = Keypair.fromSecret(code);
+  } catch {
+    throw named('CodeDoesNotOpen', 'This is not a recovery code.');
+  }
+  return codeSigner(pair);
+}
+
+/** A key from the engine's plain form, in the form the wallet's contract takes it. */
+function signerValue(signer: RuleSigner): xdr.ScVal {
+  if (signer.type === 'address') return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Delegated'), Address.fromString(signer.address).toScVal()]);
+  if (!/^([0-9a-fA-F]{2})+$/.test(signer.keyHex)) throw new Error('A key for the wallet\'s rules is not readable.');
+  const bytes = Uint8Array.from(signer.keyHex.match(/../g) as string[], (pair) => parseInt(pair, 16));
+  return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('External'), Address.fromString(signer.verifier).toScVal(), xdr.ScVal.scvBytes(bytes)]);
+}
+
+/**
+ * Builds the call that adds a way in to a wallet, without the smart-account library, and lets
+ * the network preview it. This is for a recovery, when no wallet is open and the library has
+ * nothing to build with. Only a rule for every call, without policy and without end, is built.
+ * Nothing is signed.
+ */
+export async function buildAddWayIn(wallet: string, rule: Omit<WalletRule, 'id'>): Promise<BuiltTransfer> {
+  if (rule.scope.type !== 'any' || rule.policies.length !== 0 || rule.validUntil !== null || rule.signers.length !== 1) {
+    throw new Error('Only a rule that lets one key open the wallet is built here.');
+  }
+  const func = xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({
+    contractAddress: Address.fromString(wallet).toScAddress(),
+    functionName: 'add_context_rule',
+    // (which calls, name, end, keys, policies), in the order the wallet's contract takes them.
+    args: [
+      xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Default')]),
+      xdr.ScVal.scvString(rule.name),
+      xdr.ScVal.scvVoid(),
+      xdr.ScVal.scvVec(rule.signers.map(signerValue)),
+      xdr.ScVal.scvMap([]),
+    ],
+  }));
+  return previewFunction(func, wallet, 'add_context_rule');
+}
+
+/**
+ * Approves a previewed call with a recovery code, under one rule of the wallet.
+ * The call must ask for exactly one approval, by this wallet. What the code signs commits to the
+ * wallet, the rule, the network, the call and the ledger after which it is no longer accepted.
+ * The code is used here and not kept.
+ */
+export function signWithCode(transaction: BuiltTransfer['transaction'], wallet: string, code: string, ruleId: number, expiresAtLedger: number): HostCall {
+  const operation = transaction.built?.operations[0];
+  if (!operation || operation.type !== 'invokeHostFunction') throw new Error('The prepared transaction has no contract call in it.');
+  const entries = operation.auth ?? [];
+  const entry = entries[0];
+  if (entries.length !== 1 || !entry) throw new Error('The prepared call does not ask for exactly one approval.');
+  const credentials = entry.credentials;
+  if (credentials.type !== 'sorobanCredentialsAddressV2' && credentials.type !== 'sorobanCredentialsAddress') {
+    throw new Error('The prepared call asks for an approval of a kind this build does not sign.');
+  }
+  const asked = credentials.type === 'sorobanCredentialsAddressV2' ? credentials.addressV2 : credentials.address;
+  if (Address.fromScAddress(asked.address).toString() !== wallet) throw new Error('The prepared call asks for the approval of another address.');
+
+  let pair: Keypair;
+  try {
+    pair = Keypair.fromSecret(code);
+  } catch {
+    throw named('CodeDoesNotOpen', 'This is not a recovery code.');
+  }
+  const ruleIds = xdr.ScVal.scvVec([xdr.ScVal.scvU32(ruleId)]);
+  // What the network itself would have an account sign for this call…
+  const payload = hash(buildAuthorizationEntryPreimage(entry, expiresAtLedger, TESTNET.passphrase).toXdr());
+  // …bound to this wallet and to the rule the signature is made under. Field order is by name, as the contract reads it.
+  const digest = hash(xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('account'), val: Address.fromString(wallet).toScVal() }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('context_rule_ids'), val: ruleIds }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('signature_payload'), val: xdr.ScVal.scvBytes(payload) }),
+  ]).toXdr());
+  const signature = xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('context_rule_ids'), val: ruleIds }),
+    new xdr.ScMapEntry({
+      key: xdr.ScVal.scvSymbol('signers'),
+      val: xdr.ScVal.scvMap([new xdr.ScMapEntry({ key: signerValue(codeSigner(pair)), val: xdr.ScVal.scvBytes(pair.sign(digest)) })]),
+    }),
+  ]);
+  const signed = new xdr.SorobanAddressCredentials({
+    address: asked.address, nonce: asked.nonce, signatureExpirationLedger: expiresAtLedger, signature,
+  });
+  const approval = new xdr.SorobanAuthorizationEntry({
+    credentials: credentials.type === 'sorobanCredentialsAddressV2'
+      ? xdr.SorobanCredentials.sorobanCredentialsAddressV2(signed)
+      : xdr.SorobanCredentials.sorobanCredentialsAddress(signed),
+    rootInvocation: entry.rootInvocation,
+  });
+  return { func: operation.func.toXdr('base64'), auth: [approval.toXdr('base64')] };
 }
 
 // ---------------------------------------------------------------------------------------------

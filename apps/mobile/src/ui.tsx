@@ -134,6 +134,8 @@ export function Field(props: {
   autoFocus?: boolean;
   /** For text where capital and small letters differ, such as transaction data: the keyboard changes nothing. */
   exact?: boolean;
+  /** For a secret: what is typed shows as dots, and the browser is asked not to remember it. */
+  hidden?: boolean;
 }) {
   return (
     <View>
@@ -144,7 +146,22 @@ export function Field(props: {
         placeholder={props.placeholder} placeholderTextColor={colors.dim} accessibilityLabel={props.label}
         autoCapitalize={props.decimal || props.exact ? 'none' : 'characters'} autoCorrect={false} spellCheck={false}
         inputMode={props.decimal ? 'decimal' : 'text'} multiline={props.tall}
+        secureTextEntry={props.hidden} autoComplete={props.hidden ? 'off' : undefined}
       />
+    </View>
+  );
+}
+
+/** A code in numbered groups, to be written down and compared group by group. Not selectable on purpose: it is copied by its own button or by hand. */
+export function Groups({ groups }: { groups: string[] }) {
+  return (
+    <View style={styles.groups} accessibilityLabel={`A code in ${groups.length} groups`}>
+      {groups.map((group, index) => (
+        <View key={index} style={styles.group}>
+          <Text style={styles.groupNumber}>{index + 1}</Text>
+          <Text style={styles.groupText}>{group}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -254,6 +271,10 @@ const styles = StyleSheet.create({
   fieldLabel: { color: colors.soft, fontSize: 13, fontWeight: '600', marginTop: 14 },
   field: { color: colors.text, backgroundColor: colors.ink, borderColor: colors.field, borderWidth: 1, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 12, marginTop: 6, fontSize: 16, minHeight: 48 },
   fieldTall: { minHeight: 96 },
+  groups: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
+  group: { width: '25%', minWidth: 72, paddingVertical: 8, paddingRight: 8 },
+  groupNumber: { color: colors.dim, fontSize: 11, lineHeight: 14 },
+  groupText: { color: colors.text, fontSize: 18, lineHeight: 24, fontFamily: mono, fontWeight: '700', letterSpacing: 1 },
   fieldBig: { fontSize: 28, fontWeight: '700', paddingVertical: 14 },
   fieldOff: { opacity: 0.6 },
   problem: { color: colors.bad, fontSize: 14, lineHeight: 20, marginTop: 8 },

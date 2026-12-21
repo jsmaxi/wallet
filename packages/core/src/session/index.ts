@@ -28,6 +28,12 @@ export type Session = {
   retryStart(): Promise<void>;
   create(label: string): Promise<void>;
   signIn(): Promise<void>;
+  /**
+   * Takes a wallet that was opened another way: by a recovery, which ends with an open wallet.
+   * Only while signed out and with nothing else running. The account provider must already
+   * have it open, so that a reload finds it again.
+   */
+  adopt(wallet: Wallet): void;
   signOut(): Promise<void>;
   clearError(): void;
 };
@@ -90,6 +96,14 @@ export function createSession(account: AccountPort): Session {
     },
     create: (label) => open('creating', () => account.create(label)),
     signIn: () => open('signing-in', () => account.signIn()),
+    adopt(wallet) {
+      if (state.status !== 'signed-out' || state.busy) return;
+      try {
+        set({ status: 'signed-in', wallet: checked(wallet), error: null });
+      } catch (error) {
+        set({ error: explainError(error) });
+      }
+    },
     async signOut() {
       if (state.status !== 'signed-in' || state.busy) return;
       set({ busy: 'signing-out', error: null });

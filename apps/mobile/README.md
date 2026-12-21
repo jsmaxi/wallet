@@ -121,7 +121,7 @@ curl -s -X POST http://localhost:8787/sponsor \
 
 The app now reads the wallet's own rules from the network before every payment. It names the rule each signature is made under, and it knows about a spending limit before the device prompt opens. No screen has changed yet, so these checks make sure that everything still works as before.
 
-35. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 282 passed. The type check prints no error. This is the first type check of this code
+35. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 327 passed. The type check prints no error
 36. **Send as before.** Repeat checks 11 and 12 with XLM, then check 29 with JTEST. Both payments confirm with one device prompt each. The review may take a moment longer than before
 37. **A browser that has never seen the wallet.** Repeat check 4. The wallet opens
 38. **Close the prompt on purpose.** Repeat check 14. The page says nothing was sent and gets ready again
@@ -169,9 +169,40 @@ With the fee sponsor, the sponsor must run the code of this version. Restart `pn
 55. **A call the wallet cannot explain.** In the command above replace `transfer` by `burn` and the arguments by `[{"address":"YOUR_WALLET_ADDRESS"},{"i128":"10000000"}]`. Paste the result and press **Review**. The review says "A call the wallet cannot explain" and shows the call as it is. With the test fee account there is a CAUTION and the call can be confirmed, which destroys 1 JTEST. With the fee sponsor there is a STOP, "The fee sponsor does not pay for this kind of call", and no Confirm button
 56. **Close the prompt.** Start the small permission again, tick the box, press Confirm and close the device prompt. The page says the prompt was closed and gets the same call ready again. Press **Cancel**
 
+### Recovery code
+
+Settings now starts with **Ways into this wallet**: every key that can use the wallet, read from the wallet's own rules on the network, and what each key can do. A recovery code is a second key that you keep on paper. The first screen has a **Recover with a code** button for the day the passkey is gone.
+
+The code is a secret key. The app makes it in the page, shows it once, and never stores or sends it. For these checks use a wallet with test funds only, and treat the code as you would a real one: do not paste it into a chat, an issue or a commit.
+
+The fee sponsor needs no new version for these checks. It already pays for the two rule functions since the spending limit.
+
+57. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 327 passed. The type check prints no error. This is the first type check of this code
+58. **The keys of the wallet.** Open **Settings**. The first card shows "THIS PASSKEY" with "Can open the wallet (rule 0)", a note that one key opens this wallet, and the button **Add a recovery code**. There is no button to remove the passkey you are signed in with
+59. **Add a recovery code.** Press **Add a recovery code**, read the page and press **Show me a code**. The page shows 14 numbered groups of four characters and, beneath them, the wallet's address. Write both down. Press **I have written it down**. The page asks for two of the groups by number. Type two wrong groups and press **Check**: the page says they are not those groups. Press **Show the code again**: it is the same code. Go on, type the right two groups and press **Check**. The review says "Adds a recovery code: a second key that can open this wallet by itself" and lists your passkey and a recovery code as the keys that can open the wallet afterwards. There is a CAUTION and a box to tick. Confirm with your passkey: one device prompt. The page says the wallet's rules on the network are as the review said. Settings now also shows "A RECOVERY CODE" with "Can open the wallet (rule 1)"
+60. **Copy the code.** Only if you want to test the button: start check 59 on another test wallet and press **Copy the code** on the page that shows it. The page says "Copied" and tells you to paste it into a password manager and then copy something else. In a browser that refuses, it says to write the code down by hand
+61. **One code at a time.** With a code on the wallet, Settings offers **Remove the recovery code** and no way to add a second one
+62. **A limit for the passkey you are about to lose.** Set a limit of 5 for XLM, as in check 39. It is used in check 68
+63. **What the recovery screen refuses.** Press **Back to the wallet** and **Sign out**. On the first screen press **Recover with a code**. Press **Check** with both fields empty: both fields say what is missing. Enter an address that starts with `G`: the page says a wallet's address starts with C. Enter the right address and the code with its last group left out: the page says a code has 56 characters and how many this has. Enter the code with one character changed: the page says a character is wrong. No device prompt opens in any of these cases. The code field hides what you type. **Show the code** reveals it
+64. **The review of a recovery.** Enter the wallet's address and the code as you wrote them down. Spaces between the groups and lower-case letters are fine. Press **Check**. The review names the wallet, says it can be opened now by another passkey and by the recovery code you entered, and after this also by a new passkey on this device. It says nothing is moved and no key is removed. "SIGNED BY" names the recovery code and its rule
+65. **Close the prompt in a recovery.** Press **Create a new passkey** and close the device prompt. The page says the prompt was closed, and the button is there again. Nothing was sent
+66. **Recover.** Press **Create a new passkey** and let the device create it. That is the only device prompt. After a few seconds the wallet opens with the same balances and a card "Recovered", which says that the earlier passkey still works
+67. **The keys after a recovery.** Press **Open Settings**. "THIS PASSKEY" is the new one, on rule 3. "ANOTHER PASSKEY" is the earlier one, with "Can open the wallet (rule 0)" and "Spending limit on XLM (rule 2)". The numbers are higher on a wallet that had limits before, because a rule number is never used twice. The recovery code is still listed. Under "Spending limits" XLM reads "No limit": the limit belongs to the earlier passkey, not to the new one. Send 1 XLM: it confirms with one device prompt. Back on the first screen the "Recovered" card is gone
+68. **Remove the earlier passkey.** In Settings press **Remove the other passkey (rule 0, 2)**. The first review removes the limit rule and says the limit does not pass to any other key. Confirm. The result page says the key is still on the wallet and offers **Remove its next rule**. Press it. The second review says "Removes another passkey as a way into this wallet (rule 0)", with a CAUTION and a box to tick. Confirm. Settings then lists this passkey and the recovery code, nothing else
+69. **The removed passkey opens nothing.** Sign out and press **Sign in**. In the device's list choose the earlier passkey, the one without "added" in its name. The page says "This passkey is no longer a key of its wallet" and the wallet stays closed. The passkey itself is still on the device. It can be deleted in the device's passkey settings
+70. **The new passkey on a browser that has never seen it.** Clear the site's data as in check 4, press **Sign in** and choose the passkey with "added" and a date in its name. The wallet opens. The new passkey carries the wallet's address, which is how the page finds the wallet. If this step fails, press **Details** and copy the text: it is the part of this version that depends most on the device
+71. **Replace the code.** In Settings press **Remove the recovery code**. The review has a CAUTION that one key is left that can open the wallet. Tick the box and confirm. Then add a new code as in check 59. Sign out and try **Recover with a code** with the old code: the page says "This code does not open this wallet", and no device prompt opens
+72. **Through the fee sponsor.** With the sponsor in use, repeat checks 59 and 66. Both work. The sponsor's terminal shows no refusal
+
 If a step fails, press **Details** in the message and copy the text.
 
 Good to know:
+
+- A recovery code is as strong as the passkey. Whoever has it can do everything with the wallet, with no device and no fingerprint. Enter it only in the wallet itself
+- The code alone does not say which wallet it opens. Keep the wallet's address with it
+- A recovery adds a key and removes none. The earlier passkey works until its rules are removed in Settings
+- A passkey made by a recovery is named "JAYX testnet wallet, added" with the date. A recovery that is started over after the device prompt leaves an unused passkey of that name on the device
+- A browser's password manager may offer to save the code field. Decline, unless that is where you want to keep the code
 
 - A passkey belongs to the site address it was made on. A new cloud environment has a new address, so wallets made on the old one do not show up there
 - The public faucet cannot pay a wallet directly. The page makes a throwaway account, lets the faucet fund it and passes 1,000 test XLM on. Its key is not kept
@@ -181,7 +212,7 @@ Good to know:
 - The examples give their permissions to an address that belongs to no one. The small one ends by itself after about a day
 - A spending limit counts the payments of about the last day. It is counted in ledgers of the network, 17,280 of them. Each payment stops counting about a day after it was made
 - A spending limit holds for payments signed through this wallet app. It is not a lock against someone who holds your passkey: that person can remove the limit the same way you set it
-- A limit belongs to the passkey that set it. The wallet of this version has one passkey, so that is the same thing for now
+- A limit belongs to the passkey that set it. A passkey added by a recovery starts with no limits. Set them again in Settings
 - Test JTEST does not come from the public faucet. The token's contract hands out 1,000 to any address that asks, and the fee payer submits that request
 - Only XLM opens an account. JTEST sent to an account that does not exist waits at that address until the account is opened
 - The QR code holds the plain address and nothing else. The app draws it itself, with no QR library

@@ -10,9 +10,10 @@ import {
   IndexedDBStorage, SmartAccountKit, createCallContractContext, createDefaultContext, createDelegatedSigner, createExternalSigner,
 } from 'smart-account-kit';
 import type { StorageAdapter, StoredCredential } from 'smart-account-kit';
-import { TESTNET } from '@jayx/core';
-import type { AccountPort, FeePayer, HostCall, LimitSetting, RuleChange, RuleSigner, Wallet } from '@jayx/core';
-import { findWalletCreation } from './stellar';
+import { TESTNET, isWayIn } from '@jayx/core';
+import type { AccountPort, FeePayer, HostCall, LimitSetting, NewPasskey, RuleChange, RuleSigner, Wallet } from '@jayx/core';
+import { findCreationOf, findWalletCreation, readRules, readWalletUserId, walletUserId } from './stellar';
+import type { WalletCreation } from './stellar';
 
 const APP_NAME = 'JAYX Wallet';
 
@@ -35,6 +36,74 @@ function fromHex(hex: string): Uint8Array {
 function fromBase64Url(text: string): Uint8Array {
   const binary = globalThis.atob(text.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  return globalThis.btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// A passkey that is added to a wallet that already exists. The library makes passkeys only
+// together with a new wallet, so this one request is put together here, with the same settings
+// the library uses, and two differences: the passkey must be one the device can list by itself
+// at sign-in, and its user ID carries the wallet's address (see walletUserId).
+type NewPasskeyRequest = Parameters<typeof startRegistration>[0];
+type NewPasskeyAnswer = Awaited<ReturnType<typeof startRegistration>>;
+const PASSKEY_TIMEOUT_MS = 60_000;
+/** The one kind of passkey key the wallet's contract can check: ES256. */
+const ES256 = -7;
+
+function newPasskeyRequest(wallet: string, createdAtLedger: number): NewPasskeyRequest {
+  const name = `JAYX testnet wallet, added ${new Date().toLocaleString()}`;
+  return {
+    optionsJSON: {
+      challenge: toBase64Url(globalThis.crypto.getRandomValues(new Uint8Array(32))),
+      rp: { name: APP_NAME },
+      user: { id: toBase64Url(walletUserId(wallet, createdAtLedger)), name, displayName: name },
+      authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
+      pubKeyCredParams: [{ alg: ES256, type: 'public-key' }],
+      timeout: PASSKEY_TIMEOUT_MS,
+      attestation: 'none',
+    },
+  };
+}
+
+/** Where a run of bytes starts inside others, or -1. */
+function indexOfBytes(bytes: Uint8Array, wanted: number[]): number {
+  for (let at = 0; at + wanted.length <= bytes.length; at++) {
+    if (wanted.every((value, i) => bytes[at + i] === value)) return at;
+  }
+  return -1;
+}
+
+/** The new passkey's public key as the 65 bytes the wallet's contract stores: 4, then x, then y. */
+function publicKeyOfNewPasskey(response: NewPasskeyAnswer['response']): Uint8Array {
+  if (response.publicKeyAlgorithm !== undefined && response.publicKeyAlgorithm !== ES256) {
+    throw new Error('The device made a passkey of a kind this wallet cannot use.');
+  }
+  // Most browsers hand the key over in a standard wrapping, which for this kind of key is a
+  // fixed 26 bytes followed by the key itself.
+  if (response.publicKey) {
+    const wrapped = fromBase64Url(response.publicKey);
+    if (wrapped.length === 91 && wrapped[26] === 4) return wrapped.slice(26);
+  }
+  // Otherwise the key is read from the device's own record of the new passkey: 37 bytes of
+  // header, 16 of device model, a 2-byte length, the identifier, then the key as a small table
+  // in which x and y are each marked by three fixed bytes.
+  if (response.authenticatorData) {
+    const data = fromBase64Url(response.authenticatorData);
+    const idLength = ((data[53] ?? 0) << 8) | (data[54] ?? 0);
+    const table = data.slice(55 + idLength);
+    const x = indexOfBytes(table, [0x21, 0x58, 0x20]);
+    const y = indexOfBytes(table, [0x22, 0x58, 0x20]);
+    if (data.length > 55 && x >= 0 && y >= 0 && table.length >= Math.max(x, y) + 35) {
+      const key = new Uint8Array(65);
+      key[0] = 4;
+      key.set(table.slice(x + 3, x + 35), 1);
+      key.set(table.slice(y + 3, y + 35), 33);
+      return key;
+    }
+  }
+  throw new Error('This browser did not hand over the new passkey\'s public key, so the passkey cannot be added to the wallet.');
 }
 
 /**
@@ -86,7 +155,15 @@ export type RuleBuilder = {
   build(change: RuleChange, limit: LimitSetting | null): Promise<SignableTransaction>;
 };
 
-export type KitWallet = { account: AccountPort; signer: PasskeySigner; rules: RuleBuilder };
+/** Passkeys that are added to a wallet after it was created. Used by a recovery. */
+export type LaterPasskeys = {
+  /** Opens the device prompt before doing anything else. The new passkey carries the wallet's address. */
+  make(wallet: string, createdAtLedger: number): Promise<NewPasskey>;
+  /** Opens the wallet with such a passkey, once the wallet lists it under rule `ruleId`. No device prompt. */
+  open(wallet: string, passkey: NewPasskey, ruleId: number): Promise<Wallet>;
+};
+
+export type KitWallet = { account: AccountPort; signer: PasskeySigner; rules: RuleBuilder; laterPasskeys: LaterPasskeys };
 
 export function createKitWallet(feePayer: FeePayer): KitWallet {
   const saved = new IndexedDBStorage();
@@ -99,6 +176,8 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   let catcher: ((held: Held) => void) | null = null;
   let lastRequestAt: number | null = null;
   let identity: RuleSigner | null = null;
+  // The user ID the device handed back with the last sign-in. Read once, by the sign-in that asked.
+  let lastUserHandle: string | null = null;
   // Browsers report "the person closed the prompt" and "the browser refused to open it" with the
   // same error, and in some browsers with the same words. They differ in time: a refusal comes back
   // at once, while closing a prompt takes a person a moment. The error is renamed here so that the
@@ -123,7 +202,12 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
     startRegistration: (request) => watched(() => startRegistration(request)),
     startAuthentication: (request) => {
       const caught = catcher;
-      if (!caught) return watched(() => startAuthentication(request));
+      if (!caught) {
+        return watched(() => startAuthentication(request)).then((answer) => {
+          lastUserHandle = answer.response.userHandle ?? null;
+          return answer;
+        });
+      }
       catcher = null;
       return new Promise<PasskeyAnswer>((resolve, reject) => { caught({ request, resolve, reject }); });
     },
@@ -137,6 +221,65 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   // and a fresh passkey signature before it opens anything.
   let lookUpMissing = false;
   let hinted: string | null = null;
+
+  /** The record the library keeps for a passkey that was added to a wallet after its creation. */
+  const laterRecord = (passkeyId: string, publicKey: Uint8Array, creation: WalletCreation, ruleId: number): StoredCredential => ({
+    credentialId: passkeyId,
+    publicKey,
+    contractId: creation.address,
+    createdAt: Date.now(),
+    isPrimary: false,
+    contextRuleId: ruleId,
+    deploymentStatus: 'deployed',
+    // Set only after this app has read the wallet's rules from the network and found this
+    // passkey there. The library reads that rule again before it opens the wallet.
+    associationVerified: true,
+    birthWasmHash: creation.wasmHash,
+    creationTransactionHash: creation.hash,
+    creationLedger: creation.ledger,
+    birthConstructorArgsHash: creation.argsHash,
+  } as StoredCredential);
+
+  /** The record for a wallet's first passkey, found from the passkey's identifier alone. */
+  async function firstPasskeyHint(credentialId: string): Promise<StoredCredential | null> {
+    const creation = await findWalletCreation(kit.deployerPublicKey, fromBase64Url(credentialId));
+    if (!creation) return null;
+    return {
+      credentialId,
+      publicKey: creation.publicKey,
+      contractId: creation.address,
+      createdAt: Date.now(),
+      isPrimary: true,
+      deploymentStatus: 'deployed',
+      birthWasmHash: creation.wasmHash,
+      creationTransactionHash: creation.hash,
+      creationLedger: creation.ledger,
+    } as StoredCredential;
+  }
+
+  /**
+   * The record for a passkey that was added later, found from what the passkey carries. The
+   * address it carries is believed only as far as the network agrees: there must be a wallet of
+   * the approved kind, and its rules must list exactly this passkey as a key that opens it.
+   */
+  async function laterPasskeyHint(credentialId: string): Promise<StoredCredential | null> {
+    const handle = lastUserHandle;
+    if (!handle) return null;
+    let carried: ReturnType<typeof readWalletUserId> = null;
+    try { carried = readWalletUserId(fromBase64Url(handle)); } catch { return null; }
+    if (!carried) return null;
+    const creation = await findCreationOf(carried.wallet, { ledger: carried.createdAtLedger });
+    if (!creation || creation.wasmHash !== TESTNET.accountWasmHash) return null;
+    const idHex = toHex(fromBase64Url(credentialId));
+    // A passkey is listed with its 65-byte public key followed by its identifier.
+    const lists = (signer: RuleSigner): boolean => signer.type === 'key' && signer.verifier === TESTNET.webauthnVerifier
+      && signer.keyHex.length === 130 + idHex.length && signer.keyHex.toLowerCase().endsWith(idHex);
+    const rule = (await readRules(carried.wallet)).rules.filter((candidate) => isWayIn(candidate) && candidate.signers.some(lists)).sort((a, b) => a.id - b.id)[0];
+    const signer = rule?.signers.find(lists);
+    if (!rule || !signer || signer.type !== 'key') return null;
+    return laterRecord(credentialId, fromHex(signer.keyHex.slice(0, 130)), creation, rule.id);
+  }
+
   const storage: StorageAdapter = {
     save: (credential) => saved.save(credential),
     getByContract: (contractId) => saved.getByContract(contractId),
@@ -150,19 +293,8 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
     async get(credentialId) {
       const known = await saved.get(credentialId);
       if (known || !lookUpMissing) return known;
-      const creation = await findWalletCreation(kit.deployerPublicKey, fromBase64Url(credentialId));
-      if (!creation) return null;
-      const hint = {
-        credentialId,
-        publicKey: creation.publicKey,
-        contractId: creation.address,
-        createdAt: Date.now(),
-        isPrimary: true,
-        deploymentStatus: 'deployed',
-        birthWasmHash: creation.wasmHash,
-        creationTransactionHash: creation.hash,
-        creationLedger: creation.ledger,
-      } as StoredCredential;
+      const hint = await firstPasskeyHint(credentialId) ?? await laterPasskeyHint(credentialId);
+      if (!hint) return null;
       await saved.save(hint);
       hinted = credentialId;
       return hint;
@@ -304,6 +436,7 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
     async signIn() {
       lookUpMissing = true;
       hinted = null;
+      lastUserHandle = null;
       try {
         // The passkey prompt opens first. Everything on the network happens after it.
         const result = await kit.connectWallet({ prompt: true });
@@ -316,6 +449,7 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
       } finally {
         lookUpMissing = false;
         hinted = null;
+        lastUserHandle = null;
       }
     },
 
@@ -343,5 +477,48 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
     },
   };
 
-  return { account, signer, rules };
+  const laterPasskeys: LaterPasskeys = {
+    make(wallet, createdAtLedger) {
+      // No await in here before the request: it runs inside the press that asked for it.
+      let request: NewPasskeyRequest;
+      try {
+        request = newPasskeyRequest(wallet, createdAtLedger);
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return watched(() => startRegistration(request)).then((answer): NewPasskey => ({
+        id: answer.id,
+        key: { type: 'key', verifier: TESTNET.webauthnVerifier, keyHex: toHex(publicKeyOfNewPasskey(answer.response)) + toHex(fromBase64Url(answer.id)) },
+      }));
+    },
+
+    async open(wallet, passkey, ruleId) {
+      if (passkey.key.type !== 'key') throw new Error('This passkey has a form the wallet cannot be opened with.');
+      const creation = await findCreationOf(wallet);
+      if (!creation) throw new Error('The transaction that created this wallet could not be found, so the wallet cannot be opened here yet.');
+      const record = laterRecord(passkey.id, fromHex(passkey.key.keyHex.slice(0, 130)), creation, ruleId);
+      // As after creating a wallet: a read that follows the change at once can be answered from a
+      // moment earlier. So opening is tried a few times, a little apart.
+      for (let attempt = 1; ; attempt++) {
+        await saved.save(record);
+        try {
+          const result = await kit.connectWallet({ credentialId: passkey.id, contractId: wallet });
+          if (!result) throw new Error('The wallet could not be opened.');
+          return await opened({ address: result.contractId, passkeyId: result.credentialId }, result.credential);
+        } catch (error) {
+          const notVisibleYet = /not found on-chain|no longer exists on wallet|not one exact live signer/i.test(String((error as { message?: unknown } | null)?.message));
+          if (!notVisibleYet || attempt >= OPEN_ATTEMPTS) {
+            // A record that did not pass the library's checks must not stay behind.
+            try { await saved.delete(passkey.id); } catch { /* nothing to remove */ }
+            // The change is confirmed and was seen once. A server that still answers from before it is a reason to wait, not a refusal.
+            if (notVisibleYet) throw Object.assign(new Error('The wallet\'s new passkey is not visible to the network\'s servers yet.'), { name: 'NotConfirmedYet', cause: error });
+            throw error;
+          }
+          await new Promise((resolve) => { setTimeout(resolve, OPEN_RETRY_MS); });
+        }
+      }
+    },
+  };
+
+  return { account, signer, rules, laterPasskeys };
 }

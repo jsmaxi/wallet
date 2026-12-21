@@ -15,6 +15,11 @@ const OTHER_KEY: RuleSigner = { type: 'key', verifier: TESTNET.webauthnVerifier,
 const WAY_IN: WalletRule = { id: 0, scope: { type: 'any' }, name: 'multisig', signers: [PASSKEY], policies: [], validUntil: null };
 const LIMIT: WalletRule = { id: 3, scope: { type: 'contract', contract: XLM.contract }, name: 'limit XLM', signers: [PASSKEY], policies: [POLICY], validUntil: null };
 
+const CODE_KEY: RuleSigner = { type: 'key', verifier: TESTNET.ed25519Verifier, keyHex: 'aa'.repeat(32) };
+const CODE_RULE: WalletRule = { id: 5, scope: { type: 'any' }, name: 'recovery code', signers: [CODE_KEY], policies: [], validUntil: null };
+const OTHER_WAY_IN: WalletRule = { id: 6, scope: { type: 'any' }, name: 'passkey', signers: [OTHER_KEY], policies: [], validUntil: null };
+const OTHER_LIMIT: WalletRule = { ...LIMIT, id: 7, signers: [OTHER_KEY] };
+
 const SET: RuleRequest = { type: 'set-limit', token: XLM, units: 50_000_000n, periodLedgers: LEDGERS_PER_DAY };
 const REMOVE: RuleRequest = { type: 'remove-limit', token: XLM };
 
@@ -225,4 +230,93 @@ test('a closed device prompt prepares the same change again', async () => {
   await closing.confirm();
   assert.equal(closing.getState().phase, 'ready');
   assert.equal(closing.getState().error?.kind, 'prompt-cancelled');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Keys: adding a recovery code, removing a rule.
+// ---------------------------------------------------------------------------------------------
+
+test('adding a recovery code: a second way in under its own rule, with a caution to tick', async () => {
+  const { flow, log } = setup({ rules: [[WAY_IN], [WAY_IN, CODE_RULE]] });
+  await flow.prepare({ type: 'add-code', key: CODE_KEY });
+  const review = flow.getState().prepared;
+  assert.equal(flow.getState().phase, 'ready');
+  assert.equal(review?.blocked, false);
+  assert.deepEqual(review?.change, { type: 'add-rule', rule: { scope: { type: 'any' }, name: 'recovery code', signers: [CODE_KEY], policies: [], validUntil: null } });
+  assert.deepEqual(review?.waysIn, ['The passkey you are using now', 'A recovery code']);
+  assert.deepEqual(review?.risks.map((risk) => [risk.code, risk.level]), [['adds-way-in', 'caution']]);
+  assert.match(review?.effect ?? '', /recovery code/);
+  assert.deepEqual(log, ['read rules', 'build add-rule under rule 0']);
+  await flow.confirm();
+  for (let i = 0; i < 20 && flow.getState().verifying; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(flow.getState().phase, 'done');
+  assert.equal(flow.getState().finding?.ok, true);
+  assert.equal(flow.getState().finding?.newRuleId, 5);
+});
+
+test('one recovery code at a time, and only the key of a code', async () => {
+  const second = setup({ rules: [[WAY_IN, CODE_RULE]] });
+  await second.flow.prepare({ type: 'add-code', key: { ...CODE_KEY, keyHex: 'bb'.repeat(32) } });
+  assert.equal(second.flow.getState().error?.kind, 'change-not-possible');
+  assert.match(second.flow.getState().error?.detail ?? '', /already has a recovery code/);
+
+  const same = setup({ rules: [[WAY_IN, { ...LIMIT, signers: [CODE_KEY] }]] });
+  await same.flow.prepare({ type: 'add-code', key: CODE_KEY });
+  assert.match(same.flow.getState().error?.detail ?? '', /already a key of this wallet/);
+
+  for (const key of [OTHER_KEY, { type: 'address', address: ACCOUNT } as RuleSigner]) {
+    const wrong = setup();
+    await wrong.flow.prepare({ type: 'add-code', key });
+    assert.equal(wrong.flow.getState().error?.kind, 'change-not-possible');
+    assert.ok(!wrong.log.some((line) => line.startsWith('build')));
+  }
+});
+
+test('removing the recovery code is allowed, with a caution that one key is left', async () => {
+  const { flow, log } = setup({ rules: [[WAY_IN, CODE_RULE], [WAY_IN]] });
+  await flow.prepare({ type: 'remove-rule', ruleId: 5 });
+  const review = flow.getState().prepared;
+  assert.equal(review?.blocked, false);
+  assert.match(review?.effect ?? '', /^Removes the recovery code \(rule 5\)/);
+  assert.deepEqual(review?.waysIn, ['The passkey you are using now']);
+  assert.deepEqual(review?.risks.map((risk) => risk.code), ['one-way-in-left']);
+  assert.ok(log.includes('build remove-rule under rule 0'));
+});
+
+test('removing another passkey: its way in with a caution, its limit rule with a plain sentence', async () => {
+  const all = [WAY_IN, CODE_RULE, OTHER_WAY_IN, OTHER_LIMIT];
+  const limitFirst = setup({ rules: [all] });
+  await limitFirst.flow.prepare({ type: 'remove-rule', ruleId: 7 });
+  const first = limitFirst.flow.getState().prepared;
+  assert.match(first?.effect ?? '', /lets another passkey pay XLM within a spending limit \(rule 7\)/);
+  assert.match(first?.effect ?? '', /does not pass to any other key/);
+  assert.deepEqual(first?.risks, []);
+
+  const wayIn = setup({ rules: [all] });
+  await wayIn.flow.prepare({ type: 'remove-rule', ruleId: 6 });
+  const second = wayIn.flow.getState().prepared;
+  assert.match(second?.effect ?? '', /^Removes another passkey as a way into this wallet \(rule 6\)/);
+  assert.deepEqual(second?.risks.map((risk) => risk.code), ['removes-way-in']);
+  assert.deepEqual(second?.waysIn, ['The passkey you are using now', 'A recovery code']);
+});
+
+test('the way in of the key in use is never removed, even when a code exists', async () => {
+  const { flow, log } = setup({ rules: [[WAY_IN, CODE_RULE, OTHER_WAY_IN]] });
+  await flow.prepare({ type: 'remove-rule', ruleId: 0 });
+  assert.equal(flow.getState().phase, 'failed');
+  assert.equal(flow.getState().error?.kind, 'would-lock-wallet');
+  assert.ok(!log.some((line) => line.startsWith('build')));
+});
+
+test('a rule that is already gone is reported, not built', async () => {
+  const { flow, log } = setup({ rules: [[WAY_IN]] });
+  await flow.prepare({ type: 'remove-rule', ruleId: 9 });
+  assert.equal(flow.getState().error?.kind, 'change-not-possible');
+  assert.ok(!log.some((line) => line.startsWith('build')));
+});
+
+test('removing one\'s own limit rule by its number reads like removing the limit', async () => {
+  const { flow } = setup({ rules: [[WAY_IN, LIMIT]] });
+  await flow.prepare({ type: 'remove-rule', ruleId: 3 });
+  assert.equal(flow.getState().prepared?.effect, describeRequest(REMOVE));
 });

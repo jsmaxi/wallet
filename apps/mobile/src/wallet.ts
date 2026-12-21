@@ -1,18 +1,22 @@
 // Wires the engine to the outside world. Screens import from here.
 import {
-  TESTNET, createBalances, createLimits, createOutsideCalls, createPipeline, createRuleChanges, createSession, sponsorPaysFor,
+  TESTNET, createBalances, createKeys, createLimits, createOutsideCalls, createPipeline, createRecovery, createRuleChanges, createSession,
+  sponsorPaysFor,
 } from '@jayx/core';
-import type { Balances, FaucetPort, LedgerPort, Limits, OutsideCalls, Pipeline, RuleChanges, RulesPort } from '@jayx/core';
+import type {
+  Balances, FaucetPort, Keys, LedgerPort, Limits, OutsideCalls, Pipeline, Recovery, RuleChanges, RulesPort, Wallet,
+} from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
 import { claimCall, readLimit, readRules, sendTestFunds, tokenBalance } from './adapters/stellar';
 import { createOutsideCallPort } from './adapters/outsideCalls';
+import { createRecoveryPort } from './adapters/recovery';
 import { createRuleChangePort } from './adapters/ruleChanges';
 import { createTransfers } from './adapters/transfers';
 import { SPONSOR_URL } from './config';
 
-export { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM, exampleTransaction, readPasted } from './adapters/stellar';
+export { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM, exampleTransaction, newRecoveryCode, readPasted } from './adapters/stellar';
 export type { ExampleKind } from './adapters/stellar';
 
 // Who pays the network fees: the sponsor service when the build names one, otherwise a
@@ -23,6 +27,8 @@ export const session = createSession(kitWallet.account);
 const transfers = createTransfers(kitWallet.signer);
 const ruleChanges = createRuleChangePort(kitWallet.signer, kitWallet.rules);
 const outsideCalls = createOutsideCallPort(kitWallet.signer);
+const recoveryPort = createRecoveryPort(kitWallet.laterPasskeys);
+const KINDS = { webauthnVerifier: TESTNET.webauthnVerifier, ed25519Verifier: TESTNET.ed25519Verifier };
 
 const ledger: LedgerPort = { balance: (token, owner) => tokenBalance(token.contract, owner) };
 // The wallet's rules are read from the network for every payment, so that the wallet names the
@@ -90,9 +96,46 @@ export function ruleChangesOf(address: string, onChanged?: () => void): RuleChan
     fees: feePayer,
     signer: () => kitWallet.signer.identity(),
     limitPolicy: TESTNET.spendingLimitPolicy,
-    kinds: { webauthnVerifier: TESTNET.webauthnVerifier, ed25519Verifier: TESTNET.ed25519Verifier },
+    kinds: KINDS,
     tokens: TESTNET.tokens,
     onChanged,
+  });
+}
+
+/** The keys of one wallet and what each can do, read from the wallet's rules. Whoever makes it disposes of it. */
+export function keysOf(address: string): Keys {
+  return createKeys({
+    rules, wallet: address, tokens: TESTNET.tokens,
+    signer: () => kitWallet.signer.identity(), limitPolicy: TESTNET.spendingLimitPolicy, kinds: KINDS,
+  });
+}
+
+// A wallet that was opened by a recovery in this browser. Public information, kept so that Home
+// can point out, until the person has seen it, that the earlier passkey still works.
+const recoveredKey = (wallet: string) => `jayx/recovered/v1/${wallet}`;
+export function wasRecoveredHere(address: string): boolean {
+  try { return globalThis.localStorage.getItem(recoveredKey(address)) === '1'; } catch { return false; }
+}
+export function forgetRecoveredHere(address: string): void {
+  try { globalThis.localStorage.removeItem(recoveredKey(address)); } catch { /* nothing to forget */ }
+}
+
+/**
+ * A way back into a wallet with its recovery code, while no wallet is open. It ends with the
+ * wallet open and the session signed in. Whoever makes it disposes of it.
+ */
+export function recoveryOf(): Recovery {
+  return createRecovery({
+    port: recoveryPort,
+    rules,
+    fees: feePayer,
+    limitPolicy: TESTNET.spendingLimitPolicy,
+    kinds: KINDS,
+    tokens: TESTNET.tokens,
+    onOpened: (wallet: Wallet) => {
+      try { globalThis.localStorage.setItem(recoveredKey(wallet.address), '1'); } catch { /* the notice is a convenience */ }
+      session.adopt(wallet);
+    },
   });
 }
 

@@ -22,7 +22,9 @@ export type Risk = {
     | 'not-a-call' | 'changes-wallet' | 'needs-other-signature' | 'nothing-to-approve'
     | 'approval-unlimited' | 'approval-long' | 'approval' | 'approval-ends'
     | 'cannot-explain' | 'approves-other' | 'further-calls' | 'funds-leave'
-    | 'not-paid-for' | 'approval-outside-limit' | 'token-not-listed';
+    | 'not-paid-for' | 'approval-outside-limit' | 'token-not-listed'
+    // For changes to the wallet's own keys, made in the wallet:
+    | 'adds-way-in' | 'removes-way-in' | 'one-way-in-left';
   level: RiskLevel;
   title: string;
   detail: string;

@@ -6,6 +6,7 @@ import { BuildCheck } from './src/screens/BuildCheck';
 import { Home } from './src/screens/Home';
 import { Paste } from './src/screens/Paste';
 import { Receive } from './src/screens/Receive';
+import { Recover } from './src/screens/Recover';
 import { Send } from './src/screens/Send';
 import { Settings } from './src/screens/Settings';
 import { Welcome } from './src/screens/Welcome';
@@ -18,10 +19,13 @@ export default function App() {
   const [showReceive, setShowReceive] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showPaste, setShowPaste] = useState(false);
+  const [showRecover, setShowRecover] = useState(false);
   // A pasted transaction that is a plain payment is reviewed by Send, like any other payment.
   const [pastedPayment, setPastedPayment] = useState<{ to: string; token: TokenInfo; units: bigint } | null>(null);
 
   useEffect(() => { void session.start(); }, []);
+  // A recovery ends with the wallet open. Its screen must not come back after a later sign-out.
+  useEffect(() => { if (state.status === 'signed-in') setShowRecover(false); }, [state.status]);
 
   if (showBuildCheck) return <BuildCheck onClose={() => setShowBuildCheck(false)} />;
   if (state.status === 'starting') {
@@ -53,5 +57,6 @@ export default function App() {
       />
     );
   }
-  return <Welcome state={state} onBuildCheck={() => setShowBuildCheck(true)} />;
+  if (showRecover) return <Recover onClose={() => setShowRecover(false)} />;
+  return <Welcome state={state} onBuildCheck={() => setShowBuildCheck(true)} onRecover={() => setShowRecover(true)} />;
 }

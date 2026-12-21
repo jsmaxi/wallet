@@ -1,14 +1,18 @@
-// Settings: the wallet's spending limits. Setting or removing one is a change to the wallet's
-// own rules. It is reviewed and confirmed like a payment, and afterwards the rules are read
-// again from the network and compared with what the review promised.
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+// Settings: the keys that can use the wallet, and its spending limits. Adding a recovery code,
+// removing a key and setting or removing a limit are all changes to the wallet's own rules.
+// Each is reviewed and confirmed like a payment, and afterwards the rules are read again from
+// the network and compared with what the review promised.
+import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Linking } from 'react-native';
 import {
-  LEDGERS_PER_DAY, TESTNET, checkAmount, describeCall, explorerLink, formatUnits, nativeToken, periodWords, truncateMiddle, worstLevel,
+  LEDGERS_PER_DAY, TESTNET, checkAmount, describeCall, explorerLink, formatUnits, nativeToken, periodWords, signerKey, truncateMiddle,
+  worstLevel,
 } from '@jayx/core';
-import type { RuleChanges, RuleChangesState, TokenInfo, TokenLimit, Wallet } from '@jayx/core';
-import { ruleChangesOf } from '../wallet';
+import type { RuleChanges, RuleChangesState, RuleSigner, TokenInfo, TokenLimit, Wallet, WalletKey } from '@jayx/core';
+import { forgetRecoveredHere, ruleChangesOf } from '../wallet';
+import { useKeys } from '../useKeys';
 import { useLimits } from '../useLimits';
+import { AddCode } from './AddCode';
 import {
   Body, Button, Card, Check, ErrorNotice, Field, Heading, Hint, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
 } from '../ui';
@@ -20,7 +24,18 @@ const IDLE: RuleChangesState = {
 // Network fees are always counted in the network's own token.
 const feeToken = nativeToken(TESTNET);
 
-type Step = 'list' | 'amount' | 'change';
+type Step = 'list' | 'amount' | 'code' | 'change';
+/** What the change under review is about. It decides a few sentences around the review. */
+type Subject = 'limit' | 'code' | 'key';
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The label of the button that starts taking a key off the wallet. */
+function removeLabel(key: WalletKey): string {
+  if (key.kind === 'code') return 'Remove the recovery code';
+  const rules = `rule ${key.rules.map((rule) => rule.id).join(', ')}`;
+  return key.kind === 'passkey' ? `Remove the other passkey (${rules})` : `Remove the key on ${rules}`;
+}
 
 /** "5 XLM within about a day. 3 XLM is left right now." */
 function limitLine(item: TokenLimit): string {
@@ -37,23 +52,30 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   const [amount, setAmount] = useState('');
   const [read, setRead] = useState(false);
   const [details, setDetails] = useState(false);
+  const [subject, setSubject] = useState<Subject>('limit');
+  // The key that is being taken off the wallet, rule by rule.
+  const [removing, setRemoving] = useState<string | null>(null);
   const { limits, state: held } = useLimits(wallet.address);
+  const { keys, state: owned } = useKeys(wallet.address);
 
-  // One flow for rule changes for as long as this screen is open. A confirmed change is followed by a fresh read of the limits.
+  // Whoever opens Settings has seen where the keys are. The pointer on Home is no longer needed.
+  useEffect(() => { forgetRecoveredHere(wallet.address); }, [wallet.address]);
+
+  // One flow for rule changes for as long as this screen is open. A confirmed change is followed by a fresh read of the keys and the limits.
   const [changes, setChanges] = useState<RuleChanges | null>(null);
   useEffect(() => {
-    if (!limits) return;
-    const made = ruleChangesOf(wallet.address, () => { void limits.refresh(); });
+    if (!limits || !keys) return;
+    const made = ruleChangesOf(wallet.address, () => { void limits.refresh(); void keys.refresh(); });
     setChanges(made);
     return () => { made.dispose(); setChanges(null); };
-  }, [wallet.address, limits]);
+  }, [wallet.address, limits, keys]);
   const subscribe = useCallback((listener: () => void) => (changes ? changes.subscribe(listener) : () => {}), [changes]);
   const getState = useCallback(() => (changes ? changes.getState() : IDLE), [changes]);
   const state = useSyncExternalStore(subscribe, getState, getState);
 
   // The second look reads the rules again. Read the limits once more after it, so the list is current.
   const verified = state.finding !== null || state.verifyError !== null;
-  useEffect(() => { if (verified) void limits?.refresh(); }, [verified, limits]);
+  useEffect(() => { if (verified) { void limits?.refresh(); void keys?.refresh(); } }, [verified, limits, keys]);
 
   const amountCheck = checkAmount(amount, token, null);
   const prepared = state.prepared;
@@ -74,6 +96,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
 
   function reviewSet() {
     if (!changes || !amountCheck.ok) return;
+    setSubject('limit');
     start();
     void changes.prepare({ type: 'set-limit', token, units: amountCheck.units, periodLedgers: LEDGERS_PER_DAY });
   }
@@ -81,19 +104,70 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   function reviewRemove(which: TokenInfo) {
     if (!changes) return;
     setToken(which);
+    setSubject('limit');
     start();
     void changes.prepare({ type: 'remove-limit', token: which });
   }
 
+  /** The code was shown and typed back. Its public half goes to the review. */
+  function reviewCode(key: RuleSigner) {
+    if (!changes) return;
+    setSubject('code');
+    start();
+    void changes.prepare({ type: 'add-code', key });
+  }
+
+  /** Taking a key off the wallet: one rule at a time, limits first, its way in last. */
+  function reviewRemoval(key: WalletKey) {
+    const next = key.removal?.[0];
+    if (!changes || next === undefined) return;
+    setSubject('key');
+    setRemoving(signerKey(key.signer));
+    start();
+    void changes.prepare({ type: 'remove-rule', ruleId: next });
+  }
+
   function back() {
     changes?.reset();
+    setRemoving(null);
     setStep('list');
+  }
+
+  function readAgain() {
+    void limits?.refresh();
+    void keys?.refresh();
   }
 
   if (step === 'list') {
     return (
       <Screen>
         <Title>Settings</Title>
+        <Card>
+          <Heading>Ways into this wallet</Heading>
+          <Body>Every key listed here can use this wallet. The list is read from the wallet's own rules on the network, not from this app's memory.</Body>
+          {owned.error ? <ErrorNotice error={owned.error} /> : null}
+          {owned.status === 'loading' && !owned.error ? <Progress>Reading the wallet's keys from the test network.</Progress> : null}
+          {owned.keys.map((key) => (
+            <Fragment key={signerKey(key.signer)}>
+              <Row label={key.label.toUpperCase()}>{key.can.map(capital).join('\n')}</Row>
+              {!key.mine && key.removal && key.removal.length > 0 ? (
+                <Button label={removeLabel(key)} disabled={!changes || owned.refreshing} onPress={() => reviewRemoval(key)} />
+              ) : null}
+              {!key.mine && !key.removal ? <Hint>This key shares a rule with another key. This app does not take such a rule apart.</Hint> : null}
+            </Fragment>
+          ))}
+          {owned.status === 'ready' && owned.waysIn === 1 ? (
+            <Hint>One key opens this wallet. If the device that holds it is lost, the wallet is lost with it. A recovery code is a second key that you keep on paper.</Hint>
+          ) : null}
+          {owned.status === 'ready' && !owned.hasCode ? (
+            <Button label="Add a recovery code" kind={owned.waysIn === 1 ? 'primary' : 'secondary'} disabled={!changes || owned.refreshing} onPress={() => setStep('code')} />
+          ) : null}
+          {owned.status === 'ready' ? (
+            <Hint>
+              {owned.hasCode ? 'To replace the recovery code, remove it and add a new one. ' : ''}The passkey you are signed in with cannot be removed from here. A key is removed one rule at a time, each with its own review.
+            </Hint>
+          ) : null}
+        </Card>
         <Card>
           <Heading>Spending limits</Heading>
           <Body>
@@ -112,8 +186,8 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
             : <Button key={item.token.contract} label={`Set a limit for ${item.token.symbol}`} disabled={!changes || held.refreshing} onPress={() => askSet(item.token)} />
           ))}
           {held.status === 'ready' ? <Hint>To change a limit, remove it and set a new one. Counting then starts again.</Hint> : null}
-          <Button label="Read again" kind="quiet" disabled={held.refreshing} busy={held.refreshing} onPress={() => void limits?.refresh()} />
         </Card>
+        <Button label="Read again" kind="quiet" disabled={held.refreshing || owned.refreshing} busy={held.refreshing || owned.refreshing} onPress={readAgain} />
         <Button label="Back to the wallet" kind="quiet" onPress={onClose} />
       </Screen>
     );
@@ -137,10 +211,17 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
     );
   }
 
+  if (step === 'code') return <AddCode wallet={wallet} onReady={reviewCode} onCancel={back} />;
+
   // The change itself: being prepared, ready for review, being signed and sent, done, or failed.
   if (state.phase === 'done' && state.result && prepared) {
     const hash = state.result.hash;
     const finding = state.finding;
+    // A key that was on several rules is still there after the first one went.
+    const gone = prepared.change.type === 'remove-rule' ? prepared.change.id : null;
+    const rest = subject === 'key' && removing && verified && !owned.refreshing
+      ? owned.keys.find((key) => signerKey(key.signer) === removing && key.removal && key.removal.length > 0 && key.removal[0] !== gone) ?? null
+      : null;
     return (
       <Screen>
         <Title>Changed</Title>
@@ -162,7 +243,16 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
               <ErrorNotice error={state.verifyError} />
             </>
           ) : null}
-          <Button label="Done" kind="primary" onPress={back} />
+          {subject === 'code' && (!finding || finding.ok) ? (
+            <Notice>The code you wrote down now opens this wallet. Keep it offline, together with the wallet's address.</Notice>
+          ) : null}
+          {rest ? (
+            <>
+              <Hint>That key is still on the wallet: {rest.can.join(', ')}. It is off the wallet once every one of its rules is removed.</Hint>
+              <Button label="Remove its next rule" kind="primary" onPress={() => reviewRemoval(rest)} />
+            </>
+          ) : null}
+          <Button label="Done" kind={rest ? 'secondary' : 'primary'} onPress={back} />
           <Button label="View on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'tx', hash))} />
         </Card>
       </Screen>
@@ -193,7 +283,10 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
               <Button label="View the wallet on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))} />
             </>
           ) : null}
-          <Button label="Back to the settings" kind="primary" onPress={() => { void limits?.refresh(); back(); }} />
+          {subject === 'code' ? (
+            <Hint>The code you wrote down was not added to the wallet. It opens nothing: destroy that copy. Start again to get a new code.</Hint>
+          ) : null}
+          <Button label="Back to the settings" kind="primary" onPress={() => { readAgain(); back(); }} />
         </Card>
       ) : null}
 

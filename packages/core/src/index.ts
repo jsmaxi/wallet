@@ -31,12 +31,12 @@ export type { Risk, RiskLevel, RiskInput, CallRiskInput } from './risk/index.ts'
 
 export {
   chooseRule, limitStatus, limitRuleFor, newLimitRule, periodWords, checkRuleChange, compareRules, describeWaysIn, isWayIn, waysIn, holds,
-  sameSigner, signerKey, signerKind,
-  NEW_RULE_ID, MAX_RULE_SIGNERS, MAX_RULE_POLICIES, MAX_RULE_NAME_BYTES, MAX_LIMIT_ENTRIES,
+  sameSigner, signerKey, signerKind, keysOf, rulesOfKey, newWayInRule,
+  NEW_RULE_ID, RECOVERY_CODE_RULE_NAME, LATER_PASSKEY_RULE_NAME, MAX_RULE_SIGNERS, MAX_RULE_POLICIES, MAX_RULE_NAME_BYTES, MAX_LIMIT_ENTRIES,
 } from './rules/index.ts';
 export type {
   RuleScope, RuleSigner, WalletRule, LimitData, LimitStatus, RulesPort, RuleChoice, RuleQuestion, RuleChange, GuardProblem, GuardResult,
-  ChangeOutcome, KeyKinds, LimitSetting,
+  ChangeOutcome, KeyKinds, LimitSetting, WalletKey,
 } from './rules/index.ts';
 
 export { createRuleChanges, describeRequest } from './changes/index.ts';
@@ -47,6 +47,16 @@ export type { PasteProblem, PasteText, PastedFacts, PastedCheck } from './intake
 
 export { createOutsideCalls, sponsorPaysFor } from './outside/index.ts';
 export type { OutsideCallPort, OutsideIntent, OutsideReview, OutsideCalls, OutsideCallsState, OutsideCallsOptions } from './outside/index.ts';
+
+export { createKeys } from './keys/index.ts';
+export type { Keys, KeysState, KeysOptions } from './keys/index.ts';
+
+export {
+  createRecovery, readCode, codeGroups, groupsToAsk, sameGroups, CODE_GROUP_SIZE, CODE_GROUPS, GROUPS_TO_TYPE_BACK,
+} from './recovery/index.ts';
+export type {
+  Recovery, RecoveryState, RecoveryStep, RecoveryReview, RecoveryOptions, RecoveryPort, NewPasskey, CodeProblem, ReadCode,
+} from './recovery/index.ts';
 
 export { createLimits } from './limits/index.ts';
 export type { Limits, LimitsState, LimitsOptions, TokenLimit } from './limits/index.ts';
@@ -66,5 +76,5 @@ export type {
 export { createFlow } from './pipeline/flow.ts';
 export type { Flow, FlowState, FlowPhase, FlowSteps, FlowOptions, Reviewed, Stamp } from './pipeline/flow.ts';
 
-export { explainError } from './errors/index.ts';
+export { explainError, withoutSecrets } from './errors/index.ts';
 export type { ErrorKind, ExplainedError } from './errors/index.ts';

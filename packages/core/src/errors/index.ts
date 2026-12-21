@@ -13,6 +13,7 @@ export type ErrorKind =
   | 'wallet-not-found'    // no wallet exists at the address this passkey leads to
   | 'wallet-lookup'       // the wallet could not be looked up or confirmed right now
   | 'wallet-rejected'     // a wallet was found but it failed a safety check
+  | 'passkey-removed'     // the passkey's wallet exists, but the passkey is no longer one of its keys
   | 'own-address'         // the recipient is the wallet that is paying
   | 'not-enough-funds'    // the wallet holds less than the payment needs
   | 'account-not-opened'  // the recipient account does not exist and the amount is too small to open it
@@ -20,6 +21,9 @@ export type ErrorKind =
   | 'would-lock-wallet'   // a change to the wallet's rules that the app refuses to build
   | 'change-not-possible' // a change to the wallet's rules that makes no sense as things are
   | 'not-a-transaction'   // pasted text that is not a transaction the wallet can take
+  | 'code-does-not-open'  // a recovery code that is not a key of the wallet it was entered for
+  | 'not-a-wallet'        // recovery: nothing this app can recover at the address
+  | 'not-visible-yet'     // recovery: the change was confirmed, but a read of the wallet does not show it yet
   | 'would-fail'          // the network's preview says the transaction would fail
   | 'failed-on-network'   // it was submitted and the network rejected or failed it: nothing moved
   | 'not-confirmed'       // it was submitted, but no confirmation arrived: the outcome is not known
@@ -48,8 +52,20 @@ function describe(error: unknown): { name: string; code: string; message: string
   const code = typeof e.code === 'string' || typeof e.code === 'number' ? String(e.code) : '';
   const message = typeof e.message === 'string' ? e.message : typeof error === 'string' ? error : '';
   const shownName = name && name !== 'Error' ? `${name}: ` : '';
-  const detail = `${shownName}${code ? `[${code}] ` : ''}${message || String(error)}`.slice(0, 600);
+  const detail = withoutSecrets(`${shownName}${code ? `[${code}] ` : ''}${message || String(error)}`).slice(0, 600);
   return { name, code, message, detail };
+}
+
+// A recovery code is a secret key, and a secret key has a shape: S, then 55 more characters of
+// a fixed set, in one piece or in groups of four. Nothing of that shape is ever shown, copied
+// into a report or kept, whoever put it into an error text.
+const SECRET_IN_ONE_PIECE = /(?<![A-Za-z2-7])[Ss][A-Za-z2-7]{55}(?![A-Za-z2-7])/g;
+const SECRET_IN_GROUPS = /(?<![A-Za-z2-7])[Ss][A-Za-z2-7]{3}(?:[ \t-][A-Za-z2-7]{4}){13}(?![A-Za-z2-7])/g;
+const REMOVED = '[secret key removed]';
+
+/** Any text with everything taken out that has the shape of a secret key. */
+export function withoutSecrets(text: string): string {
+  return text.replace(SECRET_IN_ONE_PIECE, REMOVED).replace(SECRET_IN_GROUPS, REMOVED);
 }
 
 const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: boolean }> = {
@@ -108,6 +124,11 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'It was not opened. Nothing was changed. Copy the details if you want to report this.',
     safeToRetry: false,
   },
+  'passkey-removed': {
+    title: 'This passkey is no longer a key of its wallet.',
+    action: 'The wallet was not opened. The passkey was taken off the wallet in its settings, for example after a recovery. Sign in with a passkey the wallet still lists, or use the recovery code.',
+    safeToRetry: false,
+  },
   'own-address': {
     title: 'This is your own wallet\'s address.',
     action: 'Nothing was sent. Enter the address of the wallet or account you want to pay.',
@@ -142,6 +163,21 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     title: 'This is not a transaction the wallet can take.',
     action: 'Nothing was signed. The details say why.',
     safeToRetry: false,
+  },
+  'code-does-not-open': {
+    title: 'This code does not open this wallet.',
+    action: 'Nothing was changed. Three things to check: the wallet address is the right one, every character of the code is as you wrote it down, and the code was not removed or replaced since then.',
+    safeToRetry: false,
+  },
+  'not-a-wallet': {
+    title: 'There is no wallet at this address that this app can open.',
+    action: 'Nothing was changed. Check the address: it starts with C and has 56 characters. The test network is reset from time to time, which removes wallets.',
+    safeToRetry: false,
+  },
+  'not-visible-yet': {
+    title: 'The change was sent, but the wallet does not show it yet.',
+    action: 'Nothing is lost. Wait a few seconds and try again. The same passkey is used and nothing is sent a second time.',
+    safeToRetry: true,
   },
   'would-fail': {
     title: 'The network reports that this transaction would fail.',
@@ -191,6 +227,9 @@ function classify(name: string, code: string, message: string): ErrorKind {
   if (name === 'WouldLockWallet') return 'would-lock-wallet';
   if (name === 'ChangeNotPossible') return 'change-not-possible';
   if (name === 'NotATransaction') return 'not-a-transaction';
+  if (name === 'CodeDoesNotOpen') return 'code-does-not-open';
+  if (name === 'NotAWallet') return 'not-a-wallet';
+  if (name === 'NotConfirmedYet') return 'not-visible-yet';
   if (name === 'SimulationFailed') return 'would-fail';
   if (name === 'TransactionFailed') return 'failed-on-network';
   if (name === 'OutcomeUnknown') return 'not-confirmed';
@@ -208,6 +247,8 @@ function classify(name: string, code: string, message: string): ErrorKind {
   if (name === 'NotSupportedError' || /publickeycredential is not defined|webauthn is not supported/i.test(message)) return 'passkeys-unavailable';
   if (name === 'UnknownError' || name === 'InvalidStateError' || name === 'ConstraintError') return 'passkey-refused';
   if (/not found on-chain/i.test(message)) return 'wallet-not-found';
+  // The smart-account library found the wallet and read its rules, and the passkey is not in them.
+  if (/Context rule \d+ no longer exists on wallet|not one exact live signer|belongs to an expired context rule/i.test(message)) return 'passkey-removed';
   if (name === 'WalletProvenanceError' || name === 'IndexerError' || /indexer/i.test(message)) return 'wallet-lookup';
   if (name === 'WalletOwnershipError' || name === 'WalletCodeNotAcceptedError' || name === 'WalletAmbiguousError') return 'wallet-rejected';
   if (name === 'WalletNotConnectedError' || /wallet (is )?not connected/i.test(message)) return 'not-signed-in';

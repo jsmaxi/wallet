@@ -40,8 +40,9 @@ Under those conditions the following are **deferred until the project continues 
 3. **Send** to a contact or QR → review screen says in plain words what will happen, from a real simulation
 4. Paste a **risky transaction** from "a dapp" (unlimited token approval, or one that adds a signer) → the wallet decodes it and warns
 5. Set a **daily spending limit** in Settings → try to exceed it → the app stops it at the review → press "Let the contract refuse it" → refused by the wallet's own contract, not just by the app (wording per `14-edge-plan.md`, decision 1)
-6. Flip the **wallet sheet** to another edge / density
-7. **About**: protocol version (30, "Bell"), wallet version, disclaimers; links out to Stellar Expert
+6. **Lose the passkey**: sign out, clear the browser → **Recover with a code** → wallet address + the code from paper → one device prompt makes a new passkey → the wallet opens → remove the lost passkey in Settings (built in slice 13, `14-edge-plan.md`)
+7. Flip the **wallet sheet** to another edge / density
+8. **About**: protocol version (30, "Bell"), wallet version, disclaimers; links out to Stellar Expert
 
 Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stellar wallet does well today (`04-landscape.md`).
 
@@ -221,7 +222,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 0. Read the rules; owner lifts "no installs" for the listed tools; create host account
 1. **Spike (1 day):** step A, passkey check page with no third-party code → bare page → passkey → smart account → sponsored transfer on testnet, first in browser-only mode (see "The spike environment"). Expo-web vs plain web is then decided in an isolated environment
 2. **Core:** build → simulate → decode → preview pipeline; send / receive; faucet; balances → planned in `12-core-plan.md`; **started 2026-12-20, complete 2026-12-21** (slices 0 to 8 done: engine basics, workspace, account with a real passkey, balances and test funds, the signing pipeline, the Send screens with real payments, Receive with a QR code that scans, the fee sponsor service, deployed with the app on Vercel 2026-12-21 with a real sponsored payment; the test token, deployed on testnet, which the wallet shows, claims and sends; all 34 checks in `apps/mobile/README.md` passed). Next: step 3
-3. **Edge:** external XDR + risk rules; spending limit; recovery signer + lock-out guard → planned in `14-edge-plan.md` (2026-12-21; decisions taken, spike passed, slices 10 to 12 of 14 done, slice 13 planned)
+3. **Edge:** external XDR + risk rules; spending limit; recovery signer + lock-out guard → planned in `14-edge-plan.md` (2026-12-21; decisions taken, spike passed, slices 10 to 12 of 14 done; slice 13, recovery code and guard, written and passed in the test page, the user's run pending)
 4. **Shell:** brand (`brand/`, `10-brand.md`), wallet sheet, About, disclaimers; UI/UX top picks from `11-ui-ux.md`
 5. **Submission:** demo script, 2–3 minute video, README with screenshots, live link, list of testnet contract IDs and transaction hashes as proof
 6. Always: a recorded fallback in case testnet or the RPC is down during judging

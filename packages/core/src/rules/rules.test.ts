@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MAX_LIMIT_ENTRIES, MAX_RULE_NAME_BYTES, NEW_RULE_ID, checkRuleChange, chooseRule, compareRules, describeWaysIn, isWayIn, limitRuleFor, limitStatus,
-  newLimitRule, periodWords, sameSigner, signerKind, waysIn,
+  LATER_PASSKEY_RULE_NAME, RECOVERY_CODE_RULE_NAME, keysOf, newLimitRule, newWayInRule, periodWords, rulesOfKey, sameSigner, signerKind, waysIn,
 } from './index.ts';
 import type { GuardProblem, RuleChange, RuleSigner, WalletRule } from './index.ts';
 import { TESTNET } from '../network/index.ts';
@@ -259,4 +259,82 @@ test('a period is said in plain words', () => {
   assert.equal(periodWords(720), 'about an hour');
   assert.equal(periodWords(4_320), 'about 6 hours');
   assert.equal(periodWords(10), 'less than an hour');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Keys: the wallet's rules seen as "who holds what".
+// ---------------------------------------------------------------------------------------------
+
+const CONTEXT = { tokens: TESTNET.tokens, limitPolicy: POLICY };
+
+test('a new way in is one key, every call, no policy, no end, and passes the guard', () => {
+  for (const [signer, name] of [[CODE, RECOVERY_CODE_RULE_NAME], [NEW_PASSKEY, LATER_PASSKEY_RULE_NAME]] as const) {
+    const rule = newWayInRule(signer, name);
+    assert.equal(isWayIn({ ...rule, id: 7 }), true);
+    assert.ok(new TextEncoder().encode(rule.name).length <= MAX_RULE_NAME_BYTES);
+    const result = checkRuleChange(FRESH, { type: 'add-rule', rule }, [PASSKEY]);
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(waysIn(result.after).length, 2);
+  }
+});
+
+test('every key is listed with everything it can do, the key in use first', () => {
+  const rules = [open(0, PASSKEY, 'multisig'), limit(4, XLM.contract, [PASSKEY]), open(5, CODE, 'recovery code'), open(6, NEW_PASSKEY, 'passkey'), limit(7, JTEST, [NEW_PASSKEY])];
+  const keys = keysOf(rules, [NEW_PASSKEY], KINDS, CONTEXT);
+  assert.deepEqual(keys.map((key) => [key.label, key.kind, key.mine, key.opens, key.can]), [
+    ['This passkey', 'passkey', true, true, ['can open the wallet (rule 6)', 'spending limit on JTEST (rule 7)']],
+    ['Another passkey', 'passkey', false, true, ['can open the wallet (rule 0)', 'spending limit on XLM (rule 4)']],
+    ['A recovery code', 'code', false, true, ['can open the wallet (rule 5)']],
+  ]);
+});
+
+test('removing a key means removing every rule it is on: limits first, the way in last', () => {
+  const rules = [open(0, PASSKEY, 'multisig'), limit(4, XLM.contract, [PASSKEY]), limit(2, JTEST, [PASSKEY]), open(6, NEW_PASSKEY, 'passkey')];
+  const old = keysOf(rules, [NEW_PASSKEY], KINDS, CONTEXT).find((key) => !key.mine);
+  assert.deepEqual(old?.removal, [2, 4, 0]);
+  assert.deepEqual(rulesOfKey(rules, PASSKEY).map((rule) => rule.id), [0, 2, 4]);
+});
+
+test('a key that lost its way in but kept a limit rule is still listed: it can still pay', () => {
+  const rules = [limit(4, XLM.contract, [PASSKEY]), open(6, NEW_PASSKEY, 'passkey')];
+  const keys = keysOf(rules, [NEW_PASSKEY], KINDS, CONTEXT);
+  assert.deepEqual(keys.map((key) => [key.label, key.opens, key.can, key.removal]), [
+    ['This passkey', true, ['can open the wallet (rule 6)'], [6]],
+    ['Another passkey', false, ['spending limit on XLM (rule 4)'], [4]],
+  ]);
+});
+
+test('a key that shares a rule is shown as such and is not offered for removal', () => {
+  const shared: WalletRule = { id: 3, scope: { type: 'contract', contract: SOME_CONTRACT }, name: 'both', signers: [PASSKEY, NEW_PASSKEY], policies: [SOME_CONTRACT], validUntil: null };
+  const keys = keysOf([open(0, PASSKEY, 'multisig'), shared], [PASSKEY], KINDS, CONTEXT);
+  assert.deepEqual(keys.map((key) => [key.label, key.removal, key.can]), [
+    ['This passkey', null, ['can open the wallet (rule 0)', 'signs under rule 3 together with 1 other key']],
+    ['Another passkey', null, ['signs under rule 3 together with 1 other key']],
+  ]);
+});
+
+test('keys of other kinds and rules this app did not make are described, not hidden', () => {
+  const odd: WalletRule = { id: 2, scope: { type: 'contract', contract: SOME_CONTRACT }, name: 'odd', signers: [{ type: 'address', address: OTHER_ACCOUNT }], policies: [], validUntil: null };
+  const unknown: WalletRule = { id: 3, scope: { type: 'any' }, name: 'x', signers: [{ type: 'key', verifier: SOME_CONTRACT, keyHex: 'ff' }], policies: [], validUntil: null };
+  const keys = keysOf([open(0, PASSKEY, 'multisig'), odd, unknown], [], KINDS, CONTEXT);
+  assert.equal(keys[0]?.label, 'Another passkey');   // nobody is signed in: no key is "this passkey"
+  assert.match(keys[1]?.label ?? '', /^The account or contract G/);
+  assert.deepEqual(keys[1]?.can, ['signs under rule 2 ("odd")']);
+  assert.match(keys[2]?.label ?? '', /does not know/);
+  assert.equal(keys[2]?.opens, true);
+});
+
+test('the guard during a recovery: the keys at hand are the code and the new passkey', () => {
+  const rules = [open(0, PASSKEY, 'multisig'), open(5, CODE, 'recovery code')];
+  const add: RuleChange = { type: 'add-rule', rule: newWayInRule(NEW_PASSKEY, LATER_PASSKEY_RULE_NAME) };
+  assert.equal(problem(rules, add, [CODE, NEW_PASSKEY]), 'ok');
+  // Putting the new passkey onto the code's rule instead would make every signature need both.
+  assert.equal(problem(rules, { type: 'add-signer', ruleId: 5, signer: NEW_PASSKEY }, [CODE, NEW_PASSKEY]), 'several-keys-without-policy');
+});
+
+test('the key in use cannot lose its way in, whatever other keys exist', () => {
+  const rules = [open(0, PASSKEY, 'multisig'), open(5, CODE, 'recovery code'), open(6, NEW_PASSKEY, 'passkey')];
+  assert.equal(problem(rules, { type: 'remove-rule', id: 6 }, [NEW_PASSKEY]), 'no-way-in-at-hand');
+  assert.equal(problem(rules, { type: 'remove-rule', id: 0 }, [NEW_PASSKEY]), 'ok');
+  assert.equal(problem(rules, { type: 'remove-rule', id: 5 }, [NEW_PASSKEY]), 'ok');
 });

@@ -342,7 +342,9 @@ export function signerKind(signer: RuleSigner, kinds: KeyKinds): 'passkey' | 'co
  * "After this change the wallet can be opened by: …".
  */
 export function describeWaysIn(rules: WalletRule[], held: RuleSigner[], kinds: KeyKinds): string[] {
-  return waysIn(rules).sort(byId).map((rule) => {
+  // A way in that is about to be added has no number yet. It is listed last.
+  const order = (rule: WalletRule): number => (rule.id === NEW_RULE_ID ? Number.MAX_SAFE_INTEGER : rule.id);
+  return waysIn(rules).sort((a, b) => order(a) - order(b)).map((rule) => {
     const signer = rule.signers[0] as RuleSigner;
     const mine = held.some((key) => sameSigner(key, signer));
     switch (signerKind(signer, kinds)) {
@@ -353,4 +355,87 @@ export function describeWaysIn(rules: WalletRule[], held: RuleSigner[], kinds: K
         : `A key of a kind this wallet does not know (checked by ${truncateMiddle(signer.verifier)})`;
     }
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Keys. A rule is how the contract thinks. A person thinks in keys: "my passkey", "my recovery
+// code", "the passkey on my old phone". These helpers turn the rules into that view.
+// ---------------------------------------------------------------------------------------------
+
+/** The name of the rule a recovery code gets. The contract does not read names. They are for people and for this app. */
+export const RECOVERY_CODE_RULE_NAME = 'recovery code';
+/** The name of the rule a passkey gets that was added after the wallet was created. */
+export const LATER_PASSKEY_RULE_NAME = 'passkey';
+
+/**
+ * A new way in for one key: every call, no policy, no end, this key alone.
+ * A second key never goes onto an existing rule. A rule without a policy needs all of its keys.
+ */
+export function newWayInRule(signer: RuleSigner, name: string): Omit<WalletRule, 'id'> {
+  return { scope: { type: 'any' }, name, signers: [signer], policies: [], validUntil: null };
+}
+
+/** Every rule a key is on, lowest number first. */
+export const rulesOfKey = (rules: WalletRule[], signer: RuleSigner): WalletRule[] => rules.filter((rule) => holds(rule, signer)).sort(byId);
+
+export type WalletKey = {
+  signer: RuleSigner;
+  kind: 'passkey' | 'code' | 'other';
+  /** True when this is a key the person is using right now. */
+  mine: boolean;
+  /** "This passkey", "A recovery code", "Another passkey". */
+  label: string;
+  /** Every rule the key is on, lowest number first. */
+  rules: WalletRule[];
+  /** True when the key can open the wallet by itself. */
+  opens: boolean;
+  /** What the key can do, one entry per rule, the way in first. */
+  can: string[];
+  /**
+   * The rules to remove so that the key can do nothing any more, in the order to remove them:
+   * limits first, the way in last. Null when the key shares a rule with another key. This app
+   * does not take such a rule apart.
+   */
+  removal: number[] | null;
+};
+
+/**
+ * Every key of the wallet with everything it can do. A key that lost its way in but kept a
+ * limit rule still shows up here: it can still pay under that rule.
+ */
+export function keysOf(
+  rules: WalletRule[], held: RuleSigner[], kinds: KeyKinds, context: { tokens: TokenInfo[]; limitPolicy: string },
+): WalletKey[] {
+  const seen = new Map<string, RuleSigner>();
+  for (const rule of [...rules].sort(byId)) {
+    for (const signer of rule.signers) if (!seen.has(signerKey(signer))) seen.set(signerKey(signer), signer);
+  }
+  const keys = [...seen.values()].map((signer): WalletKey => {
+    const own = rulesOfKey(rules, signer);
+    const kind = signerKind(signer, kinds);
+    const mine = held.some((key) => sameSigner(key, signer));
+    const label = kind === 'passkey' ? (mine ? 'This passkey' : 'Another passkey')
+      : kind === 'code' ? (mine ? 'The recovery code you entered' : 'A recovery code')
+        : signer.type === 'address' ? `The account or contract ${truncateMiddle(signer.address)}`
+          : `A key of a kind this wallet does not know (checked by ${truncateMiddle(signer.verifier)})`;
+    const say = (rule: WalletRule): string => {
+      if (rule.signers.length > 1) return `signs under rule ${rule.id} together with ${rule.signers.length - 1} other ${rule.signers.length === 2 ? 'key' : 'keys'}`;
+      if (isWayIn(rule)) return `can open the wallet (rule ${rule.id})`;
+      const scope = rule.scope;
+      if (scope.type === 'contract' && rule.policies.includes(context.limitPolicy)) {
+        const token = context.tokens.find((candidate) => candidate.contract === scope.contract);
+        return `spending limit on ${token ? token.symbol : truncateMiddle(scope.contract)} (rule ${rule.id})`;
+      }
+      return `signs under rule ${rule.id} ("${rule.name}")`;
+    };
+    const first = [...own.filter(isWayIn), ...own.filter((rule) => !isWayIn(rule))];
+    return {
+      signer, kind, mine, label, rules: own,
+      opens: own.some(isWayIn),
+      can: first.map(say),
+      removal: own.some((rule) => rule.signers.length > 1) ? null : [...own.filter((rule) => !isWayIn(rule)), ...own.filter(isWayIn)].map((rule) => rule.id),
+    };
+  });
+  // The person's own keys first, then in the order of their first rule.
+  return keys.sort((a, b) => Number(b.mine) - Number(a.mine) || (a.rules[0]?.id ?? 0) - (b.rules[0]?.id ?? 0));
 }

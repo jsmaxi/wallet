@@ -1,8 +1,9 @@
 // Signed in: the balances, test funds, the wallet's address, its settings and the way out.
+import { useState } from 'react';
 import { Linking } from 'react-native';
 import { TESTNET, explorerLink, formatUnits, nativeToken, truncateMiddle } from '@jayx/core';
 import type { SessionState, TokenInfo, Wallet } from '@jayx/core';
-import { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM, session } from '../wallet';
+import { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM, forgetRecoveredHere, session, wasRecoveredHere } from '../wallet';
 import { useBalances } from '../useBalances';
 import { Amount, Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Progress, Screen, Title } from '../ui';
 
@@ -16,6 +17,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onSettings }: 
   state: SessionState; wallet: Wallet; onSend: () => void; onReceive: () => void; onPaste: () => void; onSettings: () => void;
 }) {
   const { balances, funds } = useBalances(wallet.address);
+  // After a recovery on this browser, until the person has seen it or opened Settings.
+  const [recovered, setRecovered] = useState(() => wasRecoveredHere(wallet.address));
 
   const empty = funds.status === 'ready' && funds.items.every((item) => item.units === 0n);
   const fundingBusy = funds.funding !== 'idle';
@@ -41,6 +44,15 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onSettings }: 
       </Hint>
 
       {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
+      {recovered ? (
+        <Card>
+          <Heading>Recovered</Heading>
+          <Notice onDismiss={() => { forgetRecoveredHere(wallet.address); setRecovered(false); }}>
+            This wallet now has a new passkey on this device. The passkey it had before can still use the wallet. If that passkey is lost or no longer yours, remove it in Settings. Put the recovery code back where you keep it: it still works.
+          </Notice>
+          <Button label="Open Settings" onPress={onSettings} />
+        </Card>
+      ) : null}
       {funds.error ? <ErrorNotice error={funds.error} /> : null}
 
       <Card>
@@ -87,7 +99,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onSettings }: 
 
       <Card>
         <Heading>Wallet</Heading>
-        <Hint>Wallet {truncateMiddle(wallet.address)}. A smart wallet on the Stellar test network. Settings holds its spending limits. Signing out closes it on this browser. The wallet and its passkey stay, and the same passkey signs you in again.</Hint>
+        <Hint>Wallet {truncateMiddle(wallet.address)}. A smart wallet on the Stellar test network. Settings holds its keys, the recovery code and its spending limits. Signing out closes it on this browser. The wallet and its passkey stay, and the same passkey signs you in again.</Hint>
         <Button label="Settings" onPress={onSettings} />
         <Button label="View on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))} />
         <Button label="Sign out" kind="quiet" disabled={state.busy !== null} busy={state.busy === 'signing-out'} onPress={() => void session.signOut()} />

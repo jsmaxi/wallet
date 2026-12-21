@@ -1,4 +1,5 @@
-// Changes to the wallet's own rules: setting and removing a spending limit.
+// Changes to the wallet's own rules: setting and removing a spending limit, adding a recovery
+// code, and removing a rule (which is how a key is taken off the wallet).
 // They go through the same flow as a payment: prepare, review, confirm. Three things are added:
 // - before anything is built, the lock-out guard is asked,
 // - the network's preview must be exactly the expected call on this wallet and nothing else,
@@ -13,7 +14,8 @@ import type { Flow, FlowState } from '../pipeline/flow.ts';
 import { assessCall } from '../risk/index.ts';
 import type { Risk } from '../risk/index.ts';
 import {
-  checkRuleChange, chooseRule, compareRules, describeWaysIn, limitRuleFor, newLimitRule, periodWords,
+  RECOVERY_CODE_RULE_NAME, checkRuleChange, chooseRule, compareRules, describeWaysIn, holds, isWayIn, limitRuleFor, newLimitRule,
+  newWayInRule, periodWords, signerKind, waysIn,
 } from '../rules/index.ts';
 import type { ChangeOutcome, KeyKinds, LimitSetting, RuleChange, RuleSigner, RulesPort, WalletRule } from '../rules/index.ts';
 
@@ -23,7 +25,11 @@ declare function setTimeout(run: () => void, ms: number): unknown;
 /** What the person asked for. */
 export type RuleRequest =
   | { type: 'set-limit'; token: TokenInfo; units: bigint; periodLedgers: number }
-  | { type: 'remove-limit'; token: TokenInfo };
+  | { type: 'remove-limit'; token: TokenInfo }
+  /** A recovery code becomes a second way in. `key` is the code's public half. The code itself never comes here. */
+  | { type: 'add-code'; key: RuleSigner }
+  /** One rule goes. Taking a key off the wallet is this, once for every rule the key is on. */
+  | { type: 'remove-rule'; ruleId: number };
 
 /** Implemented by the app with the smart-account library and the Stellar SDK. */
 export interface RuleChangePort {
@@ -102,11 +108,41 @@ const FUNCTION: Record<RuleChange['type'], string> = {
 
 /** A request in one sentence. */
 export function describeRequest(request: RuleRequest): string {
+  if (request.type === 'add-code') return 'Adds a recovery code: a second key that can open this wallet by itself.';
+  if (request.type === 'remove-rule') return `Removes rule ${request.ruleId} from this wallet.`;
   const symbol = request.token.symbol;
   if (request.type === 'set-limit') {
     return `Payments of ${symbol} from this wallet: at most ${formatUnits(request.units, request.token.decimals)} ${symbol} within ${periodWords(request.periodLedgers)}.`;
   }
   return `The spending limit on ${symbol} is removed. Payments of ${symbol} from this wallet are no longer limited.`;
+}
+
+/** Whose key a rule belongs to, for a sentence: "this passkey", "another passkey", "the recovery code". */
+function ownerWords(rule: WalletRule, signer: RuleSigner, kinds: KeyKinds): string {
+  const key = rule.signers[0];
+  if (!key || rule.signers.length !== 1) return 'several keys';
+  if (holds(rule, signer)) return 'this passkey';
+  const kind = signerKind(key, kinds);
+  return kind === 'passkey' ? 'another passkey' : kind === 'code' ? 'the recovery code' : 'another key';
+}
+
+/** What removing one rule means, in one sentence. */
+function describeRemoval(rule: WalletRule, signer: RuleSigner, context: { kinds: KeyKinds; tokens: TokenInfo[]; limitPolicy: string }): string {
+  const owner = ownerWords(rule, signer, context.kinds);
+  if (isWayIn(rule)) {
+    return owner === 'the recovery code'
+      ? `Removes the recovery code (rule ${rule.id}). The code can no longer open this wallet.`
+      : `Removes ${owner} as a way into this wallet (rule ${rule.id}). That key can no longer open the wallet or change it.`;
+  }
+  const scope = rule.scope;
+  if (scope.type === 'contract' && rule.policies.includes(context.limitPolicy)) {
+    const token = context.tokens.find((candidate) => candidate.contract === scope.contract);
+    const symbol = token ? token.symbol : 'one token';
+    return owner === 'this passkey'
+      ? `The spending limit on ${symbol} is removed. Payments of ${symbol} from this wallet are no longer limited.`
+      : `Removes the rule that lets ${owner} pay ${symbol} within a spending limit (rule ${rule.id}). That key can no longer pay ${symbol} under it. The limit goes with the rule: it does not pass to any other key.`;
+  }
+  return `Removes rule ${rule.id} ("${rule.name}"), which belongs to ${owner}.`;
 }
 
 export function createRuleChanges(options: RuleChangesOptions): RuleChanges {
@@ -125,16 +161,51 @@ export function createRuleChanges(options: RuleChangesOptions): RuleChanges {
       if (!signer) throw named('ChangeNotPossible', 'The key that is signed in could not be told. Sign out and in again.');
 
       const read = await rules.list(wallet);
-      const existing = limitRuleFor(read.rules, intent.token.contract, signer, limitPolicy, read.latestLedger);
       let change: RuleChange;
       let limit: LimitSetting | null = null;
-      if (intent.type === 'set-limit') {
-        if (existing) throw named('ChangeNotPossible', `${intent.token.symbol} already has a spending limit. Remove it first, then set the new one.`);
-        change = { type: 'add-rule', rule: newLimitRule(intent.token, signer, limitPolicy) };
-        limit = { units: intent.units, periodLedgers: intent.periodLedgers };
+      let effect = describeRequest(intent);
+      const cautions: Risk[] = [];
+      if (intent.type === 'add-code') {
+        const key = intent.key;
+        if (key.type !== 'key' || signerKind(key, options.kinds) !== 'code') throw named('ChangeNotPossible', 'This is not the key of a recovery code.');
+        if (read.rules.some((rule) => holds(rule, key))) throw named('ChangeNotPossible', 'This code is already a key of this wallet.');
+        // One code at a time. Two codes would be two papers to keep safe, and nobody could tell which one a given paper is.
+        if (waysIn(read.rules).some((rule) => signerKind(rule.signers[0] as RuleSigner, options.kinds) === 'code')) {
+          throw named('ChangeNotPossible', 'This wallet already has a recovery code. Remove it first, then add the new one.');
+        }
+        change = { type: 'add-rule', rule: newWayInRule(key, RECOVERY_CODE_RULE_NAME) };
+        cautions.push({
+          code: 'adds-way-in', level: 'caution',
+          title: 'Whoever has this code can do everything with this wallet.',
+          detail: 'The code is a second key, as strong as your passkey. It needs no device and no fingerprint. Keep it offline. Nobody who helps you will ever need it.',
+        });
+      } else if (intent.type === 'remove-rule') {
+        const rule = read.rules.find((candidate) => candidate.id === intent.ruleId);
+        if (!rule) throw named('ChangeNotPossible', `The wallet has no rule ${intent.ruleId} any more. Read the keys again.`);
+        change = { type: 'remove-rule', id: rule.id };
+        effect = describeRemoval(rule, signer, { kinds: options.kinds, tokens: options.tokens, limitPolicy });
+        if (isWayIn(rule)) {
+          const left = waysIn(read.rules).length - 1;
+          cautions.push(left === 1 ? {
+            code: 'one-way-in-left', level: 'caution',
+            title: 'After this, one key is left that can open the wallet.',
+            detail: 'If that key is lost, nothing and nobody can open the wallet again. Add a recovery code once this is done.',
+          } : {
+            code: 'removes-way-in', level: 'caution',
+            title: 'This takes away a key that can open the wallet.',
+            detail: 'It cannot be put back. The same key could only be added again as a new one.',
+          });
+        }
       } else {
-        if (!existing) throw named('ChangeNotPossible', `${intent.token.symbol} has no spending limit to remove.`);
-        change = { type: 'remove-rule', id: existing.id };
+        const existing = limitRuleFor(read.rules, intent.token.contract, signer, limitPolicy, read.latestLedger);
+        if (intent.type === 'set-limit') {
+          if (existing) throw named('ChangeNotPossible', `${intent.token.symbol} already has a spending limit. Remove it first, then set the new one.`);
+          change = { type: 'add-rule', rule: newLimitRule(intent.token, signer, limitPolicy) };
+          limit = { units: intent.units, periodLedgers: intent.periodLedgers };
+        } else {
+          if (!existing) throw named('ChangeNotPossible', `${intent.token.symbol} has no spending limit to remove.`);
+          change = { type: 'remove-rule', id: existing.id };
+        }
       }
 
       // The guard, before anything is built.
@@ -164,11 +235,12 @@ export function createRuleChanges(options: RuleChangesOptions): RuleChanges {
             detail: 'The network\'s preview shows a different call, or more than this one call. Nothing can be confirmed. Start again.',
           });
         }
+        risks.push(...cautions);
         return {
           handle: prepared.handle,
           review: {
             intent,
-            effect: describeRequest(intent),
+            effect,
             change,
             after: guard.after,
             waysIn: describeWaysIn(guard.after, [signer], options.kinds),

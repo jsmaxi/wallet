@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { explainError } from './index.ts';
+import { explainError, withoutSecrets } from './index.ts';
+import { encodeStrKey } from '../address/strkey.ts';
 
 const named = (name: string, message: string, code?: string | number) => Object.assign(new Error(message), { name, code });
 
@@ -155,4 +156,57 @@ test('a rule change the guard refused says that nothing was changed', () => {
   assert.equal(explained.kind, 'would-lock-wallet');
   assert.equal(explained.safeToRetry, false);
   assert.match(explained.detail, /last key/);
+});
+
+test('recovery: a code that does not open the wallet, no wallet at the address, a change not visible yet', () => {
+  const code = explainError(named('CodeDoesNotOpen', 'This code is not a key that can open this wallet by itself.'));
+  assert.equal(code.kind, 'code-does-not-open');
+  assert.equal(code.safeToRetry, false);
+  assert.match(code.action, /Nothing was changed/);
+  assert.equal(explainError(named('NotAWallet', 'nothing there')).kind, 'not-a-wallet');
+  const later = explainError(named('NotConfirmedYet', 'not in the rules yet'));
+  assert.equal(later.kind, 'not-visible-yet');
+  assert.equal(later.safeToRetry, true);
+  assert.match(later.action, /nothing is sent a second time/);
+});
+
+test('nothing with the shape of a secret key survives in an explanation', () => {
+  // Made at run time: no secret key is written into this file.
+  const secret = encodeStrKey('secretSeed', globalThis.crypto.getRandomValues(new Uint8Array(32)));
+  const grouped = (secret.match(/.{4}/g) as string[]).join(' ');
+  for (const text of [secret, secret.toLowerCase(), grouped, grouped.replace(/ /g, '-'), `key=${secret};`, `"${grouped}"`]) {
+    const explained = explainError(new Error(`could not use ${text} here`));
+    assert.ok(!explained.detail.includes(secret.slice(4, 20)), text.slice(0, 6));
+    assert.ok(!explained.detail.toUpperCase().includes(secret.slice(40)), text.slice(0, 6));
+    assert.match(explained.detail, /\[secret key removed\]/);
+  }
+  // Also when the error is a plain string, or the secret sits in the name.
+  assert.match(explainError(`failed: ${secret}`).detail, /secret key removed/);
+  assert.ok(!explainError(Object.assign(new Error('x'), { name: secret })).detail.includes(secret));
+});
+
+test('addresses and hashes are left alone by that rule', () => {
+  const address = encodeStrKey('contract', new Uint8Array(32).fill(0x93));
+  const account = encodeStrKey('account', new Uint8Array(32).fill(0x4d));
+  const hash = 'ab12'.repeat(16);
+  const text = `wallet ${address} paid ${account} in ${hash}`;
+  assert.equal(withoutSecrets(text), text);
+  // An address that happens to contain an S is not cut into.
+  const withS = encodeStrKey('contract', new Uint8Array(32).fill(0x92));
+  assert.equal(withoutSecrets(`at ${withS}.`), `at ${withS}.`);
+});
+
+test('a passkey that was taken off its wallet is told so, not that the wallet failed a check', () => {
+  for (const message of [
+    'Context rule 0 no longer exists on wallet CABC',
+    'The passkey is not one exact live signer on the expected context rule',
+    'The passkey signer belongs to an expired context rule',
+  ]) {
+    const explained = explainError(named('WalletOwnershipError', message));
+    assert.equal(explained.kind, 'passkey-removed', message);
+    assert.equal(explained.safeToRetry, false);
+    assert.match(explained.action, /recovery code/);
+  }
+  // Other refusals by the library keep their own explanation.
+  assert.equal(explainError(named('WalletOwnershipError', 'The passkey is not the wallet\'s immutable primary signer')).kind, 'wallet-rejected');
 });
