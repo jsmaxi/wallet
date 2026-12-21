@@ -8,7 +8,7 @@ export type { AddressKind, AddressProblem, ParsedAddress } from './address/index
 export { parseAmount, formatUnits, maxSendable, shareBps, MAX_UNITS, STELLAR_DECIMALS } from './amount/index.ts';
 export type { AmountProblem, ParsedAmount, FormatOptions } from './amount/index.ts';
 
-export { TESTNET, ACCOUNT_OPENING_UNITS, explorerLink, nativeToken } from './network/index.ts';
+export { TESTNET, ACCOUNT_OPENING_UNITS, LEDGERS_PER_DAY, explorerLink, nativeToken } from './network/index.ts';
 export type { NetworkConfig, TokenInfo, ExplorerTarget } from './network/index.ts';
 
 export { createSession } from './session/index.ts';
@@ -21,11 +21,22 @@ export type { AccountPort, Wallet } from './account/index.ts';
 export type { LedgerPort, FaucetPort } from './ledger/index.ts';
 export type { FeePayer, HostCall, Submitted } from './fees/index.ts';
 
-export { decodeSimulation, describeCall, describeValue } from './decode/index.ts';
-export type { PlainValue, Invocation, AuthRequest, TokenMove, SimulationRecord, TransferFacts, Summary } from './decode/index.ts';
+export { decodeSimulation, decodeCall, describeCall, describeValue, describeWalletCall } from './decode/index.ts';
+export type {
+  PlainValue, Invocation, AuthRequest, TokenMove, SimulationRecord, TransferFacts, Summary, ApproveFacts, CallSummary,
+} from './decode/index.ts';
 
-export { assessTransfer, worstLevel } from './risk/index.ts';
-export type { Risk, RiskLevel, RiskInput } from './risk/index.ts';
+export { assessTransfer, assessCall, worstLevel, UNLIMITED_APPROVAL_UNITS, LONG_APPROVAL_LEDGERS } from './risk/index.ts';
+export type { Risk, RiskLevel, RiskInput, CallRiskInput } from './risk/index.ts';
+
+export {
+  chooseRule, limitStatus, checkRuleChange, compareRules, describeWaysIn, isWayIn, waysIn, holds, sameSigner, signerKey, signerKind,
+  NEW_RULE_ID, MAX_RULE_SIGNERS, MAX_RULE_POLICIES, MAX_RULE_NAME_BYTES, MAX_LIMIT_ENTRIES,
+} from './rules/index.ts';
+export type {
+  RuleScope, RuleSigner, WalletRule, LimitData, LimitStatus, RulesPort, RuleChoice, RuleQuestion, RuleChange, GuardProblem, GuardResult,
+  ChangeOutcome, KeyKinds,
+} from './rules/index.ts';
 
 export { checkRecipient, checkAmount, wholeBalanceText } from './send/index.ts';
 export type { RecipientCheck, AmountCheck } from './send/index.ts';
@@ -35,8 +46,12 @@ export type { QrCode } from './qr/index.ts';
 
 export { createPipeline } from './pipeline/index.ts';
 export type {
-  Pipeline, PipelineState, PipelinePhase, PipelineOptions, Prepared, PreparedTransfer, RecipientKind, TransferIntent, TransferPort,
+  Pipeline, PipelineState, PipelinePhase, PipelineOptions, Prepared, PaymentReview, PreparedRule, PreparedTransfer, RecipientKind,
+  TransferIntent, TransferPort,
 } from './pipeline/index.ts';
+
+export { createFlow } from './pipeline/flow.ts';
+export type { Flow, FlowState, FlowPhase, FlowSteps, FlowOptions, Reviewed, Stamp } from './pipeline/flow.ts';
 
 export { explainError } from './errors/index.ts';
 export type { ErrorKind, ExplainedError } from './errors/index.ts';

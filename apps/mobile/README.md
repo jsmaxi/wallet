@@ -115,6 +115,15 @@ curl -s -X POST http://localhost:8787/sponsor \
   -d '{"func":"AAAAAAAAAAELlpBe0ddxg1ybBOvHWiT+o/jiYsefF19CWgOqiZuoTQAAAAVjbGFpbQAAAAAAAAEAAAASAAAAAQuWkF7R13GDXJsE68daJP6j+OJix58XX0JaA6qJm6hN","auth":[]}'
 ```
 
+### Wallet rules
+
+The app now reads the wallet's own rules from the network before every payment. It names the rule each signature is made under, and it knows about a spending limit before the device prompt opens. No screen has changed yet, so these checks make sure that everything still works as before.
+
+35. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 220 passed. The type check prints no error. This is the first type check of this code
+36. **Send as before.** Repeat checks 11 and 12 with XLM, then check 29 with JTEST. Both payments confirm with one device prompt each. The review may take a moment longer than before
+37. **A browser that has never seen the wallet.** Repeat check 4. The wallet opens
+38. **Close the prompt on purpose.** Repeat check 14. The page says nothing was sent and gets ready again
+
 If a step fails, press **Details** in the message and copy the text.
 
 Good to know:

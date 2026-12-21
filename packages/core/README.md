@@ -11,11 +11,12 @@ Plain TypeScript with no dependencies. No React, no React Native, no network cod
 | `session` | The sign-in state: starting, signed out or signed in. One action at a time. A wallet with a bad address is never opened |
 | `ledger` | Interfaces: read a token balance, ask for test funds. The app implements them with the Stellar SDK |
 | `balances` | The balances of the open wallet. Keeps the last known value when a refresh fails. Reports how much a test-funds request really added |
-| `decode` | Reads the network's preview of a transaction and says in plain statements what is sent, to whom and what the passkey approves. What it cannot tie to the payment is listed as unverified |
+| `decode` | Reads the network's preview of a transaction and says in plain statements what is sent, to whom and what the passkey approves. What it cannot tie to the payment is listed as unverified. A second reader takes any single call: a payment, a token allowance, a call to the wallet itself or something it cannot explain |
 | `send` | Checks for what a person types when sending: the recipient and the amount |
 | `qr` | Makes QR codes, so that no library is needed to show the wallet's address |
-| `risk` | Rules that mark a prepared payment with notes, cautions or a block |
-| `pipeline` | Prepare, review, confirm, submit. All network work happens in Prepare, so that Confirm opens the device prompt at once |
+| `risk` | Rules that mark a prepared payment, or any other prepared call, with notes, cautions or a block |
+| `rules` | The wallet's own rules as plain data: which rule a signature names, what is left of a spending limit, and the guard that refuses a change which would lock the wallet |
+| `pipeline` | Prepare, review, confirm, submit. All network work happens in Prepare, so that Confirm opens the device prompt at once. The steps live in one shared flow (`flow.ts`), and payments are its first user |
 | `account` | Interface: restore, create, sign in, sign out. The app implements it with the smart-account library |
 | `fees` | Interface: who submits a transaction and pays its fee. A development account now, a sponsor service later |
 

@@ -17,6 +17,9 @@ export type TokenInfo = {
  */
 export const ACCOUNT_OPENING_UNITS = 10_000_000n;
 
+/** Ledgers in one day, at about five seconds each. Limits and end dates on the network are counted in ledgers. */
+export const LEDGERS_PER_DAY = 17_280;
+
 export type NetworkConfig = {
   id: 'testnet';
   label: string;
@@ -29,6 +32,10 @@ export type NetworkConfig = {
   accountWasmHash: string;
   /** Contract that checks passkey signatures on chain. */
   webauthnVerifier: string;
+  /** Contract that checks the signatures of a plain key, as used for a recovery code. */
+  ed25519Verifier: string;
+  /** Contract that holds and enforces spending limits for wallet rules. */
+  spendingLimitPolicy: string;
   /** Public lookup service that maps a passkey to wallets. Its answers are hints and are always checked against the network. */
   walletIndexUrl: string;
   tokens: TokenInfo[];
@@ -45,6 +52,8 @@ export const TESTNET: NetworkConfig = {
   explorerUrl: 'https://stellar.expert/explorer/testnet',
   accountWasmHash: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',
   webauthnVerifier: 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
+  ed25519Verifier: 'CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4',
+  spendingLimitPolicy: 'CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5',
   walletIndexUrl: 'https://testnet.mercurydata.app/rest/smart-account-indexer',
   tokens: [
     {

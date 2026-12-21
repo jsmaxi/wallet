@@ -1,19 +1,17 @@
-// Everything that signs goes through here: Prepare, then Confirm.
-//
-// Prepare does all the network work: read the balance, let the network preview the payment,
-// decode the preview, run the risk rules, and get the passkey request ready. Confirm then opens
-// the device prompt at once, with nothing in between. Browsers refuse a passkey request that
-// arrives late or after the page lost focus, so no waiting may happen after the press.
+// Payments: what the person asked for, checked, previewed by the network, decoded, judged by
+// the risk rules, and then signed and sent through the shared flow in flow.ts.
 import { parseAddress, sameAddress } from '../address/index.ts';
 import { decodeSimulation } from '../decode/index.ts';
 import type { SimulationRecord, Summary } from '../decode/index.ts';
-import { explainError } from '../errors/index.ts';
-import type { ExplainedError } from '../errors/index.ts';
-import type { FeePayer, HostCall, Submitted } from '../fees/index.ts';
+import type { FeePayer, HostCall } from '../fees/index.ts';
 import type { LedgerPort } from '../ledger/index.ts';
 import type { TokenInfo } from '../network/index.ts';
 import { assessTransfer } from '../risk/index.ts';
 import type { Risk } from '../risk/index.ts';
+import { chooseRule, limitStatus } from '../rules/index.ts';
+import type { LimitStatus, RuleSigner, RulesPort } from '../rules/index.ts';
+import { createFlow } from './flow.ts';
+import type { Flow, FlowPhase, FlowState, Stamp } from './flow.ts';
 
 /** What the person asked for. */
 export type TransferIntent = { token: TokenInfo; to: string; units: bigint };
@@ -40,16 +38,28 @@ export type PreparedTransfer = {
 
 /** Implemented by the app with the smart-account library and the Stellar SDK. */
 export interface TransferPort {
-  /** All network work for a payment. Opens no device prompt. */
-  prepare(from: string, intent: TransferIntent): Promise<PreparedTransfer>;
+  /**
+   * All network work for a payment. Opens no device prompt.
+   * `ruleId` is the wallet rule the signature must name. Null: the signing library chooses.
+   */
+  prepare(from: string, intent: TransferIntent, options?: { ruleId: number | null }): Promise<PreparedTransfer>;
   /** Opens the device prompt before doing anything else. A handle can be signed once. */
   sign(handle: string): Promise<HostCall>;
   /** Drops a prepared payment that will not be signed. */
   discard(handle: string): void;
 }
 
+/** The wallet rule a payment is signed under. */
+export type PreparedRule = {
+  id: number;
+  /** What is left of the rule's spending limit. Null: the rule has no limit. */
+  limit: LimitStatus | null;
+};
+
 /** A payment that is ready for review. Screens show this and nothing else. */
-export type Prepared = {
+export type Prepared = PaymentReview & Stamp;
+
+export type PaymentReview = {
   intent: TransferIntent;
   summary: Summary;
   risks: Risk[];
@@ -62,39 +72,32 @@ export type Prepared = {
   resourceFee: bigint;
   feePaidBy: FeePayer['kind'];
   expiresAtLedger: number;
-  preparedAt: number;
-  /** After this moment Confirm prepares again first. */
-  staleAt: number;
+  /** Null when the wallet's rules were not read: the signing library then chooses the rule. */
+  rule: PreparedRule | null;
 };
 
-export type PipelinePhase = 'idle' | 'preparing' | 'ready' | 'signing' | 'submitting' | 'done' | 'failed';
-
-export type PipelineState = {
-  phase: PipelinePhase;
-  prepared: Prepared | null;
-  result: Submitted | null;
-  /** Why the last step did not complete. Can be present while 'ready': the payment was prepared again. */
-  error: ExplainedError | null;
-  /** True when Confirm found the review out of date and prepared it again instead of signing. */
-  refreshed: boolean;
-};
-
-export type Pipeline = {
-  getState(): PipelineState;
-  subscribe(listener: () => void): () => void;
-  prepare(intent: TransferIntent): Promise<void>;
-  /** Call directly from the press. Opens the device prompt at once when the review is current. */
-  confirm(): Promise<void>;
-  /** Back to the start. Drops whatever was prepared. */
-  reset(): void;
-  dispose(): void;
-};
+export type PipelinePhase = FlowPhase;
+export type PipelineState = FlowState<PaymentReview>;
+export type Pipeline = Flow<TransferIntent, PaymentReview>;
 
 export type PipelineOptions = {
   wallet: string;
   transfers: TransferPort;
   fees: FeePayer;
   ledger: LedgerPort;
+  /**
+   * The wallet's rules. With this set, the wallet itself names the rule every signature is made
+   * under, and a spending limit is checked before the device prompt. The contract checks a limit
+   * only once a signature is there, so without this a payment over the limit would be refused
+   * after the prompt instead of before it.
+   */
+  rules?: {
+    port: RulesPort;
+    /** The key that signs: the passkey that is signed in. Null when it is not known. */
+    signer: () => RuleSigner | null;
+    /** The spending-limit policy contract. */
+    limitPolicy: string;
+  };
   /** Has this wallet paid the address before? Used for the "first payment" note. */
   paidBefore?: (address: string) => boolean;
   /** Called once a payment is confirmed on the network. */
@@ -108,145 +111,63 @@ const named = (name: string, message: string): Error => Object.assign(new Error(
 
 export function createPipeline(options: PipelineOptions): Pipeline {
   const { wallet, transfers, fees, ledger } = options;
-  const now = options.now ?? (() => Date.now());
-  const staleAfterMs = options.staleAfterMs ?? 90_000;
 
-  let state: PipelineState = { phase: 'idle', prepared: null, result: null, error: null, refreshed: false };
-  const listeners = new Set<() => void>();
-  let disposed = false;
-  let handle: string | null = null;
-  // Every prepare gets a number. A prepare that was overtaken by a newer one must not write its result.
-  let run = 0;
-
-  function set(patch: Partial<PipelineState>): void {
-    if (disposed) return;
-    state = { ...state, ...patch };
-    for (const listener of [...listeners]) listener();
+  /** Which rule the payment is signed under, and what its limit leaves. */
+  async function ruleFor(intent: TransferIntent): Promise<PreparedRule | null> {
+    const source = options.rules;
+    const signer = source ? source.signer() : null;
+    if (!source || !signer) return null;
+    const { rules, latestLedger } = await source.port.list(wallet);
+    const choice = chooseRule(rules, { signer, contract: intent.token.contract, fn: 'transfer', limitPolicy: source.limitPolicy, latestLedger });
+    // No rule this key can use by itself: nothing to name. The signing step will say what is wrong.
+    if (!choice) return null;
+    if (!choice.limited) return { id: choice.rule.id, limit: null };
+    const read = await source.port.limit(wallet, choice.rule.id);
+    return { id: choice.rule.id, limit: limitStatus(read.data, read.latestLedger) };
   }
 
-  function drop(): void {
-    if (handle !== null) {
-      const old = handle;
-      handle = null;
-      try { transfers.discard(old); } catch { /* nothing to drop */ }
-    }
-  }
-
-  async function runPrepare(intent: TransferIntent, keep: { error: ExplainedError | null; refreshed: boolean }): Promise<void> {
-    const mine = ++run;
-    drop();
-    set({ phase: 'preparing', prepared: null, result: null, error: keep.error, refreshed: keep.refreshed });
-    try {
+  return createFlow<TransferIntent, PaymentReview>({
+    async prepare(intent) {
       const to = parseAddress(intent.to);
       if (!to.ok) throw named('ValidationError', 'The recipient is not a valid address.');
       if (sameAddress(intent.to, wallet)) throw named('OwnAddress', 'The recipient is this wallet\'s own address.');
       if (typeof intent.units !== 'bigint' || intent.units <= 0n) throw named('ValidationError', 'The amount must be more than zero.');
 
-      const balance = await ledger.balance(intent.token, wallet);
+      const [balance, rule] = await Promise.all([ledger.balance(intent.token, wallet), ruleFor(intent)]);
       if (intent.units > balance) throw named('NotEnoughFunds', `The payment needs ${intent.units} units and the wallet holds ${balance}.`);
 
-      const prepared = await transfers.prepare(wallet, { ...intent, to: to.text });
-      if (disposed || mine !== run) {
-        try { transfers.discard(prepared.handle); } catch { /* nothing to drop */ }
-        return;
-      }
-      handle = prepared.handle;
       const checked: TransferIntent = { ...intent, to: to.text };
-      const summary = decodeSimulation(prepared.simulation, { wallet, tokens: [intent.token] });
-      const risks = assessTransfer({
-        wallet, intent: checked, summary, balance,
-        recipient: prepared.recipient,
-        paidBefore: options.paidBefore ? options.paidBefore(to.text) : false,
-      });
-      const preparedAt = now();
-      set({
-        phase: 'ready',
-        prepared: {
-          intent: checked, summary, risks,
-          blocked: risks.some((risk) => risk.level === 'block'),
-          recipient: prepared.recipient,
-          balance,
-          resourceFee: prepared.simulation.resourceFee,
-          feePaidBy: fees.kind,
-          expiresAtLedger: prepared.expiresAtLedger,
-          preparedAt,
-          staleAt: preparedAt + staleAfterMs,
-        },
-      });
-    } catch (error) {
-      if (disposed || mine !== run) return;
-      set({ phase: 'failed', prepared: null, error: explainError(error) });
-    }
-  }
-
-  return {
-    getState: () => state,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => { listeners.delete(listener); };
-    },
-
-    prepare(intent) {
-      if (disposed || state.phase === 'signing' || state.phase === 'submitting') return Promise.resolve();
-      return runPrepare(intent, { error: null, refreshed: false });
-    },
-
-    confirm() {
-      const prepared = state.prepared;
-      if (disposed || state.phase !== 'ready' || !prepared || prepared.blocked || handle === null) return Promise.resolve();
-
-      // An old review is not signed. It is prepared again, and the person presses Confirm once more.
-      if (now() >= prepared.staleAt) return runPrepare(prepared.intent, { error: null, refreshed: true });
-
-      const signing = handle;
-      handle = null; // a handle is good for one prompt
-      const mine = run;
-      // No await before this call: the device prompt has to open inside the press.
-      let signed: Promise<HostCall>;
+      const prepared = await transfers.prepare(wallet, checked, { ruleId: rule ? rule.id : null });
       try {
-        signed = transfers.sign(signing);
+        const summary = decodeSimulation(prepared.simulation, { wallet, tokens: [intent.token] });
+        const risks = assessTransfer({
+          wallet, intent: checked, summary, balance,
+          recipient: prepared.recipient,
+          paidBefore: options.paidBefore ? options.paidBefore(to.text) : false,
+          limit: rule ? rule.limit : null,
+        });
+        return {
+          handle: prepared.handle,
+          review: {
+            intent: checked, summary, risks,
+            blocked: risks.some((risk) => risk.level === 'block'),
+            recipient: prepared.recipient,
+            balance,
+            resourceFee: prepared.simulation.resourceFee,
+            feePaidBy: fees.kind,
+            expiresAtLedger: prepared.expiresAtLedger,
+            rule,
+          },
+        };
       } catch (error) {
-        signed = Promise.reject(error);
+        try { transfers.discard(prepared.handle); } catch { /* nothing to drop */ }
+        throw error;
       }
-      set({ phase: 'signing', error: null, refreshed: false });
-
-      return (async () => {
-        let call: HostCall;
-        try {
-          call = await signed;
-        } catch (error) {
-          if (disposed || mine !== run) return;
-          const explained = explainError(error);
-          // A closed prompt is not a failure: nothing was sent. Get ready for the next press.
-          if (explained.safeToRetry) await runPrepare(prepared.intent, { error: explained, refreshed: false });
-          else set({ phase: 'failed', prepared: null, error: explained });
-          return;
-        }
-        if (disposed || mine !== run) return;
-        set({ phase: 'submitting' });
-        try {
-          const result = await fees.submit(call);
-          if (disposed || mine !== run) return;
-          try { options.onPaid?.(prepared.intent.to); } catch { /* remembering the address is a convenience */ }
-          set({ phase: 'done', result, error: null });
-        } catch (error) {
-          if (disposed || mine !== run) return;
-          set({ phase: 'failed', prepared: null, error: explainError(error) });
-        }
-      })();
     },
-
-    reset() {
-      if (disposed || state.phase === 'signing' || state.phase === 'submitting') return;
-      run++;
-      drop();
-      set({ phase: 'idle', prepared: null, result: null, error: null, refreshed: false });
-    },
-
-    dispose() {
-      drop();
-      disposed = true;
-      listeners.clear();
-    },
-  };
+    sign: (handle) => transfers.sign(handle),
+    discard: (handle) => transfers.discard(handle),
+    submit: (call: HostCall) => fees.submit(call),
+    // Remembering the address is a convenience. The flow ignores a failure here.
+    done: (review) => { options.onPaid?.(review.intent.to); },
+  }, { now: options.now, staleAfterMs: options.staleAfterMs });
 }

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPipeline } from './index.ts';
-import type { PipelinePhase, PreparedTransfer, RecipientKind, TransferIntent, TransferPort } from './index.ts';
+import type { PipelineOptions, PipelinePhase, PreparedTransfer, RecipientKind, TransferIntent, TransferPort } from './index.ts';
+import type { RuleSigner, WalletRule } from '../rules/index.ts';
+import { TESTNET } from '../network/index.ts';
 import type { FeePayer, HostCall } from '../fees/index.ts';
 import type { SimulationRecord } from '../decode/index.ts';
 import { ACCOUNT, OTHER_ACCOUNT, WALLET, XLM, recordedTransfer } from '../testing/fixtures.ts';
@@ -19,14 +21,19 @@ type Setup = {
   sign?: (handle: string) => Promise<HostCall>;
   submit?: FeePayer['submit'];
   paidBefore?: boolean;
+  rules?: PipelineOptions['rules'];
+  paidBeforeFails?: boolean;
 };
 
 function setup(options: Setup = {}) {
   const log: string[] = [];
   let clock = 1_000_000;
   let handles = 0;
+  /** The rule each preparation was told to name. */
+  const ruleIds: (number | null | undefined)[] = [];
   const transfers: TransferPort = {
-    prepare: async (from, intent) => {
+    prepare: async (from, intent, named) => {
+      ruleIds.push(named?.ruleId);
       log.push(`prepare ${intent.to === ACCOUNT ? 'account' : 'other'} ${intent.units}`);
       assert.equal(from, WALLET);
       if (options.prepare) return options.prepare(intent);
@@ -55,14 +62,15 @@ function setup(options: Setup = {}) {
   const pipeline = createPipeline({
     wallet: WALLET, transfers, fees,
     ledger: { balance: async () => options.balance ?? 20_000_000_000n },
-    paidBefore: () => options.paidBefore ?? true,
+    paidBefore: () => { if (options.paidBeforeFails) throw new Error('storage is broken'); return options.paidBefore ?? true; },
+    rules: options.rules,
     onPaid: (address) => { paid.push(address); },
     now: () => clock,
     staleAfterMs: 90_000,
   });
   const phases: PipelinePhase[] = [];
   pipeline.subscribe(() => { const phase = pipeline.getState().phase; if (phases[phases.length - 1] !== phase) phases.push(phase); });
-  return { pipeline, log, phases, paid, advance: (ms: number) => { clock += ms; } };
+  return { pipeline, log, phases, paid, ruleIds, advance: (ms: number) => { clock += ms; } };
 }
 
 test('prepare produces a review from the preview and opens no prompt', async () => {
@@ -79,6 +87,9 @@ test('prepare produces a review from the preview and opens no prompt', async () 
   assert.equal(state.prepared?.feePaidBy, 'development');
   assert.equal(state.prepared?.expiresAtLedger, 6_354_940);
   assert.equal(state.prepared?.staleAt, 1_000_000 + 90_000);
+  assert.equal(state.prepared?.preparedAt, 1_000_000);
+  // Without the wallet's rules, the signing library chooses the rule, as before.
+  assert.equal(state.prepared?.rule, null);
 });
 
 test('confirm signs, submits and reports the confirmed payment', async () => {
@@ -305,4 +316,124 @@ test('dispose drops the prepared payment and silences the store', async () => {
   await pipeline.confirm();
   assert.equal(told, 0);
   assert.equal(log.filter((line) => line.startsWith('sign')).length, 0);
+});
+
+// --- the wallet's rules ---
+
+const PASSKEY: RuleSigner = { type: 'key', verifier: TESTNET.webauthnVerifier, keyHex: '01'.repeat(97) };
+const MAIN: WalletRule = { id: 0, scope: { type: 'any' }, name: 'multisig', signers: [PASSKEY], policies: [], validUntil: null };
+const LIMIT: WalletRule = { id: 4, scope: { type: 'contract', contract: XLM.contract }, name: 'limit XLM', signers: [PASSKEY], policies: [TESTNET.spendingLimitPolicy], validUntil: null };
+
+function withRules(rules: WalletRule[], spent: bigint[] = [], change: { signer?: RuleSigner | null; listFails?: boolean } = {}) {
+  const reads: string[] = [];
+  const option: NonNullable<PipelineOptions['rules']> = {
+    limitPolicy: TESTNET.spendingLimitPolicy,
+    signer: () => (change.signer === undefined ? PASSKEY : change.signer),
+    port: {
+      list: async (wallet) => {
+        reads.push(`list ${wallet === WALLET ? 'wallet' : wallet}`);
+        if (change.listFails) throw new TypeError('Failed to fetch');
+        return { rules, latestLedger: 6_354_880 };
+      },
+      limit: async (wallet, ruleId) => {
+        reads.push(`limit ${ruleId}`);
+        assert.equal(wallet, WALLET);
+        return { data: { limit: 50_000_000n, periodLedgers: 17_280, spent: spent.map((units, i) => ({ units, ledger: 6_354_000 + i })) }, latestLedger: 6_354_880 };
+      },
+    },
+  };
+  return { option, reads };
+}
+
+test('rules: a new wallet\'s payment names its one rule, and no limit is read', async () => {
+  const { option, reads } = withRules([MAIN]);
+  const { pipeline, ruleIds } = setup({ rules: option });
+  await pipeline.prepare(INTENT);
+  assert.deepEqual(ruleIds, [0]);
+  assert.deepEqual(reads, ['list wallet']);
+  assert.deepEqual(pipeline.getState().prepared?.rule, { id: 0, limit: null });
+  assert.equal(pipeline.getState().prepared?.blocked, false);
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().phase, 'done');
+});
+
+test('rules: a payment under a limit names the limit rule and shows what is left', async () => {
+  const { option, reads } = withRules([MAIN, LIMIT], [20_000_000n]);
+  const { pipeline, ruleIds } = setup({ rules: option });
+  await pipeline.prepare({ ...INTENT, units: 30_000_000n });
+  const prepared = pipeline.getState().prepared;
+  assert.deepEqual(ruleIds, [4]);
+  assert.deepEqual(reads, ['list wallet', 'limit 4']);
+  assert.deepEqual(prepared?.rule, { id: 4, limit: { limit: 50_000_000n, periodLedgers: 17_280, spent: 20_000_000n, left: 30_000_000n, full: false } });
+  assert.equal(prepared?.blocked, false);
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().phase, 'done');
+});
+
+test('rules: a payment over the limit is stopped at the review, before any device prompt', async () => {
+  const { option } = withRules([MAIN, LIMIT], [20_000_000n, 20_000_000n]);
+  const { pipeline, log } = setup({ rules: option });
+  await pipeline.prepare({ ...INTENT, units: 40_000_000n });
+  const prepared = pipeline.getState().prepared;
+  assert.equal(pipeline.getState().phase, 'ready');
+  assert.equal(prepared?.blocked, true);
+  assert.deepEqual(prepared?.risks.map((risk) => risk.code), ['over-limit']);
+  await pipeline.confirm();
+  assert.ok(!log.some((line) => line.startsWith('sign')));
+  assert.equal(pipeline.getState().phase, 'ready');
+});
+
+test('rules: a token without a limit rule is paid under the main rule', async () => {
+  const jtest = TESTNET.tokens[1]!;
+  const { option, reads } = withRules([MAIN, LIMIT]);
+  const { pipeline, ruleIds } = setup({ rules: option, simulation: (intent) => ({
+    ...recordedTransfer(intent.to, intent.units),
+    call: { ...recordedTransfer(intent.to, intent.units).call!, contract: jtest.contract },
+    auth: [{ signer: WALLET, root: { ...recordedTransfer(intent.to, intent.units).call!, contract: jtest.contract } }],
+    moves: [{ token: jtest.contract, from: WALLET, to: intent.to, units: intent.units }],
+  }) });
+  await pipeline.prepare({ ...INTENT, token: jtest });
+  assert.deepEqual(ruleIds, [0]);
+  assert.deepEqual(reads, ['list wallet']);
+  assert.equal(pipeline.getState().prepared?.blocked, false);
+});
+
+test('rules: when the rules cannot be read, nothing is previewed and nothing is signed', async () => {
+  const { option } = withRules([MAIN], [], { listFails: true });
+  const { pipeline, log } = setup({ rules: option });
+  await pipeline.prepare(INTENT);
+  assert.equal(pipeline.getState().phase, 'failed');
+  assert.equal(pipeline.getState().error?.kind, 'network');
+  assert.deepEqual(log, []);
+});
+
+test('rules: with no rule this key can use by itself, or no known key, the signing library chooses', async () => {
+  const shared: WalletRule = { ...MAIN, signers: [PASSKEY, { type: 'key', verifier: TESTNET.ed25519Verifier, keyHex: '09'.repeat(32) }] };
+  const first = setup({ rules: withRules([shared]).option });
+  await first.pipeline.prepare(INTENT);
+  assert.deepEqual(first.ruleIds, [null]);
+  assert.equal(first.pipeline.getState().prepared?.rule, null);
+  const unknown = withRules([MAIN], [], { signer: null });
+  const second = setup({ rules: unknown.option });
+  await second.pipeline.prepare(INTENT);
+  assert.deepEqual(second.ruleIds, [null]);
+  assert.deepEqual(unknown.reads, [], 'no key to look for, so the rules are not read');
+});
+
+test('rules: preparing again reads the rules again', async () => {
+  const { option, reads } = withRules([MAIN, LIMIT], [10_000_000n]);
+  const { pipeline, advance, ruleIds } = setup({ rules: option });
+  await pipeline.prepare({ ...INTENT, units: 10_000_000n });
+  advance(90_000);
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().refreshed, true);
+  assert.deepEqual(reads, ['list wallet', 'limit 4', 'list wallet', 'limit 4']);
+  assert.deepEqual(ruleIds, [4, 4]);
+});
+
+test('a failure while the review is put together drops the prepared signature', async () => {
+  const { pipeline, log } = setup({ paidBeforeFails: true });
+  await pipeline.prepare(INTENT);
+  assert.equal(pipeline.getState().phase, 'failed');
+  assert.deepEqual(log, ['prepare account 125000000', 'discard h1']);
 });

@@ -16,6 +16,8 @@ export type ErrorKind =
   | 'own-address'         // the recipient is the wallet that is paying
   | 'not-enough-funds'    // the wallet holds less than the payment needs
   | 'account-not-opened'  // the recipient account does not exist and the amount is too small to open it
+  | 'over-limit'          // the wallet's contract refused a payment because of its spending limit
+  | 'would-lock-wallet'   // a change to the wallet's rules that the app refuses to build
   | 'would-fail'          // the network's preview says the transaction would fail
   | 'failed-on-network'   // it was submitted and the network rejected or failed it: nothing moved
   | 'not-confirmed'       // it was submitted, but no confirmation arrived: the outcome is not known
@@ -119,6 +121,16 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'Nothing was sent. A first payment of at least 1 XLM opens an account. Send 1 XLM or more, or check the address.',
     safeToRetry: false,
   },
+  'over-limit': {
+    title: 'The wallet\'s contract refused this payment: it is over the spending limit.',
+    action: 'Nothing was sent. Send a smaller amount, wait until earlier payments no longer count, or change the limit in the wallet\'s settings.',
+    safeToRetry: false,
+  },
+  'would-lock-wallet': {
+    title: 'This change was not made, because it could lock you out of the wallet.',
+    action: 'Nothing was changed. The details say what is missing.',
+    safeToRetry: false,
+  },
   'would-fail': {
     title: 'The network reports that this transaction would fail.',
     action: 'Nothing was sent. Check the address and the amount. The details hold the network\'s reason.',
@@ -161,6 +173,10 @@ function classify(name: string, code: string, message: string): ErrorKind {
   if (name === 'OwnAddress') return 'own-address';
   if (name === 'NotEnoughFunds') return 'not-enough-funds';
   if (name === 'AccountNotOpened') return 'account-not-opened';
+  // The spending-limit policy's own refusal. Its number is checked before the general "would fail",
+  // because it arrives inside a failed preview.
+  if (name === 'OverLimit' || /SpendingLimitExceeded|Error\(Contract, #3221\)/.test(message)) return 'over-limit';
+  if (name === 'WouldLockWallet') return 'would-lock-wallet';
   if (name === 'SimulationFailed') return 'would-fail';
   if (name === 'TransactionFailed') return 'failed-on-network';
   if (name === 'OutcomeUnknown') return 'not-confirmed';

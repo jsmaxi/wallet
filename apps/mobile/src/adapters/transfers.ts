@@ -17,7 +17,7 @@ export function createTransfers(signer: PasskeySigner): TransferPort {
   let count = 0;
 
   return {
-    async prepare(from, intent) {
+    async prepare(from, intent, options) {
       const [preview, described] = await Promise.allSettled([
         buildTransfer(intent.token.contract, from, intent.to, intent.units),
         describeRecipient(intent.to),
@@ -37,7 +37,8 @@ export function createTransfers(signer: PasskeySigner): TransferPort {
       const built = preview.value;
       const expiresAtLedger = built.record.latestLedger + SIGNATURE_LEDGERS;
       // Getting the signature ready reads the wallet's rules from the network. Nothing is signed yet, so it can be retried.
-      const armed = await retryWhenBusy(() => signer.arm(built.transaction, expiresAtLedger));
+      // The engine names the wallet rule the signature is made under, when it has read the rules.
+      const armed = await retryWhenBusy(() => signer.arm(built.transaction, expiresAtLedger, options?.ruleId ?? null));
       const handle = `payment-${++count}`;
       open.set(handle, { armed, built });
       return { handle, simulation: built.record, expiresAtLedger, recipient };

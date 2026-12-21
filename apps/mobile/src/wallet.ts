@@ -1,10 +1,10 @@
 // Wires the engine to the outside world. Screens import from here.
 import { TESTNET, createBalances, createPipeline, createSession } from '@jayx/core';
-import type { Balances, FaucetPort, LedgerPort, Pipeline } from '@jayx/core';
+import type { Balances, FaucetPort, LedgerPort, Pipeline, RulesPort } from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
-import { claimCall, sendTestFunds, tokenBalance } from './adapters/stellar';
+import { claimCall, readLimit, readRules, sendTestFunds, tokenBalance } from './adapters/stellar';
 import { createTransfers } from './adapters/transfers';
 import { SPONSOR_URL } from './config';
 
@@ -18,6 +18,9 @@ export const session = createSession(kitWallet.account);
 const transfers = createTransfers(kitWallet.signer);
 
 const ledger: LedgerPort = { balance: (token, owner) => tokenBalance(token.contract, owner) };
+// The wallet's rules are read from the network for every payment, so that the wallet names the
+// rule each signature is made under and knows about a spending limit before the device prompt.
+const rules: RulesPort = { list: readRules, limit: readLimit };
 // Test XLM comes from the public faucet. The test token hands itself out: anyone may call its
 // `claim`, and whoever pays the network fees submits that call.
 const faucet: FaucetPort = {
@@ -54,6 +57,7 @@ export function pipelineOf(address: string): Pipeline {
     transfers,
     fees: feePayer,
     ledger,
+    rules: { port: rules, signer: () => kitWallet.signer.identity(), limitPolicy: TESTNET.spendingLimitPolicy },
     paidBefore: (to) => paidList(address).includes(to),
     onPaid: (to) => {
       const list = paidList(address);

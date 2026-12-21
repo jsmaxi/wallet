@@ -9,7 +9,7 @@ import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { IndexedDBStorage, SmartAccountKit } from 'smart-account-kit';
 import type { StorageAdapter, StoredCredential } from 'smart-account-kit';
 import { TESTNET } from '@jayx/core';
-import type { AccountPort, FeePayer, HostCall, Wallet } from '@jayx/core';
+import type { AccountPort, FeePayer, HostCall, RuleSigner, Wallet } from '@jayx/core';
 import { findWalletCreation } from './stellar';
 
 const APP_NAME = 'JAYX Wallet';
@@ -22,6 +22,8 @@ function shortLabel(label: string): string {
   const plain = label.replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_LABEL).trim();
   return plain || 'Wallet';
 }
+
+const toHex = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 function fromBase64Url(text: string): Uint8Array {
   const binary = globalThis.atob(text.replace(/-/g, '+').replace(/_/g, '/'));
@@ -58,8 +60,11 @@ export type PasskeySigner = {
   /**
    * Does all the work a signature needs (the wallet's rules, the exact bytes to sign) and stops
    * right before the device prompt. Nothing is shown to the person yet.
+   * `ruleId` is the wallet rule the signature names. Without it the library chooses one.
    */
-  arm(transaction: SignableTransaction, expiresAtLedger: number): Promise<ArmedSignature>;
+  arm(transaction: SignableTransaction, expiresAtLedger: number, ruleId?: number | null): Promise<ArmedSignature>;
+  /** The passkey that is signed in, as the wallet's rules list it. Null when no wallet is open or the key is not known. */
+  identity(): RuleSigner | null;
   /** When the last passkey request for a signature was handed to the browser (performance.now()). For measuring. */
   lastRequestAt(): number | null;
 };
@@ -76,6 +81,7 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   type Held = { request: PasskeyRequest; resolve: (answer: PasskeyAnswer | PromiseLike<PasskeyAnswer>) => void; reject: (reason: unknown) => void };
   let catcher: ((held: Held) => void) | null = null;
   let lastRequestAt: number | null = null;
+  let identity: RuleSigner | null = null;
   // Browsers report "the person closed the prompt" and "the browser refused to open it" with the
   // same error, and in some browsers with the same words. They differ in time: a refusal comes back
   // at once, while closing a prompt takes a person a moment. The error is renamed here so that the
@@ -179,9 +185,9 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
         creationLedger: ledger,
       });
       try {
-        const opened = await kit.connectWallet({ credentialId: passkeyId, contractId: address });
-        if (!opened) throw new Error('The new wallet could not be opened.');
-        return { address: opened.contractId, passkeyId: opened.credentialId };
+        const result = await kit.connectWallet({ credentialId: passkeyId, contractId: address });
+        if (!result) throw new Error('The new wallet could not be opened.');
+        return await opened({ address: result.contractId, passkeyId: result.credentialId }, result.credential);
       } catch (error) {
         const notVisibleYet = /not found on-chain/i.test(String((error as { message?: unknown } | null)?.message));
         if (!notVisibleYet || attempt >= OPEN_ATTEMPTS) throw error;
@@ -191,11 +197,15 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   }
 
   const signer: PasskeySigner = {
-    async arm(transaction, expiresAtLedger) {
+    async arm(transaction, expiresAtLedger, ruleId) {
       if (catcher) throw new Error('Another signature is already being prepared.');
       let held: Held | null = null;
       const caught = new Promise<void>((resolve) => { catcher = (value) => { held = value; resolve(); }; });
-      const signing = kit.sign(transaction, { expiration: expiresAtLedger });
+      // With a rule named, the library signs under that rule and does not pick one itself.
+      const rule = typeof ruleId === 'number' ? [ruleId] : null;
+      const signing = kit.sign(transaction, rule
+        ? { expiration: expiresAtLedger, resolveContextRuleIds: () => rule }
+        : { expiration: expiresAtLedger });
       signing.catch(() => { /* reported through release(), or just below */ });
       try {
         // Either the library reaches the device prompt (caught), or it stops earlier with an error.
@@ -226,13 +236,27 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
       };
     },
     lastRequestAt: () => lastRequestAt,
+    identity: () => identity,
   };
+
+  /** Notes which key is signed in, in the form the wallet's rules list it. */
+  async function opened(wallet: Wallet, record?: StoredCredential | null): Promise<Wallet> {
+    identity = null;
+    try {
+      const publicKey = (record ?? await saved.get(wallet.passkeyId))?.publicKey;
+      // A passkey is listed with its public key followed by its identifier.
+      if (publicKey && publicKey.length === 65) {
+        identity = { type: 'key', verifier: TESTNET.webauthnVerifier, keyHex: toHex(publicKey) + toHex(fromBase64Url(wallet.passkeyId)) };
+      }
+    } catch { /* left unknown: the library then chooses the rule to sign under, as it did before */ }
+    return wallet;
+  }
 
   const account: AccountPort = {
     async restore() {
       try {
-        const opened = await kit.connectWallet();
-        return opened ? { address: opened.contractId, passkeyId: opened.credentialId } : null;
+        const result = await kit.connectWallet();
+        return result ? await opened({ address: result.contractId, passkeyId: result.credentialId }, result.credential) : null;
       } catch (error) {
         // The remembered wallet no longer exists (the test network was reset): forget it.
         if (/not found on-chain/i.test(String((error as { message?: unknown })?.message))) await kit.disconnect();
@@ -264,9 +288,9 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
       hinted = null;
       try {
         // The passkey prompt opens first. Everything on the network happens after it.
-        const opened = await kit.connectWallet({ prompt: true });
-        if (!opened) throw new Error('No wallet was opened.');
-        return { address: opened.contractId, passkeyId: opened.credentialId };
+        const result = await kit.connectWallet({ prompt: true });
+        if (!result) throw new Error('No wallet was opened.');
+        return await opened({ address: result.contractId, passkeyId: result.credentialId }, result.credential);
       } catch (error) {
         // A hint that did not pass the library's checks must not stay behind.
         if (hinted) await saved.delete(hinted);
@@ -277,7 +301,7 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
       }
     },
 
-    signOut: () => kit.disconnect(),
+    signOut: () => { identity = null; return kit.disconnect(); },
   };
 
   return { account, signer };

@@ -140,3 +140,19 @@ test('a busy network is not an unknown error, and trying again is safe', () => {
   // A faucet that is rate limited stays a faucet problem.
   assert.equal(explainError(new Error('The test faucet answered 429: rate limit')).kind, 'faucet');
 });
+
+test('a refusal by the spending limit is named as such, also inside a failed preview', () => {
+  assert.equal(explainError(named('OverLimit', 'The spending limit of rule 4 would be exceeded.')).kind, 'over-limit');
+  assert.equal(explainError(named('SimulationFailed', 'HostError: Error(Contract, #3221) ... SpendingLimitExceeded')).kind, 'over-limit');
+  // Other contract errors stay what they were.
+  assert.equal(explainError(named('SimulationFailed', 'HostError: Error(Contract, #3223)')).kind, 'would-fail');
+  assert.equal(explainError(named('SimulationFailed', 'HostError: Error(Auth, InvalidAction)')).kind, 'would-fail');
+  assert.equal(explainError(named('OverLimit', 'x')).safeToRetry, false);
+});
+
+test('a rule change the guard refused says that nothing was changed', () => {
+  const explained = explainError(named('WouldLockWallet', 'This would remove the last key that can open the wallet.'));
+  assert.equal(explained.kind, 'would-lock-wallet');
+  assert.equal(explained.safeToRetry, false);
+  assert.match(explained.detail, /last key/);
+});

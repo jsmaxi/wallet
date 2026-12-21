@@ -1,0 +1,237 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MAX_LIMIT_ENTRIES, NEW_RULE_ID, checkRuleChange, chooseRule, compareRules, describeWaysIn, isWayIn, limitStatus, sameSigner, signerKind, waysIn,
+} from './index.ts';
+import type { GuardProblem, RuleChange, RuleSigner, WalletRule } from './index.ts';
+import { TESTNET } from '../network/index.ts';
+import { OTHER_ACCOUNT, SOME_CONTRACT, XLM } from '../testing/fixtures.ts';
+
+const POLICY = TESTNET.spendingLimitPolicy;
+const KINDS = { webauthnVerifier: TESTNET.webauthnVerifier, ed25519Verifier: TESTNET.ed25519Verifier };
+const JTEST = (TESTNET.tokens[1] as { contract: string }).contract;
+
+const passkey = (n: number): RuleSigner => ({ type: 'key', verifier: TESTNET.webauthnVerifier, keyHex: n.toString(16).padStart(2, '0').repeat(97) });
+const code = (n: number): RuleSigner => ({ type: 'key', verifier: TESTNET.ed25519Verifier, keyHex: n.toString(16).padStart(2, '0').repeat(32) });
+const PASSKEY = passkey(1);
+const NEW_PASSKEY = passkey(2);
+const CODE = code(9);
+
+const open = (id: number, signer: RuleSigner, name = 'way in'): WalletRule =>
+  ({ id, scope: { type: 'any' }, name, signers: [signer], policies: [], validUntil: null });
+const limit = (id: number, token: string, signers: RuleSigner[] = [PASSKEY]): WalletRule =>
+  ({ id, scope: { type: 'contract', contract: token }, name: 'limit', signers, policies: [POLICY], validUntil: null });
+
+/** A new wallet: one rule, the first passkey. As read from the test network. */
+const FRESH: WalletRule[] = [open(0, PASSKEY, 'multisig')];
+const ask = (fn: string, contract: string, signer: RuleSigner = PASSKEY) => ({ signer, contract, fn, limitPolicy: POLICY, latestLedger: 1_000_000 });
+
+const problem = (rules: WalletRule[], change: RuleChange, held: RuleSigner[] = [PASSKEY]): GuardProblem | 'ok' => {
+  const result = checkRuleChange(rules, change, held);
+  return result.ok ? 'ok' : result.problem;
+};
+
+test('keys are compared by verifier and key, whatever the letter case', () => {
+  assert.ok(sameSigner(PASSKEY, { ...PASSKEY, keyHex: PASSKEY.type === 'key' ? PASSKEY.keyHex.toUpperCase() : '' } as RuleSigner));
+  assert.ok(!sameSigner(PASSKEY, NEW_PASSKEY));
+  // The same bytes under another verifier are another key.
+  assert.ok(!sameSigner(code(1), { type: 'key', verifier: TESTNET.webauthnVerifier, keyHex: '01'.repeat(32) }));
+  assert.ok(!sameSigner({ type: 'address', address: OTHER_ACCOUNT }, PASSKEY));
+});
+
+test('a way in is a rule for every call, with one key, no policy and no end', () => {
+  assert.ok(isWayIn(open(0, PASSKEY)));
+  assert.ok(!isWayIn(limit(1, XLM.contract)));
+  assert.ok(!isWayIn({ ...open(0, PASSKEY), signers: [PASSKEY, CODE] }), 'two keys: every signature needs both');
+  assert.ok(!isWayIn({ ...open(0, PASSKEY), policies: [SOME_CONTRACT] }));
+  assert.ok(!isWayIn({ ...open(0, PASSKEY), validUntil: 2_000_000 }));
+  assert.ok(!isWayIn({ ...open(0, PASSKEY), scope: { type: 'contract', contract: XLM.contract } }));
+  assert.deepEqual(waysIn([open(0, PASSKEY), limit(1, XLM.contract), open(2, CODE)]).map((rule) => rule.id), [0, 2]);
+});
+
+test('a new wallet signs everything under its one rule', () => {
+  assert.deepEqual(chooseRule(FRESH, ask('transfer', XLM.contract)), { rule: FRESH[0], limited: false });
+  assert.deepEqual(chooseRule(FRESH, ask('add_context_rule', SOME_CONTRACT)), { rule: FRESH[0], limited: false });
+});
+
+test('a transfer of a token with a limit goes under the limit rule, everything else does not', () => {
+  const rules = [open(0, PASSKEY), limit(1, XLM.contract)];
+  assert.equal(chooseRule(rules, ask('transfer', XLM.contract))?.rule.id, 1);
+  assert.equal(chooseRule(rules, ask('transfer', XLM.contract))?.limited, true);
+  // Another token has no limit.
+  assert.equal(chooseRule(rules, ask('transfer', JTEST))?.rule.id, 0);
+  // The limit policy refuses every function but transfer, so those must not be sent its way.
+  assert.equal(chooseRule(rules, ask('approve', XLM.contract))?.rule.id, 0);
+  assert.equal(chooseRule(rules, ask('burn', XLM.contract))?.limited, false);
+});
+
+test('a limit rule counts only for a key that is on it, and only while it is valid', () => {
+  const rules = [open(0, PASSKEY), limit(1, XLM.contract), open(2, NEW_PASSKEY)];
+  // The second passkey is not on the limit rule: its transfer goes under its own way in.
+  assert.equal(chooseRule(rules, ask('transfer', XLM.contract, NEW_PASSKEY))?.rule.id, 2);
+  const ended = [open(0, PASSKEY), { ...limit(1, XLM.contract), validUntil: 999_999 }];
+  assert.equal(chooseRule(ended, ask('transfer', XLM.contract))?.rule.id, 0);
+  const lastLedger = [open(0, PASSKEY), { ...limit(1, XLM.contract), validUntil: 1_000_000 }];
+  assert.equal(chooseRule(lastLedger, ask('transfer', XLM.contract))?.rule.id, 1);
+  // A rule for the token without the limit policy is not a limit rule.
+  const plain = [open(0, PASSKEY), { ...limit(1, XLM.contract), policies: [SOME_CONTRACT] }];
+  assert.equal(chooseRule(plain, ask('transfer', XLM.contract))?.rule.id, 0);
+});
+
+test('with several candidates the lowest rule number is named, whatever the order', () => {
+  const rules = [limit(5, XLM.contract), open(4, PASSKEY), limit(3, XLM.contract), open(0, PASSKEY)];
+  assert.equal(chooseRule(rules, ask('transfer', XLM.contract))?.rule.id, 3);
+  assert.equal(chooseRule(rules, ask('approve', XLM.contract))?.rule.id, 0);
+});
+
+test('a key without a way in of its own cannot approve by itself', () => {
+  assert.equal(chooseRule(FRESH, ask('transfer', XLM.contract, CODE)), null);
+  // On a rule shared with another key, each signature needs both.
+  const shared: WalletRule[] = [{ ...open(0, PASSKEY), signers: [PASSKEY, CODE] }];
+  assert.equal(chooseRule(shared, ask('transfer', XLM.contract)), null);
+  // A key that is only on a limit rule can pay under it and do nothing else.
+  const locked = [open(0, CODE), limit(1, XLM.contract)];
+  assert.equal(chooseRule(locked, ask('transfer', XLM.contract))?.rule.id, 1);
+  assert.equal(chooseRule(locked, ask('approve', XLM.contract)), null);
+});
+
+test('what is left of a limit: payments count for one period after their own ledger', () => {
+  const data = { limit: 50_000_000n, periodLedgers: 17_280, spent: [{ units: 20_000_000n, ledger: 100_000 }, { units: 20_000_000n, ledger: 110_000 }] };
+  // As measured on the test network: two payments of 2 XLM under a limit of 5.
+  assert.deepEqual(limitStatus(data, 110_010), { limit: 50_000_000n, periodLedgers: 17_280, spent: 40_000_000n, left: 10_000_000n, full: false });
+  // The policy lets go of a payment once its ledger is at or before "now minus the period".
+  assert.equal(limitStatus(data, 100_000 + 17_279).spent, 40_000_000n);
+  assert.equal(limitStatus(data, 100_000 + 17_280).spent, 20_000_000n);
+  assert.equal(limitStatus(data, 110_000 + 17_280).left, 50_000_000n);
+  // Early in a network's life the period reaches back before the first ledger.
+  assert.equal(limitStatus({ ...data, spent: [{ units: 1n, ledger: 1 }] }, 100).spent, 1n);
+});
+
+test('what is left never goes below zero, and a full history is reported', () => {
+  // The limit was lowered below what was already spent.
+  const lowered = { limit: 10n, periodLedgers: 100, spent: [{ units: 25n, ledger: 950 }] };
+  assert.equal(limitStatus(lowered, 1000).left, 0n);
+  assert.equal(limitStatus({ limit: 10n, periodLedgers: 100, spent: [] }, 1000).left, 10n);
+  const many = { limit: 10_000n, periodLedgers: 10_000, spent: Array.from({ length: MAX_LIMIT_ENTRIES }, (_, i) => ({ units: 1n, ledger: 5000 + i })) };
+  assert.equal(limitStatus(many, 6000).full, true);
+  assert.equal(limitStatus({ ...many, spent: many.spent.slice(1) }, 6000).full, false);
+});
+
+test('guard: a limit rule beside the main rule is accepted and shown as it will be', () => {
+  const result = checkRuleChange(FRESH, { type: 'add-rule', rule: { scope: { type: 'contract', contract: XLM.contract }, name: 'limit XLM', signers: [PASSKEY], policies: [POLICY], validUntil: null } }, [PASSKEY]);
+  assert.ok(result.ok);
+  assert.deepEqual(result.after.map((rule) => rule.id), [0, NEW_RULE_ID]);
+  assert.deepEqual(waysIn(result.after).map((rule) => rule.id), [0]);
+  // The list handed in is not changed.
+  assert.equal(FRESH.length, 1);
+});
+
+test('guard: a recovery code gets a rule of its own', () => {
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { scope: { type: 'any' }, name: 'recovery', signers: [CODE], policies: [], validUntil: null } }), 'ok');
+});
+
+test('guard: a second key on a rule without a policy is refused, because every signature would need both', () => {
+  assert.equal(problem(FRESH, { type: 'add-signer', ruleId: 0, signer: CODE }), 'several-keys-without-policy');
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { scope: { type: 'any' }, name: 'both', signers: [NEW_PASSKEY, CODE], policies: [], validUntil: null } }), 'several-keys-without-policy');
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { scope: { type: 'contract', contract: XLM.contract }, name: 'both', signers: [PASSKEY, CODE], policies: [], validUntil: null } }), 'several-keys-without-policy');
+  // With a policy, one of the keys is enough: a recovered passkey can join a limit rule.
+  assert.equal(problem([open(0, PASSKEY), limit(1, XLM.contract), open(2, NEW_PASSKEY)], { type: 'add-signer', ruleId: 1, signer: NEW_PASSKEY }), 'ok');
+});
+
+test('guard: a rule for every call takes no policy and no end date', () => {
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { scope: { type: 'any' }, name: 'x', signers: [CODE], policies: [POLICY], validUntil: null } }), 'policy-on-open-rule');
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { scope: { type: 'any' }, name: 'x', signers: [CODE], policies: [], validUntil: 2_000_000 } }), 'end-on-open-rule');
+});
+
+test('guard: the last way in cannot be removed', () => {
+  assert.equal(problem(FRESH, { type: 'remove-rule', id: 0 }), 'last-way-in');
+  // A limit rule is not a way in, so it does not save the wallet.
+  assert.equal(problem([open(0, PASSKEY), limit(1, XLM.contract)], { type: 'remove-rule', id: 0 }), 'last-way-in');
+  assert.equal(problem([open(0, PASSKEY), limit(1, XLM.contract)], { type: 'remove-rule', id: 1 }), 'ok');
+});
+
+test('guard: the way in of the key in use cannot be removed while another key is not at hand', () => {
+  const rules = [open(0, PASSKEY), open(2, CODE)];
+  // The code exists, but it is on paper somewhere: with the passkey gone from the wallet, this browser is locked out.
+  assert.equal(problem(rules, { type: 'remove-rule', id: 0 }, [PASSKEY]), 'no-way-in-at-hand');
+  // Removing the code's rule with the passkey is fine.
+  assert.equal(problem(rules, { type: 'remove-rule', id: 2 }, [PASSKEY]), 'ok');
+});
+
+test('guard: recovery removes the lost passkey only after the new one has its own rule', () => {
+  const lost = [open(0, PASSKEY), open(2, CODE)];
+  // The person holds the code and a new passkey that is not on the wallet yet.
+  assert.equal(problem(lost, { type: 'remove-rule', id: 0 }, [CODE, NEW_PASSKEY]), 'ok', 'the code itself still opens the wallet');
+  const recovered = [...lost, open(3, NEW_PASSKEY)];
+  assert.equal(problem(recovered, { type: 'remove-rule', id: 0 }, [NEW_PASSKEY]), 'ok');
+  assert.equal(problem(recovered, { type: 'remove-rule', id: 3 }, [NEW_PASSKEY]), 'no-way-in-at-hand');
+});
+
+test('guard: a rule must keep a key, and keys are added and removed once', () => {
+  assert.equal(problem(FRESH, { type: 'remove-signer', ruleId: 0, signer: PASSKEY }), 'no-key');
+  assert.equal(problem(FRESH, { type: 'remove-signer', ruleId: 0, signer: CODE }), 'key-not-there');
+  const rules = [open(0, PASSKEY), limit(1, XLM.contract, [PASSKEY, NEW_PASSKEY])];
+  assert.equal(problem(rules, { type: 'add-signer', ruleId: 1, signer: NEW_PASSKEY }), 'key-already-there');
+  assert.equal(problem(rules, { type: 'remove-signer', ruleId: 1, signer: PASSKEY }), 'ok');
+  assert.equal(problem(rules, { type: 'add-signer', ruleId: 7, signer: CODE }), 'unknown-rule');
+  assert.equal(problem(rules, { type: 'remove-rule', id: 7 }), 'unknown-rule');
+});
+
+test('guard: the contract\'s own limits are checked before anything is built', () => {
+  const base = { scope: { type: 'contract', contract: XLM.contract } as const, name: 'limit', signers: [PASSKEY], policies: [POLICY], validUntil: null };
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { ...base, name: 'x'.repeat(21) } }), 'name-too-long');
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { ...base, name: 'x'.repeat(20) } }), 'ok');
+  // Bytes count, not characters: seven letters of three bytes each are too long.
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { ...base, name: '€'.repeat(7) } }), 'name-too-long');
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { ...base, signers: [] } }), 'no-key');
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { ...base, signers: [PASSKEY, PASSKEY] } }), 'key-twice');
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { ...base, signers: Array.from({ length: 16 }, (_, i) => passkey(i + 10)) } }), 'too-many-keys');
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { ...base, policies: Array.from({ length: 6 }, () => POLICY) } }), 'too-many-policies');
+  assert.equal(problem(FRESH, { type: 'add-rule', rule: { ...base, scope: { type: 'other', label: 'createcontract' } } }), 'scope-not-supported');
+});
+
+test('guard: every refusal comes with a sentence', () => {
+  const result = checkRuleChange(FRESH, { type: 'remove-rule', id: 0 }, [PASSKEY]);
+  assert.ok(!result.ok);
+  assert.match(result.message, /locked for good/);
+});
+
+test('after a change, the rules on the network are compared with what was promised', () => {
+  const added = checkRuleChange(FRESH, { type: 'add-rule', rule: { scope: { type: 'contract', contract: XLM.contract }, name: 'limit XLM', signers: [PASSKEY], policies: [POLICY], validUntil: null } }, [PASSKEY]);
+  assert.ok(added.ok);
+  const onNetwork = [open(0, PASSKEY, 'multisig'), { ...limit(4, XLM.contract), name: 'limit XLM' }];
+  assert.deepEqual(compareRules(added.after, onNetwork), { ok: true, newRuleId: 4, differences: [] });
+  // Still as before: the change did not happen.
+  assert.deepEqual(compareRules(added.after, FRESH), { ok: false, newRuleId: null, differences: ['The new rule "limit XLM" is not there.'] });
+  // Something else was added as well.
+  const more = compareRules(added.after, [...onNetwork, open(5, CODE, 'surprise')]);
+  assert.equal(more.ok, false);
+  assert.match(more.differences.join(' '), /not expected: 5 \("surprise"\)/);
+  // The new rule is there, but with another key.
+  assert.equal(compareRules(added.after, [onNetwork[0] as WalletRule, { ...limit(4, XLM.contract, [CODE]), name: 'limit XLM' }]).ok, false);
+});
+
+test('a removed rule that is still there, or a changed one, is reported', () => {
+  const rules = [open(0, PASSKEY), limit(1, XLM.contract), open(2, CODE)];
+  const removed = checkRuleChange(rules, { type: 'remove-rule', id: 1 }, [PASSKEY]);
+  assert.ok(removed.ok);
+  assert.equal(compareRules(removed.after, [rules[0] as WalletRule, rules[2] as WalletRule]).ok, true);
+  assert.match(compareRules(removed.after, rules).differences.join(' '), /not expected: 1/);
+  assert.match(compareRules(removed.after, [rules[0] as WalletRule]).differences.join(' '), /Rule 2 .* is missing/);
+  assert.match(compareRules(removed.after, [rules[0] as WalletRule, { ...open(2, CODE), validUntil: 5 }]).differences.join(' '), /Rule 2 .* not as expected/);
+  // The order of keys and of rules does not matter.
+  const two = [open(0, PASSKEY), limit(1, XLM.contract, [PASSKEY, NEW_PASSKEY])];
+  assert.equal(compareRules(two, [limit(1, XLM.contract, [NEW_PASSKEY, PASSKEY]), open(0, PASSKEY)]).ok, true);
+});
+
+test('ways in are named by the kind of key and by whether it is the one in use', () => {
+  assert.equal(signerKind(PASSKEY, KINDS), 'passkey');
+  assert.equal(signerKind(CODE, KINDS), 'code');
+  assert.equal(signerKind({ type: 'key', verifier: SOME_CONTRACT, keyHex: 'aa' }, KINDS), 'other');
+  assert.equal(signerKind({ type: 'address', address: OTHER_ACCOUNT }, KINDS), 'other');
+  const rules = [open(3, NEW_PASSKEY), limit(1, XLM.contract), open(2, CODE), open(0, PASSKEY), open(4, { type: 'address', address: OTHER_ACCOUNT })];
+  assert.deepEqual(describeWaysIn(rules, [PASSKEY], KINDS), [
+    'The passkey you are using now', 'A recovery code', 'Another passkey', `The account or contract ${OTHER_ACCOUNT.slice(0, 4)}…${OTHER_ACCOUNT.slice(-4)}`,
+  ]);
+  assert.deepEqual(describeWaysIn(rules.slice(1, 4), [CODE, NEW_PASSKEY], KINDS), ['Another passkey', 'The recovery code you entered']);
+});

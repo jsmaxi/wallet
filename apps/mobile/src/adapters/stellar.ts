@@ -6,7 +6,7 @@ import {
 } from '@stellar/stellar-sdk';
 import { TESTNET } from '@jayx/core';
 import type {
-  AuthRequest, HostCall, Invocation, PlainValue, RecipientKind, SimulationRecord, Submitted, TokenMove,
+  AuthRequest, HostCall, Invocation, LimitData, PlainValue, RecipientKind, RuleSigner, SimulationRecord, Submitted, TokenMove, WalletRule,
 } from '@jayx/core';
 
 /** An error with a name the engine's error explainer recognises. */
@@ -446,16 +446,26 @@ export async function findWalletCreation(deployer: string, passkeyId: Uint8Array
     }),
   ).toXdr()));
 
-  // Which ledger to look in. First guess: the ledger in which the wallet's own record last changed,
-  // which is its creation ledger for as long as that record was not rewritten.
+  // Which ledger to look in. The wallet's main record tells whether a wallet is there at all,
+  // but not when it was made: that record is rewritten by every change to the wallet's rules.
   const ledgers: number[] = [];
+  let instanceLedger: number | undefined;
   try {
-    const instance = await rpcServer().getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance());
-    if (instance.lastModifiedLedgerSeq) ledgers.push(instance.lastModifiedLedgerSeq);
+    instanceLedger = (await rpcServer().getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance())).lastModifiedLedgerSeq;
   } catch {
     return null; // no wallet at that address
   }
-  // Second guess: the ledger in which the public lookup service first saw the wallet.
+  // First guess: the ledger in which the wallet's first rule was last written. That rule is
+  // written at creation, and it stays as it is for as long as nobody changes that rule itself.
+  try {
+    const firstRule = await rpcServer().getContractData(
+      address, xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('ContextRuleData'), xdr.ScVal.scvU32(0)]), rpc.Durability.Persistent,
+    );
+    if (firstRule.lastModifiedLedgerSeq) ledgers.push(firstRule.lastModifiedLedgerSeq);
+  } catch { /* the first rule is gone or cannot be read: the other guesses remain */ }
+  // Second guess: the main record's own ledger, right for a wallet whose rules were never changed.
+  if (instanceLedger && !ledgers.includes(instanceLedger)) ledgers.push(instanceLedger);
+  // Third guess: the ledger in which the public lookup service first saw the wallet.
   try {
     const hex = Array.from(passkeyId, (b) => b.toString(16).padStart(2, '0')).join('');
     const lookup = await (await fetch(`${TESTNET.walletIndexUrl}/api/lookup/${hex}`)).json();
@@ -470,4 +480,114 @@ export async function findWalletCreation(deployer: string, passkeyId: Uint8Array
     if (found) return found;
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The wallet's rules and spending limits, read from the network itself.
+// ---------------------------------------------------------------------------------------------
+
+type ReadAnswer = { value: xdr.ScVal; latestLedger: number } | { refused: string; latestLedger: number };
+
+/** Asks a contract a question by letting the network preview the call. Nothing is sent or changed. */
+async function readContract(contractId: string, fn: string, args: xdr.ScVal[]): Promise<ReadAnswer> {
+  const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+    .addOperation(new Contract(contractId).call(fn, ...args))
+    .setTimeout(30)
+    .build();
+  const simulation = await retryWhenBusy(() => rpcServer().simulateTransaction(transaction));
+  if (rpc.Api.isSimulationError(simulation)) return { refused: simulation.error, latestLedger: simulation.latestLedger };
+  const value = simulation.result?.retval;
+  if (!value) throw new Error(`The network returned no value for ${fn}.`);
+  return { value, latestLedger: simulation.latestLedger };
+}
+
+/** One key of a rule as plain data. Null when it has a shape this build does not know. */
+function plainSigner(signer: unknown): RuleSigner | null {
+  if (!Array.isArray(signer)) return null;
+  const [kind, first, second] = signer as [unknown, unknown, unknown];
+  if (kind === 'External' && typeof first === 'string' && second instanceof Uint8Array) {
+    return { type: 'key', verifier: first, keyHex: toHex(new Uint8Array(second)) };
+  }
+  if (kind === 'Delegated' && typeof first === 'string') return { type: 'address', address: first };
+  return null;
+}
+
+/** One rule as the wallet's contract returns it, as plain data. Throws on anything it cannot read in full. */
+function plainRule(value: xdr.ScVal): WalletRule {
+  const raw = (scValToNative(value) ?? {}) as Record<string, unknown>;
+  const id = raw.id;
+  const name = raw.name;
+  const until = raw.valid_until ?? null;
+  // The kind of rule comes as a short list: its name, then what it is tied to.
+  const [tag, target] = Array.isArray(raw.context_type) ? (raw.context_type as unknown[]) : [];
+  const signers = Array.isArray(raw.signers) ? (raw.signers as unknown[]).map(plainSigner) : null;
+  const policies = Array.isArray(raw.policies) ? (raw.policies as unknown[]) : null;
+  if (typeof id !== 'number' || typeof name !== 'string' || typeof tag !== 'string'
+    || !signers || signers.some((signer) => signer === null)
+    || !policies || policies.some((policy) => typeof policy !== 'string')
+    || (until !== null && typeof until !== 'number')) {
+    throw new Error('A rule of the wallet has a shape this build cannot read.');
+  }
+  const scope: WalletRule['scope'] = tag === 'Default' ? { type: 'any' }
+    : tag === 'CallContract' && typeof target === 'string' ? { type: 'contract', contract: target }
+      : { type: 'other', label: tag };
+  return { id, scope, name, signers: signers as RuleSigner[], policies: policies as string[], validUntil: until as number | null };
+}
+
+/** The wallet's own answer for "no rule has this number". */
+const NO_SUCH_RULE = /Error\(Contract, #3000\)/;
+
+async function readRule(wallet: string, id: number): Promise<WalletRule | null> {
+  const answer = await readContract(wallet, 'get_context_rule', [xdr.ScVal.scvU32(id)]);
+  if ('refused' in answer) {
+    if (NO_SUCH_RULE.test(answer.refused)) return null;
+    throw new Error(`Rule ${id} of the wallet could not be read: ${answer.refused}`);
+  }
+  return plainRule(answer.value);
+}
+
+/** Rule numbers are handed out in order and never reused. Numbers above this are not looked at. */
+const HIGHEST_RULE_ID = 63;
+const RULES_AT_ONCE = 4;
+
+/**
+ * Every rule of a wallet. The wallet says how many rules it has, and the numbers are tried in
+ * order until that many were found. Fewer than that is an error, never a shorter list: a rule
+ * that was missed could be a spending limit.
+ */
+export async function readRules(wallet: string): Promise<{ rules: WalletRule[]; latestLedger: number }> {
+  const [counted, first] = await Promise.all([readContract(wallet, 'get_context_rules_count', []), readRule(wallet, 0)]);
+  if ('refused' in counted) throw new Error(`The wallet's rules could not be read: ${counted.refused}`);
+  const count = Number(scValToNative(counted.value));
+  const rules: WalletRule[] = first ? [first] : [];
+  for (let from = 1; rules.length < count && from <= HIGHEST_RULE_ID; from += RULES_AT_ONCE) {
+    const ids = Array.from({ length: RULES_AT_ONCE }, (_, i) => from + i).filter((id) => id <= HIGHEST_RULE_ID);
+    for (const rule of await Promise.all(ids.map((id) => readRule(wallet, id)))) {
+      if (rule) rules.push(rule);
+    }
+  }
+  if (rules.length !== count) throw new Error(`The wallet's rules could not be read completely: found ${rules.length} of ${count}.`);
+  return { rules, latestLedger: counted.latestLedger };
+}
+
+/** What the spending-limit policy holds for one rule of a wallet. */
+export async function readLimit(wallet: string, ruleId: number): Promise<{ data: LimitData; latestLedger: number }> {
+  const answer = await readContract(TESTNET.spendingLimitPolicy, 'get_spending_limit_data', [
+    xdr.ScVal.scvU32(ruleId), Address.fromString(wallet).toScVal(),
+  ]);
+  if ('refused' in answer) throw new Error(`The spending limit of rule ${ruleId} could not be read: ${answer.refused}`);
+  const held = scValToNative(answer.value) as { spending_limit?: unknown; period_ledgers?: unknown; spending_history?: unknown } | null;
+  const history = Array.isArray(held?.spending_history) ? (held.spending_history as { amount?: unknown; ledger_sequence?: unknown }[]) : null;
+  if (!held || typeof held.spending_limit !== 'bigint' || typeof held.period_ledgers !== 'number' || !history
+    || history.some((entry) => typeof entry?.amount !== 'bigint' || typeof entry?.ledger_sequence !== 'number')) {
+    throw new Error('The spending limit has a shape this build cannot read.');
+  }
+  return {
+    data: {
+      limit: held.spending_limit,
+      periodLedgers: held.period_ledgers,
+      spent: history.map((entry) => ({ units: entry.amount as bigint, ledger: entry.ledger_sequence as number })),
+    },
+    latestLedger: answer.latestLedger,
+  };
 }

@@ -16,7 +16,10 @@ test('this build knows the test network only', () => {
 });
 
 test('configured contract addresses are well-formed', () => {
-  assert.deepEqual(parseAddress(TESTNET.webauthnVerifier), { ok: true, kind: 'contract', text: TESTNET.webauthnVerifier });
+  for (const contract of [TESTNET.webauthnVerifier, TESTNET.ed25519Verifier, TESTNET.spendingLimitPolicy]) {
+    assert.deepEqual(parseAddress(contract), { ok: true, kind: 'contract', text: contract });
+  }
+  assert.equal(new Set([TESTNET.webauthnVerifier, TESTNET.ed25519Verifier, TESTNET.spendingLimitPolicy]).size, 3);
   for (const token of TESTNET.tokens) {
     assert.deepEqual(parseAddress(token.contract), { ok: true, kind: 'contract', text: token.contract });
     assert.ok(Number.isInteger(token.decimals) && token.decimals >= 0);

@@ -1,6 +1,6 @@
 # 14 — Edge plan (work-order step 3)
 
-Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slice 10 is next and not started.**
+Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slice 10 (engine) is written and passed in the test page, the cloud run is open (section "Progress").**
 
 - Scope source: "Should" in `09-hackathon-plan.md`: transactions from outside with risk flags, a spending limit, a second way in with a lock-out guard
 - Not in this step: the wallet sheet, brand, About (step 4); approvals list, contacts, price (Stretch)
@@ -213,7 +213,7 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
 | # | Slice | Proves or delivers | Depends on |
 |---|---|---|---|
 | 9 | **Spike, no screens. Done 2026-12-21** | On testnet from the test page: a limit rule set through `signAdmin` and the fee payer, a payment over it refused with #3221, the engine naming the rule, a recovery-code rule added, a rule change signed by the code with our own routine, a passkey made outside wallet creation signing in, the address-in-user-ID idea. Fees measured. Every "unverified" below is settled here | nothing |
-| 10 | **Engine: rules, guard, one-call pipeline** | `rules`, wider `decode` and `risk`, the pipeline for any call, the creation search fixed. Payments keep working unchanged (all 34 checks) | 9 |
+| 10 | **Engine: rules, guard, one-call pipeline. Written 2026-12-21, cloud run open** | `rules`, wider `decode` and `risk`, the pipeline for any call, the creation search fixed. Payments keep working unchanged (all 34 checks) | 9 |
 | 11 | **Spending limit (L1)** | Settings: set and remove a daily limit per token. Send shows what is left. Over the limit is refused by the contract and explained. Sponsor pays for the two rule functions | 10 |
 | 12 | **Transactions from outside** | Paste screen, examples, risk table, STOP cases. Sponsor pays for `approve` on listed tokens | 10 |
 | 13 | **Recovery code and guard** | Add a code, recover with it on a clean browser, put the new passkey on the limit rules, remove a lost passkey. Guard checks on every path | 10, 11 for the sponsor rules |
@@ -221,6 +221,36 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
 
 - Cut order if time runs short, last first: 14 → the recover-on-a-clean-browser polish in 13 → the examples in 12. Slices 11 and 12 are independent of each other after 10
 - Where things run: as before. Test page on the PC with no installs, then the cloud environment with a real passkey, then the host
+
+## Progress
+
+- **Slice 9 — done 2026-12-21.** Results above
+- **Slice 10 — written 2026-12-21 and checked in the test page on the real test network. Not yet run in the cloud environment: the type check and a real passkey (checks 35 to 38 in `apps/mobile/README.md`).**
+  - Engine
+    - `rules` (new): rules, keys and limits as plain data. Which rule a signature names (a transfer of a token with a limit rule goes under that rule, everything else under the key's own way in). What is left of a limit, counted the way the policy counts and never more than it will allow. The lock-out guard as one function that takes the rules, a change and the keys at hand, and answers with the rules as they will be or with a refusal in a sentence. A comparison of the rules after a change with what was promised
+    - `decode`: any single call, beside the payment decoder that is unchanged. Kinds: transfer, approve, a call to the wallet's own contract, other, not a call. It lists what the wallet approves, approvals that are not the call itself, further calls at any depth, other parties that must sign, and what leaves or arrives
+    - `risk`: the table of section A as `assessCall`. Any call to the wallet's own contract from outside is STOP, also when it sits beneath another call, with no list of function names to keep up to date. New for payments: over the limit and "the limit's list is full", both STOP
+    - `pipeline`: the prepare, confirm and submit steps moved into one shared flow that knows nothing about payments. Payments are its first user and behave as before: their 20 tests pass unchanged. Rule changes and pasted calls will be the next users
+    - Payments read the wallet's rules while the balance is read, name the rule for the signature and check the limit before the device prompt
+    - `errors`: "over the spending limit" and "would lock the wallet"
+    - 220 unit tests pass (158 before): rules 22, decode 11, risk 15, pipeline 8, flow 4, errors 2
+  - App
+    - Rules and limits are read from the network itself: the wallet's own count of its rules, then the rules by number until that many were found. Fewer is an error, never a shorter list. The lookup service is not involved
+    - The passkey adapter names the rule it is given and tells the engine which key is signed in
+    - **The creation search is fixed** (found in slice 9): the first guess is now the ledger of the first rule's own record
+    - No screen changed. No dependency added
+  - Run in the test page, simulated passkey, real test network
+    - A new wallet: rules read in about half a second. A payment took about 1.5 seconds to prepare, named rule 0, one prompt, and the signature on the network names rule 0
+    - A 5 XLM daily limit rule was added from the page's console (there is no screen for it yet). It got number 4 on a wallet that had used and removed 1 to 3, and the reader found it. The guard's promise and the network's rules matched
+    - 2 XLM: named rule 4, review shows 5 left, passed. 4 XLM more: STOP at the review, no prompt. 3 XLM, exactly what was left: passed, so the engine's count agrees with the policy. 1 unit after that: STOP. JTEST: rule 0, passed
+    - The Send screen shows the new STOP with its existing review, with no change to the screen
+    - With the limit rule in place, the lookup service cut off and the browser's wallet storage emptied: Sign in opened the wallet in under 3 seconds, and the creation search looked in one ledger, the right one
+    - A closed prompt gets the payment ready again, as before. A payment through the sponsor works as before
+    - The limit rule was removed again. The test wallet is back to one rule
+  - Open for slice 11
+    - **The demo line "try to exceed it → refused by the wallet's own contract" no longer happens by itself**: the app now stops an over-limit payment before the prompt, as planned. The STOP text says that the contract would refuse it. If the demo should show the contract's own refusal, slice 11 needs a deliberate way to send such a payment anyway. Owner's call
+    - The contract's refusal code is not yet read from the preview's events. The explanation for it exists in the engine, the adapter and the sponsor still have to name it
+    - A payment now makes two more reads before the review (the rule count and rule 0, in parallel). Measured prepare time stayed at about 1.5 seconds
 
 ## Decisions
 
@@ -241,5 +271,5 @@ Follows from decision 1: the demo script in `09` now says of the limit "refused 
 - Still open: `signAdmin` behind the held prompt in the app itself, the wallet address in the user ID on real devices, everything with a real passkey **(unverified)**
 - A payment under a limit costs the sponsor about 0.03 XLM instead of 0.0013. Fine on the test network, a budget line later
 - The both-keys trap and the missing contract guard are properties of the account as shipped. The app avoids them, it cannot remove them
-- Rules read through the kit were complete in every run of slice 9. The lookup service behind it was incomplete on testnet before, so the app should not depend on it alone
+- ~~Rules read through the kit depend on a lookup service~~ → since slice 10 the app reads the rules from the network itself
 - The kit and the deployed contracts are unaudited or later than the audited revision (`09`, step B). Testnet only, as before

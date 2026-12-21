@@ -33,3 +33,18 @@ export function recordedTransfer(to: string = ACCOUNT, units: bigint = 125_000_0
     latestLedger: 6_354_880,
   };
 }
+
+/** A token allowance in the standard shape: approve(from, spender, amount, expiration_ledger). */
+export function approveCall(owner: string, spender: string, units: bigint, untilLedger: number, token = XLM.contract): Invocation {
+  return {
+    contract: token,
+    fn: 'approve',
+    args: [{ type: 'address', value: owner }, { type: 'address', value: spender }, { type: 'int', value: units }, { type: 'int', value: BigInt(untilLedger) }],
+    sub: [],
+  };
+}
+
+/** A preview of one call that this wallet approves, exactly once and with nothing beneath it. */
+export function recordedCall(call: Invocation, wallet: string = WALLET): SimulationRecord {
+  return { call, auth: [{ signer: wallet, root: call }], moves: [], resourceFee: 100_000n, latestLedger: 6_354_880 };
+}

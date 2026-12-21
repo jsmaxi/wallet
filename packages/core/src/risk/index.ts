@@ -1,18 +1,27 @@
-// Rules that look at a prepared payment and say what the person should know before confirming.
+// Rules that look at a prepared payment, or at any other prepared call, and say what the person
+// should know before confirming.
 // Three levels: info (worth a glance), caution (stop and read), block (cannot be confirmed).
 import { sameAddress, truncateMiddle } from '../address/index.ts';
 import { formatUnits } from '../amount/index.ts';
-import type { Summary } from '../decode/index.ts';
+import { describeCall, describeWalletCall } from '../decode/index.ts';
+import type { CallSummary, Summary, TokenMove } from '../decode/index.ts';
+import { LEDGERS_PER_DAY } from '../network/index.ts';
+import type { TokenInfo } from '../network/index.ts';
 import type { RecipientKind, TransferIntent } from '../pipeline/index.ts';
+import type { LimitStatus } from '../rules/index.ts';
 
 export type RiskLevel = 'info' | 'caution' | 'block';
 
 export type Risk = {
   code:
     | 'does-not-match' | 'unverified' | 'own-address' | 'not-enough'
-    | 'whole-balance' | 'most-of-balance'
+    | 'whole-balance' | 'most-of-balance' | 'over-limit' | 'limit-full'
     | 'recipient-is-token' | 'recipient-unknown-contract' | 'recipient-nothing-there'
-    | 'recipient-new-account' | 'recipient-needs-memo' | 'recipient-not-checked' | 'first-time';
+    | 'recipient-new-account' | 'recipient-needs-memo' | 'recipient-not-checked' | 'first-time'
+    // For calls that are not a payment built by the wallet:
+    | 'not-a-call' | 'changes-wallet' | 'needs-other-signature' | 'nothing-to-approve'
+    | 'approval-unlimited' | 'approval-long' | 'approval' | 'approval-ends'
+    | 'cannot-explain' | 'approves-other' | 'further-calls' | 'funds-leave';
   level: RiskLevel;
   title: string;
   detail: string;
@@ -27,6 +36,8 @@ export type RiskInput = {
   recipient: RecipientKind;
   /** True when this wallet has paid the address before, from this browser. */
   paidBefore: boolean;
+  /** What is left of the spending limit this payment is signed under. Absent or null: no limit applies. */
+  limit?: LimitStatus | null;
 };
 
 /** A payment that takes this share of the balance or more gets a caution (in hundredths of a percent). */
@@ -65,6 +76,16 @@ export function assessTransfer(input: RiskInput): Risk[] {
   } else if (balance > 0n && intent.units * 10000n >= balance * MOST_OF_BALANCE_BPS) {
     add('most-of-balance', 'caution', `This sends most of your ${symbol} balance.`,
       `${formatUnits(balance - intent.units, intent.token.decimals)} ${symbol} will be left.`);
+  }
+
+  // The wallet's contract enforces the limit. Saying so here saves a device prompt for a payment it would refuse.
+  const limit = input.limit ?? null;
+  if (limit && intent.units > limit.left) {
+    add('over-limit', 'block', `This is more than your ${symbol} spending limit allows right now.`,
+      `${formatUnits(limit.left, intent.token.decimals)} ${symbol} of the limit of ${formatUnits(limit.limit, intent.token.decimals)} ${symbol} is left. The wallet's contract would refuse this payment. The limit frees up again as earlier payments get older.`);
+  } else if (limit && limit.full) {
+    add('limit-full', 'block', `The ${symbol} spending limit cannot count another payment right now.`,
+      'The limit keeps a list of the payments made in its period, and that list is full. It frees up as earlier payments get older.');
   }
 
   switch (recipient) {
@@ -114,4 +135,114 @@ export function worstLevel(risks: Risk[]): RiskLevel | null {
   if (risks.some((risk) => risk.level === 'block')) return 'block';
   if (risks.some((risk) => risk.level === 'caution')) return 'caution';
   return risks.length > 0 ? 'info' : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Any single call: a transaction that came from outside, or a call the wallet cannot read as a
+// payment. A payment found here gets the payment rules above as well, from the caller.
+// ---------------------------------------------------------------------------------------------
+
+export type CallRiskInput = {
+  wallet: string;
+  summary: CallSummary;
+  /** The wallet's token list. */
+  tokens: TokenInfo[];
+  /** The wallet's balance of the token an allowance is about. Null when it is not known. */
+  balance: bigint | null;
+  latestLedger: number;
+  /**
+   * Where the call comes from. 'outside': pasted or scanned, and then nothing that changes the
+   * wallet itself can be confirmed. 'wallet': built by the wallet's own settings screens.
+   */
+  origin: 'outside' | 'wallet';
+};
+
+/** An allowance of this many units or more is treated as unlimited, whatever the balance. */
+export const UNLIMITED_APPROVAL_UNITS = 1n << 63n;
+/** An allowance that stays valid longer than this gets a caution. */
+export const LONG_APPROVAL_LEDGERS = 30 * LEDGERS_PER_DAY;
+
+/** A number of ledgers as a time span in plain words. Ledgers close about every five seconds. */
+function span(ledgers: number): string {
+  const hours = (ledgers * 5) / 3600;
+  if (hours < 1) return 'less than an hour';
+  if (hours < 48) return `about ${Math.round(hours)} ${Math.round(hours) === 1 ? 'hour' : 'hours'}`;
+  return `about ${Math.round(hours / 24)} days`;
+}
+
+export function assessCall(input: CallRiskInput): Risk[] {
+  const { wallet, summary, tokens, balance, latestLedger, origin } = input;
+  const risks: Risk[] = [];
+  const add = (code: Risk['code'], level: RiskLevel, title: string, detail: string) => { risks.push({ code, level, title, detail }); };
+  const amount = (move: { token: string; units: bigint }): string => {
+    const token = tokens.find((candidate) => candidate.contract === move.token);
+    return token ? `${formatUnits(move.units, token.decimals)} ${token.symbol}` : `${move.units} units of the unlisted token ${truncateMiddle(move.token)}`;
+  };
+  const call = summary.call;
+
+  if (!call) {
+    add('not-a-call', 'block', 'This is not a contract call.', 'The wallet signs contract calls only. Nothing can be confirmed.');
+    return risks;
+  }
+
+  if (origin === 'outside' && (summary.kind === 'wallet' || summary.touchesWallet)) {
+    add('changes-wallet', 'block', 'This would change your wallet itself.',
+      `${summary.kind === 'wallet' ? `It ${describeWalletCall(call.fn)}.` : 'One of the calls it asks you to approve is a call to your own wallet.'} A change like this decides who can open the wallet and what it allows. It is only ever made from the wallet's own settings, never from a transaction that came from somewhere else.`);
+  }
+
+  if (summary.otherSigners.length > 0) {
+    const who = summary.otherSigners.map((signer) => (signer ? truncateMiddle(signer) : 'the account that submits the transaction')).join(', ');
+    add('needs-other-signature', 'block', 'This needs a signature this wallet cannot give.', `Someone else must also approve: ${who}. This wallet signs for itself only.`);
+  }
+
+  if (summary.approvals.length === 0) {
+    add('nothing-to-approve', 'block', 'This call asks nothing of your wallet.', 'There is nothing for your passkey to approve, so there is nothing to confirm here.');
+  } else if (!summary.approvesTheCall) {
+    add('approves-other', 'caution', 'You are asked to approve something other than the call itself.',
+      summary.otherApprovals.length > 0 ? summary.otherApprovals.join('; ') + '.' : 'The same call is to be approved more than once.');
+  }
+
+  const facts = summary.approve;
+  if (facts) {
+    const spender = truncateMiddle(facts.spender);
+    const what = amount({ token: facts.tokenContract, units: facts.units });
+    const remaining = facts.validUntilLedger - latestLedger;
+    if (facts.units === 0n) {
+      add('approval-ends', 'info', `This ends the permission of ${spender} to take this token from your wallet.`, 'Nothing is moved.');
+    } else {
+      if (facts.units >= UNLIMITED_APPROVAL_UNITS || (balance !== null && facts.units > balance)) {
+        add('approval-unlimited', 'block', 'This is an unlimited permission to take funds from your wallet.',
+          `It would let ${spender} take ${facts.units >= UNLIMITED_APPROVAL_UNITS ? 'practically any amount' : what}${balance !== null ? `, more than the ${amount({ token: facts.tokenContract, units: balance })} you hold` : ''}. That covers everything you have now and whatever arrives later. Ask for a permission for the exact amount instead.`);
+      }
+      if (remaining > LONG_APPROVAL_LEDGERS) {
+        add('approval-long', 'caution', 'This permission stays valid for a long time.', `It ends ${span(remaining)} from now. A permission is safest when it ends soon after it is used.`);
+      }
+      add('approval', 'caution', `This lets ${spender} take up to ${what} from your wallet.`,
+        `Nothing moves now. Until the permission ends, ${remaining > 0 ? span(remaining) + ' from now' : 'which is at once'} (ledger ${facts.validUntilLedger}), ${spender} can take the amount without asking again. Only continue if you know who that is.`);
+    }
+  }
+
+  if (summary.kind === 'other') {
+    const listed = tokens.some((token) => token.contract === call.contract);
+    add('cannot-explain', 'caution', 'The wallet cannot explain this call.',
+      `${listed ? 'It is a function of a listed token that the wallet does not read' : `The contract ${truncateMiddle(call.contract)} is not a token on this wallet's list`}: ${describeCall(call)}. Only continue if you know exactly what it does.`);
+  }
+
+  if (summary.furtherCalls.length > 0) {
+    add('further-calls', 'caution', 'Your approval also covers further calls.', summary.furtherCalls.join('; ') + '.');
+  }
+
+  // A payment is expected to move its own amount, once. Everything else that leaves is pointed out.
+  let leaving: TokenMove[] = summary.leaving;
+  const payment = summary.transfer;
+  if (payment) {
+    const at = leaving.findIndex((move) => move.token === payment.tokenContract && move.to === payment.to && move.units === payment.units);
+    if (at >= 0) leaving = leaving.filter((_, index) => index !== at);
+  }
+  if (leaving.length > 0) {
+    add('funds-leave', 'caution', payment ? 'More leaves your wallet than the payment itself.' : 'Funds leave your wallet in the network\'s preview.',
+      leaving.map((move) => `${amount(move)} to ${truncateMiddle(move.to)}`).join('; ') + '.');
+  }
+
+  return risks.sort((a, b) => ORDER[a.level] - ORDER[b.level]);
 }
