@@ -90,7 +90,7 @@ Pinned things do not update themselves. That is the point, and it means updates 
 GitHub Actions runs two jobs for every push to `main` and every pull request, defined in [.github/workflows/ci.yml](.github/workflows/ci.yml):
 
 - **Install, test, type check:** `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm typecheck`.
-- **Dependency audit:** `pnpm audit`, which fails on advisories rated high or critical.
+- **Dependency audit:** `pnpm audit`, which fails on advisories rated high or critical. An advisory that does not apply is listed under `audit.ignore` in `pnpm-workspace.yaml`, with the reason in a comment. Check first whether the affected code exists in the version the lockfile holds.
 
 Run the same commands before you push.
 

@@ -217,7 +217,7 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
 | 11 | **Spending limit (L1). Done 2026-12-21** | Settings: set and remove a daily limit per token. Send shows what is left. Over the limit is refused by the contract and explained. Sponsor pays for the two rule functions | 10 |
 | 12 | **Transactions from outside. Done 2026-12-21** | Paste screen, examples, risk table, STOP cases. Sponsor pays for `approve` on listed tokens | 10 |
 | 13 | **Recovery code and guard. Written 2026-12-21, the user's run pending** | Add a code, recover with it on a clean browser, remove a lost passkey rule by rule (its limits go with it, choice 2A). Guard checks on every path | 10, 11 for the sponsor rules |
-| 14 | **If time is left** | A second passkey (R2), then "Lock the limit" (L2) | 13 |
+| 14 | **If time is left. Planned 2026-12-21** | 14a: a second passkey (R2). 14b: "Lock the limit" (L2), behind a spike of its own | 13 |
 
 - Cut order if time runs short, last first: 14 → the recover-on-a-clean-browser polish in 13 → the examples in 12. Slices 11 and 12 are independent of each other after 10
 - Where things run: as before. Test page on the PC with no installs, then the cloud environment with a real passkey, then the host
@@ -542,6 +542,123 @@ Written 2026-12-21 after slice 12. **Built the same day after the user's "Build 
 5. **Signing in with a recovered passkey on a browser that has no record of it**
    - A, recommended: included as the last part, and the first to be cut. The new passkey carries the wallet's address and creation ledger
    - B: left out. Such a browser needs the recovery code again, which makes another passkey
+
+## Slice 14 plan: a second passkey, then "Lock the limit"
+
+Written 2026-12-21 after slice 13. **Not started. Needs the five choices at the end.** Design: sections B (L2) and C (R2). Two parts that can be built and cut separately: 14a is small and reuses slice 13, 14b is the riskiest change of this step.
+
+- **Order matters:** 14a stands on the parts of slice 13 that no real passkey has run yet (a passkey made by the app's own request, sign-in through the address the passkey carries). The user's run of checks 57, 66 and 70 should come before 14a is built, so that a fault there is fixed once and not twice
+
+### Done when
+
+- 14a: Settings can add another passkey, on this device, a phone or a security key, as one more key that opens the wallet. That passkey signs in on its own device with no address typed
+- 14b: a passkey can be locked to its spending limits. The wallet's contract then refuses everything else that passkey signs, with any software. Unlocking needs the recovery code
+- A locked passkey still opens the wallet, on this browser and on a browser that has never seen it
+- No path builds a change that would lock the wallet out, and every change is reviewed, previewed and compared afterwards as before
+
+### What is already there
+
+- Engine: `add-code` and `remove-rule` requests with guard, exact preview and second look. `keysOf` lists each key with its rules and already labels "Another passkey". `recovery` holds a whole change signed by the code: guard, preview, code signature, fee payer, comparison
+- App: `laterPasskeys.make` (a passkey that carries the wallet's address) and `laterPasskeys.open`, the hand-built `add_context_rule`, `signWithCode`, the typed code field, the removal of a key rule by rule
+- Sponsor: pays `add_context_rule` without a policy and `remove_context_rule`. **Neither part needs a sponsor change**
+
+### Facts that shape the design
+
+- The library pins a signature to the passkey that is signed in: its request lists that one credential ([`webauthn-ops.ts`](https://github.com/stellar/smart-account-kit/blob/main/src/kit/webauthn-ops.ts), `allowCredentials`). So with two passkeys on one device, the confirm prompt cannot pick the wrong one
+- A device prompt needs its own press. Making the passkey and confirming the change are therefore two presses and two prompts, the first for the new passkey, the second for the one in use
+- How the library decides that a passkey may open a wallet ([`wallet-ops.ts`](https://github.com/stellar/smart-account-kit/blob/main/src/kit/wallet-ops.ts), read from the 0.11.1 source, **not run**):
+  - A first passkey must be on rule 0. With rule 0 gone it is refused (seen in slice 13)
+  - A passkey with a local record marked as added later is checked against the rule that record names: the rule must exist, must not be expired, and must list this passkey exactly once. **The rule's type and its policies are not looked at.** So a record that names a spending-limit rule should open the wallet
+  - The same record form skips the "first passkey" check. So the wallet's first passkey should be able to use it too, once rule 0 is gone
+  - → A locked passkey can open the wallet if its record names one of its limit rules. Both points are **(unverified)** until the spike
+- The contract lets a key remove its own rule: the rule is checked when the call is approved, before it is removed
+- Under a limit rule the policy refuses every function but `transfer` (#3223). A locked passkey cannot `approve`, cannot change rules and cannot sign a pasted call
+- Permissions to spend that were given before the lock keep working. The network has no list of them, so the app cannot show them
+
+### 14a. Add another passkey (Settings)
+
+- "Ways into this wallet" gains **Add another passkey**. Three steps:
+  1. What it is: a second key with full power over the wallet, meant for a second device. On the same device it does not help when the device is lost. It starts with no spending limits (choice 2A of slice 13)
+  2. **Create the passkey**: the device prompt. The browser's own window offers this device, a phone or a security key. The new passkey carries the wallet's address and creation ledger, as in a recovery
+  3. The review: "Adds a passkey: one more key that can open this wallet by itself", the keys afterwards, a caution and a tick box. **Confirm with the passkey you are signed in with**: the second prompt, pinned to that passkey
+- Afterwards: second look, then how to use it: open the wallet's site on the other device and press Sign in
+- A passkey that was made and then not added stays on its device, unused. The page says so and keeps the made passkey while it is open, so that going back does not make another one
+- Engine: one more request, `add-passkey {key}`. Refuses a key that is not a passkey and a key that is already on the wallet. Adding a way in never needs the guard's refusal, the usual check still runs
+- Removing it later: exists (slice 13)
+
+### 14b. Lock the limit (Settings)
+
+- **What the lock is:** the passkey in use gives up its rule that allows everything and keeps its spending-limit rules. From then on the contract accepts from this passkey only payments of limited tokens within their limits. The recovery code keeps full power. Other passkeys are not touched: the lock is per passkey
+- **Offered only when** the wallet has a recovery code and this passkey has at least one limit
+- **Lock:** Settings → "Lock this passkey to its limits" → a page that lists exactly what this passkey can do afterwards (per token: the limit, or "cannot be paid by this passkey") and what needs the code from then on (changing limits, keys, permissions, pasted transactions, unlocking) → **the recovery code is typed** → review → the change is sent → second look
+  - The change is one `remove_context_rule` of the passkey's own way in
+  - Signed by the code (choice 3). That proves on the network, at the moment the passkey gives up its power, that the code opens the wallet
+- **Locked state in the app**
+  - Home: a notice, "This passkey is locked to its spending limits"
+  - Send: as today for a token with a limit. A token without one shows STOP: this passkey cannot pay it while locked
+  - Paste a transaction: STOP, with the same reason. Nothing is prepared for signing
+  - Settings: the keys list shows the lock. Setting and removing limits, adding and removing keys are off, each with the line "Unlock first". The one action is **Unlock with the recovery code**
+- **Unlock:** the code is typed → review → one `add_context_rule` that gives this passkey a way in again, signed by the code → second look. No device prompt. The limit rules were never touched, so counting goes on
+- **Opening a locked wallet:** before every open, the app picks the rule its record names: the passkey's way in when it has one, else one of its limit rules. On a browser with no record, the two sign-in searches accept a limit rule in place of a way in. This is built and proven before the lock button exists, because a lock without it would leave a wallet that cannot be opened by its passkey
+- **Guard, added:** refuse a lock when no code rule exists, when the typed code is not that rule's key, when the passkey would keep no rule at all, and when the passkey shares a rule with another key. The existing rule stays: the way in of the key in use is never removed by a change that key signs
+- **What the lock does not do, said on the page**
+  - Whoever has the recovery code has full power. The code is typed into the page at every lock and unlock, which is the moment to be careful
+  - If the code is lost while locked, nothing can ever be changed again. Payments within the limits go on
+  - Earlier permissions to spend keep working
+  - The limit is per day and per token. Someone with the passkey can still spend that much every day
+
+### Engine additions
+
+- `changes`: `add-passkey`
+- `rules`: `lockOf(rules, key)` → open, locked (with the limit rules) or no key. `keysOf` entries gain it. `chooseRule` already answers "no rule" for a locked key
+- `lock` (new, small): lock and unlock as changes signed by the code. The shared steps (guard, exact preview, code signature, fee payer, comparison, retry that sends nothing twice) move out of `recovery` into one routine that both use, with recovery's tests kept as they are
+- `risk`: "this passkey is locked to its limits" as a STOP for payments of a token without a limit and for any other call
+- `pipeline` and `outside`: a key with no rule for the call stops at the review. Today that case is left to the library
+- `errors`: "locked to its limits". Unit tests for every refusal, written before the screens
+
+### App and sponsor
+
+- `kitAccount`: one routine that names the record's rule from the rules as read, used by restore, sign-in, recovery and after lock or unlock
+- `stellar`: hand-built `remove_context_rule`. Everything else exists
+- Screens: one more step in Settings for 14a, a lock page, an unlock page, the notices
+- Sponsor: nothing. Dependencies: none
+
+### Order of work
+
+1. 14a engine and tests, then its screen, then the test page with both fee payers
+2. **Spike for 14b, no screens, on a new throwaway wallet:** a record that names a limit rule opens the wallet. The first passkey opens it that way with rule 0 gone. Sign-in on an emptied browser finds the wallet through a limit rule. A payment under the limit signs and confirms with no way in left. A `remove_context_rule` built by hand and signed by the code is accepted. If one of these fails, 14b stops here and the plan says so
+3. Opening made lock-aware, no lock button yet. All earlier checks still pass
+4. 14b engine and tests, then the screens, then the test page: lock, pay under the limit, each STOP, reload, sign-in on an emptied browser, unlock, a wrong code, a closed page between send and second look
+5. Checks 73 onwards in the app README, the user's run with a real passkey
+
+### Risks
+
+- 14b changes how every passkey opens the wallet. A fault there shows as "cannot sign in", on wallets that were never locked too. Step 3 exists to catch that before anything can be locked
+- The two library facts above are read from source and not run
+- A locked wallet whose code is lost stays limited for good. The app can say it, it cannot prevent it
+- A second passkey on a phone needs the browser's cross-device prompt. Not run on any device so far **(unverified)**
+- The lock is per passkey. A wallet with a second passkey that is not locked is only as limited as that passkey. The keys list shows it, the lock page must say it
+- Time: 14b is about three times the work of 14a, and steps 4 (Shell) and 5 (Submission) of the work order are still ahead
+
+### Choices
+
+1. **What to build now**
+   - A, recommended: 14a only. Decide on 14b after the Shell step, when the demo is whole
+   - B: 14a, then the spike for 14b (step 2 above), then decide
+   - C: both parts, in the order above
+   - D: neither. Go to the Shell step
+2. **Where a second passkey may be made**
+   - A, recommended: anywhere the browser offers, this device included. The page says that a passkey on the same device does not help when the device is lost
+   - B: not on the device that holds the passkey in use. Enforces the point. It cannot be tried with one computer alone
+3. **Who signs the lock** (14b)
+   - A, recommended: the recovery code. The network itself then shows that the code works, at the moment it becomes the only key with full power. No device prompt
+   - B: the passkey, after the typed code was compared with the wallet's rules in the page. One device prompt. The code is checked, but not used
+4. **Changing a limit while locked** (14b)
+   - A, recommended: unlock, change, lock again. No new kind of change
+   - B: limit changes signed by the code. Fewer steps for the person, one more hand-built change with a policy in it
+5. **A token without a limit when locking** (14b)
+   - A, recommended: the lock is allowed, and the page lists that token as "cannot be paid by this passkey"
+   - B: the lock is offered only when every listed token has a limit
 
 ## Progress
 

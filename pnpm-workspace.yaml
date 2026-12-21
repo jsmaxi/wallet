@@ -18,3 +18,12 @@ strictDepBuilds: false
 # One copy of the Stellar SDK for the app and the smart-account kit.
 overrides:
   '@stellar/stellar-sdk': 17.5.0
+
+# Advisories the audit leaves out. Each entry says why it does not apply here.
+# Remove an entry when its package is updated or gone from pnpm-lock.yaml.
+audit:
+  ignore:
+    # plist: the fault is in the parser for binary property lists, which was added in plist 5.0.0.
+    # The lockfile holds plist 3.1.1 (through Expo's iOS project tooling), which has no such parser.
+    # The fixed releases are a different major version that this tooling does not ask for.
+    - GHSA-rwwr-mcmf-whxp

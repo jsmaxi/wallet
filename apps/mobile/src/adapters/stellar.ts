@@ -365,8 +365,9 @@ const reads = <T>(read: () => T): T | null => {
 
 /** What kind of function this is, in the engine's words. */
 function functionFacts(func: xdr.HostFunction): { operation: 'contract-call' | 'create-contract' | 'upload-code' | 'other'; call: Invocation | null } {
+  // Asking the value itself is what tells the type checker that the call's fields are there.
+  if (func.type === 'hostFunctionTypeInvokeContract') return { operation: 'contract-call', call: plainCall(func.invokeContract) };
   const type: string = String(func.type);
-  if (type === 'hostFunctionTypeInvokeContract') return { operation: 'contract-call', call: plainCall(func.invokeContract) };
   if (type === 'hostFunctionTypeUploadContractWasm') return { operation: 'upload-code', call: null };
   if (type === 'hostFunctionTypeCreateContract' || type === 'hostFunctionTypeCreateContractV2') return { operation: 'create-contract', call: null };
   return { operation: 'other', call: null };
@@ -433,7 +434,7 @@ export function readPasted(data: string): PastedFacts {
  */
 export async function buildCall(data: string): Promise<BuiltTransfer> {
   const func = takeApart(data).func;
-  if (!func) throw named('NotATransaction', 'The data holds no single contract call.');
+  if (!func || func.type !== 'hostFunctionTypeInvokeContract') throw named('NotATransaction', 'The data holds no single contract call.');
   const call = func.invokeContract;
   const clean = xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({
     contractAddress: call.contractAddress, functionName: call.functionName, args: call.args,
