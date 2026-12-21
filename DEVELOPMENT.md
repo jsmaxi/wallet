@@ -99,6 +99,7 @@ Run the same commands before you push.
 - [packages/core/](packages/core/): the wallet engine. Plain TypeScript with no dependencies and no network code. Its README lists the modules and the code rules.
 - [apps/mobile/](apps/mobile/): the app. Network access lives in `src/adapters/`, screens in `src/screens/`.
 - [services/api/](services/api/): the fee sponsor, a small service that pays the network fees for requests that pass its rules. Its README lists the rules and the settings.
+- [contracts/test-token/](contracts/test-token/): the test token contract, in Rust. It is built and deployed in a cloud environment only. Its README has the steps. It is not part of the pnpm workspace.
 - [docs/](docs/): planning notes. [docs/12-core-plan.md](docs/12-core-plan.md) describes the current step and its progress.
 - [spikes/](spikes/): the feasibility tests that came first. They are not part of the app.
 

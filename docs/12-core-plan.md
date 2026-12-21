@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-21: slices 0 to 6 done; slice 7 (fee sponsor) written and passing locally, host chosen (Vercel) and its entry written; the cloud run and the first deployment are pending** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-21: slices 0 to 7 done. Slice 7 (fee sponsor) is deployed on the host (Vercel) together with the app, and a real payment went through it. Slice 8 (test token): contract written, not compiled yet** (see "Progress").
 
 ## Goal
 
@@ -212,7 +212,10 @@ Each ends in something that runs and a check that can fail.
   - Not checked: a scan with a phone camera or another wallet; Share (the test browser does not offer it); the type check for the new code
   - Said on the screen and worth knowing: some exchanges and older wallets cannot pay a `C…` address yet *(general knowledge)*
 
-- **Slice 7 — written 2026-12-20; passes locally; cloud run and first deployment pending.**
+- **Slice 7 — done 2026-12-21: deployed on the host with the app, the deployment checks passed.** Written 2026-12-20
+  - **First deployment, run by the user 2026-12-21, both checks passed:** the status at `/api/sponsor` answers with `"network": "testnet"`; the app opens at the project's address, a wallet can be created there, and a payment's review shows "The sponsor" under "FEE PAID BY"
+    - This is the first run of: the install step on the host with the pinned pnpm version, the build of the service to plain JavaScript, the function finding that build, the app export on the host, the sponsor address `/api` reaching the app through the bundler, and the origin rule with the project's own address
+    - Not checked on the host: the refusals (checked locally only), the request limit across several running copies, a phone, the development sponsor in the cloud environment (checks 24 to 27 in `apps/mobile/README.md`)
   - New package `services/api` (`@jayx/api`): the fee sponsor. Its one dependency is the Stellar SDK at the version the app already pins, so no new package enters the lockfile
   - Written against the web's standard request and response → the same code runs on a host and under Node's own web server for development
   - **Decision taken while building: the paying account is our own funded testnet account**, its key in the host's secret store. No third-party account or API key is needed. A hosted relayer service ([OpenZeppelin Relayer](https://docs.openzeppelin.com/relayer)) stays the option for many users at once
@@ -235,9 +238,16 @@ Each ends in something that runs and a check that can fail.
     - From Vercel's documentation, read 2026-12-21: a function may export `{ fetch(request) }` ([functions reference](https://vercel.com/docs/functions/functions-api-reference)); the pinned pnpm version is used only with `ENABLE_EXPERIMENTAL_COREPACK=1` ([package managers](https://vercel.com/docs/package-managers)); the Node version follows `engines.node`, and an open range means the newest version, so the root `package.json` now names `22.x` ([Node versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)); the caller's address is in `x-forwarded-for`, which Vercel overwrites itself ([request headers](https://vercel.com/docs/headers/request-headers)); the project's own addresses come from system environment variables without the scheme ([list](https://vercel.com/docs/environment-variables/system-environment-variables))
     - The service names no caller by default any more. Each host entry says which header to trust. Before, a header from another host was read first, which a caller could have set
     - Status is also answered at `GET …/sponsor`, so one function address is enough. Checked locally under `/api`: status, refusals and one more real payment through the sponsor
-    - **Not checked: anything on Vercel.** The first deployment is the test of the install step, the function, and the app build there
-  - **Not checked:** the development server under Node (it needs the SDK installed), the type check of the new code, whether the build setting reaches the app through the bundler, calls between two forwarded ports of the cloud environment, any real host
+    - ~~Not checked: anything on Vercel~~ → the first deployment passed 2026-12-21, see the top of this slice
+  - **Checks on GitHub passed for this code (2026-12-21):** the install from the lockfile as committed, the tests and the type check, which includes `services/api`
+  - **Not checked:** the development server under Node (it needs the SDK installed), calls between two forwarded ports of the cloud environment. The build setting reaching the app and a real host: passed with the first deployment
   - Limits of this version: one paying account, so one transaction at a time; the request counter lives in memory, per running copy; no check of the device or the app build (listed for later in `03-accounts-passkeys-sponsorship.md`, "Abuse controls")
+
+- **Slice 8 — started 2026-12-21. Contract written, never compiled, nothing deployed.** Research and plan in `13-test-token.md`
+  - Decided: test tokens come from an open `claim(to)` function in the contract, 1,000 per call, with no key and no server route. This replaces the `/faucet` route and the admin key in the section "Test token" below
+  - Written: `contracts/test-token/` (the contract, nine tests, exact dependency versions, a pinned Rust version, a deploy script for the test network, a README with the cloud steps). Name and symbol are given at deployment
+  - Checked locally without building: the Rust files parse and are formatted. Everything else is for the first cloud run
+  - Next: the owner's cloud build, tests and deploy. Then the engine, app and sponsor changes with the token's address
 
 ## Where things run
 
@@ -259,11 +269,12 @@ Each ends in something that runs and a check that can fail.
 
 ## Test token (slice 8) — owner's direction, 2026-12-20
 
+- **Researched 2026-12-21: findings, a contract sketch, the code changes and the cloud steps are in `13-test-token.md`.** Where that file differs from the bullets below, it is the newer one. Open there: how test tokens are handed out (an open claim in the contract is recommended over the `/faucet` route below), name and symbol
 - **Our own token contract, built from OpenZeppelin's Stellar library, shown alongside XLM** as the wallet's stand-in stablecoin
-- Source: `stellar-tokens` 0.8.0, the fungible-token module (same release family as the account contract we use) ([docs](https://docs.openzeppelin.com/stellar-contracts/tokens/fungible/fungible)). Extensions on offer: burnable, capped, allowlist, blocklist; allowlist and blocklist cannot be combined ([overview](https://developers.stellar.org/docs/tools/openzeppelin-contracts))
+- Source: `stellar-tokens` 0.8.0, the fungible-token module (same release family as the account contract we use) ([docs](https://docs.openzeppelin.com/stellar-contracts/tokens/fungible/fungible)). Extensions on offer: burnable, capped, allowlist, blocklist ([overview](https://developers.stellar.org/docs/tools/openzeppelin-contracts)). Since 0.8.0 allowlist and blocklist can be combined (corrected 2026-12-21)
 - Our part is a few lines of Rust that wire the library together: name, symbol, 7 decimals (as Stellar assets use), an admin that can mint. **No logic of our own** → lives in `contracts/test-token/`
 - Honest labelling (condition 5 in `09-hackathon-plan.md`): the name and symbol say **test**; it has no value and no peg; it must not look like an existing stablecoin
-- Build and deploy happen in the cloud environment: Rust, the wasm target and `stellar-cli` are installed there only. OpenZeppelin's Contract Wizard can generate the starting code **(its Stellar "stablecoin" preset is unverified)**
+- Build and deploy happen in the cloud environment: Rust, the wasm target and `stellar-cli` are installed there only. OpenZeppelin's Contract Wizard can generate the starting code (it has a Stellar "Stablecoin" kind for library 0.8.0, seen in its source 2026-12-21)
 - "Get test tokens" needs the admin to sign a mint → a `/faucet` route next to `/sponsor` (fixed amount, rate-limited). The admin key is a testnet secret: host secret store only, never in the repo. During development: a throwaway admin key in the development build
 - Worth showing later (Edge): a token with a blocklist lets the review screen say "the issuer can freeze this token" — a real property of regulated stablecoins
 - Fallback if the Rust build costs more than half a day: a classic Stellar asset with its built-in token contract. No Rust, two transactions, same SEP-41 calls for the wallet — and it is how existing stablecoins on Stellar are issued. The wallet code is identical either way

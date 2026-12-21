@@ -1,6 +1,14 @@
 # App
 
-The wallet app: an Expo project with the web target. Right now it can create a wallet with a passkey, keep you signed in after a reload, sign out and sign in again. A build check screen is one link away.
+The wallet app: an Expo project with the web target. Right now it can:
+
+- create a wallet with a passkey, keep you signed in after a reload, sign out and sign in again, also on a browser that has never seen the wallet
+- show the XLM balance and get test funds
+- send XLM to an account or a smart wallet, with a review built from the network's own preview before the passkey is asked
+- receive, with the address and a QR code
+- let a fee sponsor service pay the network fees, when the build names one
+
+A build check screen is one link away.
 
 - Testnet only. Not audited, use at your own risk
 - Not associated with the Stellar Development Foundation
@@ -101,7 +109,7 @@ Good to know:
 - An account that asks for a memo with every payment, as exchanges do, is refused for now. The wallet cannot add a memo yet
 - The public test network sometimes answers that it is busy. The app tries again by itself and says so if that does not help
 - If the faucet refuses, wait a minute and press the button again. It limits how often it pays
-- Network fees are paid by a throwaway test account that the page makes for itself. Its key stays in the browser and is worth nothing
+- Without a fee sponsor, network fees are paid by a throwaway test account that the page makes for itself. Its key stays in the browser and is worth nothing
 - Wallets live on the test network, which is reset from time to time
 
 ## If the dev server page stays blank or will not load
