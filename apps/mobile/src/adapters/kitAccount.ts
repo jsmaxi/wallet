@@ -155,8 +155,14 @@ export type RuleBuilder = {
   build(change: RuleChange, limit: LimitSetting | null): Promise<SignableTransaction>;
 };
 
-/** Passkeys that are added to a wallet after it was created. Used by a recovery. */
+/** Passkeys that are added to a wallet after it was created. Used by a recovery and by "Add another passkey". */
 export type LaterPasskeys = {
+  /**
+   * For the wallet that is open: reads what a new passkey has to carry and returns the routine
+   * that makes it. The reading happens now, so that the routine can open the device prompt at
+   * once when a press calls it.
+   */
+  ready(wallet: string): Promise<() => Promise<NewPasskey>>;
   /** Opens the device prompt before doing anything else. The new passkey carries the wallet's address. */
   make(wallet: string, createdAtLedger: number): Promise<NewPasskey>;
   /** Opens the wallet with such a passkey, once the wallet lists it under rule `ruleId`. No device prompt. */
@@ -478,6 +484,22 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   };
 
   const laterPasskeys: LaterPasskeys = {
+    async ready(wallet) {
+      // The record of the passkey that is signed in knows the ledger already. Without it the search runs.
+      let known: number | undefined;
+      try {
+        const session = await saved.getSession();
+        const record = session ? await saved.get(session.credentialId) : null;
+        if (record?.contractId === wallet && typeof record.creationLedger === 'number') known = record.creationLedger;
+      } catch { /* the search below does not need it */ }
+      const creation = await findCreationOf(wallet, known === undefined ? {} : { ledger: known });
+      if (!creation || creation.wasmHash !== TESTNET.accountWasmHash) {
+        throw new Error('The transaction that created this wallet could not be found, so a new passkey cannot be told which wallet it belongs to.');
+      }
+      const ledger = creation.ledger;
+      return () => laterPasskeys.make(wallet, ledger);
+    },
+
     make(wallet, createdAtLedger) {
       // No await in here before the request: it runs inside the press that asked for it.
       let request: NewPasskeyRequest;

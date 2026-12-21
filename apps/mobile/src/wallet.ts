@@ -110,6 +110,12 @@ export function keysOf(address: string): Keys {
   });
 }
 
+/**
+ * For "Add another passkey": reads what a new passkey for the open wallet has to carry and
+ * returns the routine that makes it. That routine opens the device prompt at once.
+ */
+export const anotherPasskeyFor = (address: string) => kitWallet.laterPasskeys.ready(address);
+
 // A wallet that was opened by a recovery in this browser. Public information, kept so that Home
 // can point out, until the person has seen it, that the earlier passkey still works.
 const recoveredKey = (wallet: string) => `jayx/recovered/v1/${wallet}`;

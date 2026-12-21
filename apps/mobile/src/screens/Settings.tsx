@@ -1,5 +1,5 @@
-// Settings: the keys that can use the wallet, and its spending limits. Adding a recovery code,
-// removing a key and setting or removing a limit are all changes to the wallet's own rules.
+// Settings: the keys that can use the wallet, and its spending limits. Adding a recovery code or
+// another passkey, removing a key and setting or removing a limit are all changes to the wallet's own rules.
 // Each is reviewed and confirmed like a payment, and afterwards the rules are read again from
 // the network and compared with what the review promised.
 import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
@@ -8,11 +8,12 @@ import {
   LEDGERS_PER_DAY, TESTNET, checkAmount, describeCall, explorerLink, formatUnits, nativeToken, periodWords, signerKey, truncateMiddle,
   worstLevel,
 } from '@jayx/core';
-import type { RuleChanges, RuleChangesState, RuleSigner, TokenInfo, TokenLimit, Wallet, WalletKey } from '@jayx/core';
+import type { NewPasskey, RuleChanges, RuleChangesState, RuleSigner, TokenInfo, TokenLimit, Wallet, WalletKey } from '@jayx/core';
 import { forgetRecoveredHere, ruleChangesOf } from '../wallet';
 import { useKeys } from '../useKeys';
 import { useLimits } from '../useLimits';
 import { AddCode } from './AddCode';
+import { AddPasskey } from './AddPasskey';
 import {
   Body, Button, Card, Check, ErrorNotice, Field, Heading, Hint, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
 } from '../ui';
@@ -24,9 +25,9 @@ const IDLE: RuleChangesState = {
 // Network fees are always counted in the network's own token.
 const feeToken = nativeToken(TESTNET);
 
-type Step = 'list' | 'amount' | 'code' | 'change';
+type Step = 'list' | 'amount' | 'code' | 'passkey' | 'change';
 /** What the change under review is about. It decides a few sentences around the review. */
-type Subject = 'limit' | 'code' | 'key';
+type Subject = 'limit' | 'code' | 'passkey' | 'key';
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -55,6 +56,8 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   const [subject, setSubject] = useState<Subject>('limit');
   // The key that is being taken off the wallet, rule by rule.
   const [removing, setRemoving] = useState<string | null>(null);
+  // A passkey that was made on this visit and is not a key of the wallet yet.
+  const [spare, setSpare] = useState<NewPasskey | null>(null);
   const { limits, state: held } = useLimits(wallet.address);
   const { keys, state: owned } = useKeys(wallet.address);
 
@@ -76,6 +79,10 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   // The second look reads the rules again. Read the limits once more after it, so the list is current.
   const verified = state.finding !== null || state.verifyError !== null;
   useEffect(() => { if (verified) { void limits?.refresh(); void keys?.refresh(); } }, [verified, limits, keys]);
+
+  // Once the network has confirmed it, the new passkey is a key of the wallet and no longer a spare one.
+  const added = state.phase === 'done' && subject === 'passkey';
+  useEffect(() => { if (added) setSpare(null); }, [added]);
 
   const amountCheck = checkAmount(amount, token, null);
   const prepared = state.prepared;
@@ -115,6 +122,14 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
     setSubject('code');
     start();
     void changes.prepare({ type: 'add-code', key });
+  }
+
+  /** A new passkey was made. It goes to the review, which the passkey that is signed in confirms. */
+  function reviewPasskey(key: RuleSigner) {
+    if (!changes) return;
+    setSubject('passkey');
+    start();
+    void changes.prepare({ type: 'add-passkey', key });
   }
 
   /** Taking a key off the wallet: one rule at a time, limits first, its way in last. */
@@ -161,6 +176,9 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
           ) : null}
           {owned.status === 'ready' && !owned.hasCode ? (
             <Button label="Add a recovery code" kind={owned.waysIn === 1 ? 'primary' : 'secondary'} disabled={!changes || owned.refreshing} onPress={() => setStep('code')} />
+          ) : null}
+          {owned.status === 'ready' ? (
+            <Button label="Add another passkey" disabled={!changes || owned.refreshing} onPress={() => setStep('passkey')} />
           ) : null}
           {owned.status === 'ready' ? (
             <Hint>
@@ -212,6 +230,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   }
 
   if (step === 'code') return <AddCode wallet={wallet} onReady={reviewCode} onCancel={back} />;
+  if (step === 'passkey') return <AddPasskey wallet={wallet} spare={spare} onMade={setSpare} onReady={reviewPasskey} onCancel={back} />;
 
   // The change itself: being prepared, ready for review, being signed and sent, done, or failed.
   if (state.phase === 'done' && state.result && prepared) {
@@ -245,6 +264,9 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
           ) : null}
           {subject === 'code' && (!finding || finding.ok) ? (
             <Notice>The code you wrote down now opens this wallet. Keep it offline, together with the wallet's address.</Notice>
+          ) : null}
+          {subject === 'passkey' && (!finding || finding.ok) ? (
+            <Notice>The new passkey now opens this wallet. To use it, open this site on the device that holds it and press Sign in. It starts with no spending limits.</Notice>
           ) : null}
           {rest ? (
             <>
@@ -286,6 +308,9 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
           {subject === 'code' ? (
             <Hint>The code you wrote down was not added to the wallet. It opens nothing: destroy that copy. Start again to get a new code.</Hint>
           ) : null}
+          {subject === 'passkey' ? (
+            <Hint>The passkey that was made is not a key of the wallet. Press "Add another passkey" again to go on with it. If you leave it, it stays on its device, unused.</Hint>
+          ) : null}
           <Button label="Back to the settings" kind="primary" onPress={() => { readAgain(); back(); }} />
         </Card>
       ) : null}
@@ -323,6 +348,9 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
             ) : (
               <>
                 {worst === 'caution' ? <Check label="I have read the cautions." checked={read} onChange={setRead} disabled={busy} /> : null}
+                {subject === 'passkey' && state.phase === 'ready' ? (
+                  <Hint>Your device now asks for the passkey you are signed in with, not for the new one.</Hint>
+                ) : null}
                 {state.phase === 'ready' ? (
                   // Nothing may run between the press and confirm(): it opens the device prompt.
                   <Button label="Confirm with passkey" kind="primary" disabled={worst === 'caution' && !read} onPress={() => void changes?.confirm()} />

@@ -121,7 +121,7 @@ curl -s -X POST http://localhost:8787/sponsor \
 
 The app now reads the wallet's own rules from the network before every payment. It names the rule each signature is made under, and it knows about a spending limit before the device prompt opens. No screen has changed yet, so these checks make sure that everything still works as before.
 
-35. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 327 passed. The type check prints no error
+35. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
 36. **Send as before.** Repeat checks 11 and 12 with XLM, then check 29 with JTEST. Both payments confirm with one device prompt each. The review may take a moment longer than before
 37. **A browser that has never seen the wallet.** Repeat check 4. The wallet opens
 38. **Close the prompt on purpose.** Repeat check 14. The page says nothing was sent and gets ready again
@@ -177,7 +177,7 @@ The code is a secret key. The app makes it in the page, shows it once, and never
 
 The fee sponsor needs no new version for these checks. It already pays for the two rule functions since the spending limit.
 
-57. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 327 passed. The type check prints no error. This is the first type check of this code
+57. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
 58. **The keys of the wallet.** Open **Settings**. The first card shows "THIS PASSKEY" with "Can open the wallet (rule 0)", a note that one key opens this wallet, and the button **Add a recovery code**. There is no button to remove the passkey you are signed in with
 59. **Add a recovery code.** Press **Add a recovery code**, read the page and press **Show me a code**. The page shows 14 numbered groups of four characters and, beneath them, the wallet's address. Write both down. Press **I have written it down**. The page asks for two of the groups by number. Type two wrong groups and press **Check**: the page says they are not those groups. Press **Show the code again**: it is the same code. Go on, type the right two groups and press **Check**. The review says "Adds a recovery code: a second key that can open this wallet by itself" and lists your passkey and a recovery code as the keys that can open the wallet afterwards. There is a CAUTION and a box to tick. Confirm with your passkey: one device prompt. The page says the wallet's rules on the network are as the review said. Settings now also shows "A RECOVERY CODE" with "Can open the wallet (rule 1)"
 60. **Copy the code.** Only if you want to test the button: start check 59 on another test wallet and press **Copy the code** on the page that shows it. The page says "Copied" and tells you to paste it into a password manager and then copy something else. In a browser that refuses, it says to write the code down by hand
@@ -194,9 +194,29 @@ The fee sponsor needs no new version for these checks. It already pays for the t
 71. **Replace the code.** In Settings press **Remove the recovery code**. The review has a CAUTION that one key is left that can open the wallet. Tick the box and confirm. Then add a new code as in check 59. Sign out and try **Recover with a code** with the old code: the page says "This code does not open this wallet", and no device prompt opens
 72. **Through the fee sponsor.** With the sponsor in use, repeat checks 59 and 66. Both work. The sponsor's terminal shows no refusal
 
+### Another passkey
+
+"Ways into this wallet" in Settings has a button **Add another passkey**. It puts a second passkey on the wallet as one more key that opens it, meant for a second device such as a phone or a security key. The new passkey carries the wallet's address, so it signs in on its own device with nothing typed.
+
+The fee sponsor needs no new version for these checks.
+
+73. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
+74. **What the page says.** In Settings press **Add another passkey**. The page says the new passkey is as strong as the one in use, that it starts with no spending limits, and that two device prompts follow
+75. **Close the first prompt.** Press **Create the passkey** and close the device prompt. The page says the prompt was closed and the button is there again
+76. **Make the passkey.** Press **Create the passkey** and let the device create it. The device's window offers where to keep it. For a first test this device is fine. The review opens: "Adds a passkey: one more key that can open this wallet by itself", with a CAUTION and a box to tick, and a line that the device now asks for the passkey you are signed in with
+77. **Go back and come again.** Press **Cancel** on the review, then **Add another passkey** once more. The page says a passkey is waiting. Press **Go on with that passkey**. No device prompt opens, and the same review appears
+78. **Confirm.** Tick the box and press **Confirm with passkey**. The device asks for the passkey you are signed in with. If it shows a list, the new passkey is not on it. The page says the wallet's rules on the network are as the review said, and how to use the new passkey. Settings lists one more "ANOTHER PASSKEY" with its rule number
+79. **Sign in with the new passkey.** Sign out and press **Sign in**. Choose the passkey with "added" and a date in its name. The wallet opens. In Settings "THIS PASSKEY" is now on the rule number from check 78. Send 1 XLM: it confirms
+80. **On a browser that has never seen it.** Clear the site's data as in check 4 and sign in with the new passkey again. The wallet opens
+81. **On a second device.** Only with a phone or a security key at hand: repeat check 76 and choose the phone or the key in the device's window. Then open the same address on the phone, or plug in the key, press **Sign in** and use that passkey. The wallet opens. This step has not been run on any device yet
+82. **Remove it again.** Sign out and sign in with the first passkey, the one without "added" in its name. In Settings press **Remove the other passkey** with the rule number from check 78, tick the box and confirm. The key is gone from the list. Signing in with it now says "This passkey is no longer a key of its wallet"
+
 If a step fails, press **Details** in the message and copy the text.
 
 Good to know:
+
+- Each passkey is a key of its own with full power over the wallet. Settings tells them apart by rule number only, so note the number when you add one
+- A passkey that was made and then not added stays on its device, unused. It opens nothing and can be deleted in the device's passkey settings
 
 - A recovery code is as strong as the passkey. Whoever has it can do everything with the wallet, with no device and no fingerprint. Enter it only in the wallet itself
 - The code alone does not say which wallet it opens. Keep the wallet's address with it

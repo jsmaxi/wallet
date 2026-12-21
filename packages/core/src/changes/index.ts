@@ -1,5 +1,5 @@
 // Changes to the wallet's own rules: setting and removing a spending limit, adding a recovery
-// code, and removing a rule (which is how a key is taken off the wallet).
+// code or another passkey, and removing a rule (which is how a key is taken off the wallet).
 // They go through the same flow as a payment: prepare, review, confirm. Three things are added:
 // - before anything is built, the lock-out guard is asked,
 // - the network's preview must be exactly the expected call on this wallet and nothing else,
@@ -14,7 +14,7 @@ import type { Flow, FlowState } from '../pipeline/flow.ts';
 import { assessCall } from '../risk/index.ts';
 import type { Risk } from '../risk/index.ts';
 import {
-  RECOVERY_CODE_RULE_NAME, checkRuleChange, chooseRule, compareRules, describeWaysIn, holds, isWayIn, limitRuleFor, newLimitRule,
+  LATER_PASSKEY_RULE_NAME, RECOVERY_CODE_RULE_NAME, checkRuleChange, chooseRule, compareRules, describeWaysIn, holds, isWayIn, limitRuleFor, newLimitRule,
   newWayInRule, periodWords, signerKind, waysIn,
 } from '../rules/index.ts';
 import type { ChangeOutcome, KeyKinds, LimitSetting, RuleChange, RuleSigner, RulesPort, WalletRule } from '../rules/index.ts';
@@ -28,6 +28,8 @@ export type RuleRequest =
   | { type: 'remove-limit'; token: TokenInfo }
   /** A recovery code becomes a second way in. `key` is the code's public half. The code itself never comes here. */
   | { type: 'add-code'; key: RuleSigner }
+  /** Another passkey becomes one more way in. `key` is the new passkey as the wallet's rules will list it. */
+  | { type: 'add-passkey'; key: RuleSigner }
   /** One rule goes. Taking a key off the wallet is this, once for every rule the key is on. */
   | { type: 'remove-rule'; ruleId: number };
 
@@ -109,6 +111,7 @@ const FUNCTION: Record<RuleChange['type'], string> = {
 /** A request in one sentence. */
 export function describeRequest(request: RuleRequest): string {
   if (request.type === 'add-code') return 'Adds a recovery code: a second key that can open this wallet by itself.';
+  if (request.type === 'add-passkey') return 'Adds a passkey: one more key that can open this wallet by itself.';
   if (request.type === 'remove-rule') return `Removes rule ${request.ruleId} from this wallet.`;
   const symbol = request.token.symbol;
   if (request.type === 'set-limit') {
@@ -178,6 +181,17 @@ export function createRuleChanges(options: RuleChangesOptions): RuleChanges {
           code: 'adds-way-in', level: 'caution',
           title: 'Whoever has this code can do everything with this wallet.',
           detail: 'The code is a second key, as strong as your passkey. It needs no device and no fingerprint. Keep it offline. Nobody who helps you will ever need it.',
+        });
+      } else if (intent.type === 'add-passkey') {
+        const key = intent.key;
+        if (key.type !== 'key' || signerKind(key, options.kinds) !== 'passkey') throw named('ChangeNotPossible', 'This is not the key of a passkey.');
+        if (read.rules.some((rule) => holds(rule, key))) throw named('ChangeNotPossible', 'This passkey is already a key of this wallet.');
+        // Its own rule, never a place on an existing one: a rule without a policy needs every one of its keys.
+        change = { type: 'add-rule', rule: newWayInRule(key, LATER_PASSKEY_RULE_NAME) };
+        cautions.push({
+          code: 'adds-way-in', level: 'caution',
+          title: 'The new passkey can do everything with this wallet.',
+          detail: 'It is as strong as the passkey you use now. It can pay, change limits and remove other keys, this one included. It starts with no spending limits.',
         });
       } else if (intent.type === 'remove-rule') {
         const rule = read.rules.find((candidate) => candidate.id === intent.ruleId);

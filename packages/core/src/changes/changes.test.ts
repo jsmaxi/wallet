@@ -320,3 +320,50 @@ test('removing one\'s own limit rule by its number reads like removing the limit
   await flow.prepare({ type: 'remove-rule', ruleId: 3 });
   assert.equal(flow.getState().prepared?.effect, describeRequest(REMOVE));
 });
+
+test('adding another passkey: its own rule beside the first, with a caution to tick', async () => {
+  const { flow, log } = setup({ rules: [[WAY_IN, CODE_RULE], [WAY_IN, CODE_RULE, OTHER_WAY_IN]] });
+  await flow.prepare({ type: 'add-passkey', key: OTHER_KEY });
+  const review = flow.getState().prepared;
+  assert.equal(flow.getState().phase, 'ready');
+  assert.equal(review?.blocked, false);
+  // A rule of its own. The first passkey's rule is not touched: two keys on one rule would both be needed for every signature.
+  assert.deepEqual(review?.change, { type: 'add-rule', rule: { scope: { type: 'any' }, name: 'passkey', signers: [OTHER_KEY], policies: [], validUntil: null } });
+  assert.deepEqual(review?.waysIn, ['The passkey you are using now', 'A recovery code', 'Another passkey']);
+  assert.deepEqual(review?.risks.map((risk) => [risk.code, risk.level]), [['adds-way-in', 'caution']]);
+  assert.match(review?.risks[0]?.detail ?? '', /no spending limits/);
+  assert.match(review?.effect ?? '', /^Adds a passkey/);
+  assert.deepEqual(log, ['read rules', 'build add-rule under rule 0']);
+  await flow.confirm();
+  for (let i = 0; i < 20 && flow.getState().verifying; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(flow.getState().phase, 'done');
+  assert.equal(flow.getState().finding?.ok, true);
+  assert.equal(flow.getState().finding?.newRuleId, 6);
+});
+
+test('only a passkey that is not on the wallet yet is added', async () => {
+  // The passkey in use, a passkey that is there already, and one that is left on a limit rule only.
+  for (const rules of [[WAY_IN], [WAY_IN, OTHER_WAY_IN], [WAY_IN, OTHER_LIMIT]]) {
+    const again = setup({ rules: [rules] });
+    await again.flow.prepare({ type: 'add-passkey', key: rules.length === 1 ? PASSKEY : OTHER_KEY });
+    assert.equal(again.flow.getState().error?.kind, 'change-not-possible');
+    assert.match(again.flow.getState().error?.detail ?? '', /already a key of this wallet/);
+    assert.ok(!again.log.some((line) => line.startsWith('build')));
+  }
+  // A recovery code's key and an account are not passkeys.
+  for (const key of [CODE_KEY, { type: 'address', address: ACCOUNT } as RuleSigner]) {
+    const wrong = setup();
+    await wrong.flow.prepare({ type: 'add-passkey', key });
+    assert.equal(wrong.flow.getState().error?.kind, 'change-not-possible');
+    assert.match(wrong.flow.getState().error?.detail ?? '', /not the key of a passkey/);
+    assert.ok(!wrong.log.some((line) => line.startsWith('build')));
+  }
+});
+
+test('a passkey can be added however many keys the wallet has', async () => {
+  const { flow } = setup({ rules: [[WAY_IN, LIMIT, CODE_RULE, OTHER_WAY_IN]] });
+  const third: RuleSigner = { type: 'key', verifier: TESTNET.webauthnVerifier, keyHex: '03'.repeat(97) };
+  await flow.prepare({ type: 'add-passkey', key: third });
+  assert.equal(flow.getState().phase, 'ready');
+  assert.deepEqual(flow.getState().prepared?.waysIn, ['The passkey you are using now', 'A recovery code', 'Another passkey', 'Another passkey']);
+});

@@ -217,7 +217,7 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
 | 11 | **Spending limit (L1). Done 2026-12-21** | Settings: set and remove a daily limit per token. Send shows what is left. Over the limit is refused by the contract and explained. Sponsor pays for the two rule functions | 10 |
 | 12 | **Transactions from outside. Done 2026-12-21** | Paste screen, examples, risk table, STOP cases. Sponsor pays for `approve` on listed tokens | 10 |
 | 13 | **Recovery code and guard. Written 2026-12-21, the user's run pending** | Add a code, recover with it on a clean browser, remove a lost passkey rule by rule (its limits go with it, choice 2A). Guard checks on every path | 10, 11 for the sponsor rules |
-| 14 | **If time is left. Planned 2026-12-21** | 14a: a second passkey (R2). 14b: "Lock the limit" (L2), behind a spike of its own | 13 |
+| 14 | **If time is left. 14a written 2026-12-21, the user's run pending. 14b planned** | 14a: a second passkey (R2). 14b: "Lock the limit" (L2), behind a spike of its own | 13 |
 
 - Cut order if time runs short, last first: 14 → the recover-on-a-clean-browser polish in 13 → the examples in 12. Slices 11 and 12 are independent of each other after 10
 - Where things run: as before. Test page on the PC with no installs, then the cloud environment with a real passkey, then the host
@@ -545,7 +545,7 @@ Written 2026-12-21 after slice 12. **Built the same day after the user's "Build 
 
 ## Slice 14 plan: a second passkey, then "Lock the limit"
 
-Written 2026-12-21 after slice 13. **Not started. Needs the five choices at the end.** Design: sections B (L2) and C (R2). Two parts that can be built and cut separately: 14a is small and reuses slice 13, 14b is the riskiest change of this step.
+Written 2026-12-21 after slice 13. **14a built the same day (choices 1A, 2A, see "Progress"). 14b not started: it needs a go-ahead and choices 3 to 5.** Design: sections B (L2) and C (R2). Two parts that can be built and cut separately: 14a is small and reuses slice 13, 14b is the riskiest change of this step.
 
 - **Order matters:** 14a stands on the parts of slice 13 that no real passkey has run yet (a passkey made by the app's own request, sign-in through the address the passkey carries). The user's run of checks 57, 66 and 70 should come before 14a is built, so that a fault there is fixed once and not twice
 
@@ -663,6 +663,24 @@ Written 2026-12-21 after slice 13. **Not started. Needs the five choices at the 
 ## Progress
 
 - **Slice 9 — done 2026-12-21.** Results above
+- **Slice 14a (another passkey) — written 2026-12-21, passed in the test page on the real test network. The user's run is pending** (checks 73 to 82 in `apps/mobile/README.md`). **14b ("Lock the limit") is not started.** Not type-checked yet
+  - Started on the user's "start slice 14" with no choices named. Taken as the recommended ones: 1A (14a only, 14b decided later) and 2A (the passkey may be made anywhere the browser offers). Choices 3 to 5 belong to 14b and stay open
+  - The continuous-integration run before this was clean: tests, type check of slices 10 to 13, audit
+  - Engine: one more request in `changes`, `add-passkey`. It refuses a key that is not a passkey and a key that is already on the wallet in any rule. The new passkey gets a rule of its own, never a place on an existing rule. One caution to tick. 330 unit tests pass (327 before)
+  - App: the screen "Add another passkey" (what it is for, then the device prompt), a routine that reads what the new passkey must carry before the press, so that the press opens the device prompt at once. A passkey that was made and not yet added is kept while Settings is open and offered again, so that going back makes no second one
+  - No dependency added. The fee sponsor is unchanged
+  - Run in the test page, simulated passkey, real test network, with the in-page sponsor and with the test fee account
+    - A closed first prompt: nothing made, the button is back
+    - Make, review, cancel, come again: "A passkey is waiting", no prompt, the same review
+    - A closed confirm prompt gets the same change ready again. Confirm: one prompt, **pinned to the passkey that is signed in** (the request lists that one credential, read from the request itself). Second look agrees
+    - Sign-in with the new passkey on an emptied browser: opens in about 3 seconds, one prompt. A payment with it names its own rule and confirms
+    - Adding one more while signed in with an added passkey works: its record knows the creation ledger
+    - Removing the added passkey again: one review, one prompt, gone from the list
+    - 375 px wide: no screen scrolls sideways. No error in the browser console
+  - Not covered, known
+    - A passkey on a second device (phone through the browser's cross-device prompt, security key) **(unverified)**: the test page has one simulated device
+    - Everything with a real passkey **(unverified)**, as for slice 13
+    - Several other passkeys read alike in Settings and in a review ("Another passkey"). They are told apart by rule number only
 - **Slice 13 — written 2026-12-21, passed in the test page on the real test network. The user's run is pending** (checks 57 to 72 in `apps/mobile/README.md`). Not type-checked yet: check 57 is the first type check of this code
   - Choices taken by the user: 1A, 2A, 3A, 4A, 5A
   - The open points of the plan, proven first, on a throwaway wallet with a simulated passkey
