@@ -20,11 +20,12 @@ The app follows the transaction by its hash. The service keeps no user data.
 
 ## What it pays for
 
-Four things, and nothing else:
+Five things, and nothing else:
 
 - **A token transfer out of a wallet.** The token must be on the list: XLM, the project's test token, and any token named in `EXTRA_TOKENS`. The paying wallet must run the approved wallet code. The request must carry exactly one authorization, by that wallet, for exactly that transfer.
 - **A claim of test tokens.** A call to `claim` on the project's test token, [contracts/test-token/](../../contracts/test-token/), with one argument. The receiving address must be a wallet that runs the approved wallet code. The request must carry no authorization at all, because a claim asks nobody's approval. Only that one token: a `claim` function on any other contract is never paid for.
 - **A wallet changing its own rules.** A call to `add_context_rule` or `remove_context_rule` on a wallet, authorized once by that same wallet for exactly that call. The wallet must run the approved wallet code. A new rule may attach the spending-limit policy and no other policy, because attaching a policy runs that policy's code in the paid transaction. This is how the app sets and removes a spending limit.
+- **A permission to spend a token.** A call to `approve` on a token of the list, with its four arguments, given by a wallet that runs the approved wallet code and authorized once by that same wallet for exactly that call. Whether the permission is wise is not the sponsor's question. The wallet app reviews that before the passkey is asked, and stops an unlimited one.
 - **Creating a wallet** the way the app creates one: the approved wallet code, one passkey, the approved passkey verifier, an address that belongs to that passkey, no extra rules attached.
 
 Everything else is refused: other functions, other tokens, other code, more than one authorization, an authorization that covers further calls, and any authorization "by the account that sends the transaction". That last one would be an authorization by the paying account itself, so it is never accepted.

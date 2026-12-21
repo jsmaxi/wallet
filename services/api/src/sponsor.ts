@@ -170,6 +170,9 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
     if (call.facts.kind === 'claim' && call.facts.to !== null) {
       refuse(checkWalletCode(await codeOf(call.facts.to), config.policy));
     }
+    if (call.facts.kind === 'approve' && call.facts.owner !== null) {
+      refuse(checkWalletCode(await codeOf(call.facts.owner), config.policy));
+    }
     if (call.facts.kind === 'wallet-rule') {
       refuse(checkWalletCode(await codeOf(call.facts.wallet), config.policy));
     }
@@ -190,7 +193,7 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
           service: 'sponsor',
           network: config.network,
           payer: payer.publicKey(),
-          pays: ['create-wallet', 'transfer', 'claim', 'wallet-rule'],
+          pays: ['create-wallet', 'transfer', 'claim', 'wallet-rule', 'approve'],
           maxFeeStroops: config.policy.maxFeeStroops.toString(),
         }, origin);
       }

@@ -4,9 +4,10 @@ import {
   Account, Address, BASE_FEE, Contract, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder,
   contract, hash, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
-import { TESTNET } from '@jayx/core';
+import { LEDGERS_PER_DAY, TESTNET } from '@jayx/core';
 import type {
-  AuthRequest, HostCall, Invocation, LimitData, PlainValue, RecipientKind, RuleSigner, SimulationRecord, Submitted, TokenMove, WalletRule,
+  AuthRequest, HostCall, Invocation, LimitData, PastedFacts, PlainValue, RecipientKind, RuleSigner, SimulationRecord, Submitted, TokenMove,
+  WalletRule,
 } from '@jayx/core';
 
 /** An error with a name the engine's error explainer recognises. */
@@ -320,18 +321,164 @@ export async function buildTransfer(tokenContract: string, from: string, to: str
     functionName: 'transfer',
     args: [Address.fromString(from).toScVal(), Address.fromString(to).toScVal(), nativeToScVal(units, { type: 'i128' })],
   }));
+  return previewFunction(func, tokenContract, 'transfer');
+}
+
+/** Builds a transaction around one contract call and lets the network preview it. Nothing is signed. */
+async function previewFunction(func: xdr.HostFunction, contractId: string, method: string): Promise<BuiltTransfer> {
   const transaction = await retryWhenBusy(() => contract.AssembledTransaction.buildWithOp(
     Operation.invokeHostFunction({ func, auth: [] }),
     {
-      contractId: tokenContract,
+      contractId,
       networkPassphrase: TESTNET.passphrase,
       rpcUrl: TESTNET.rpcUrl,
       timeoutInSeconds: 60,
-      method: 'transfer',
+      method,
       parseResultXdr: (value: xdr.ScVal) => value as unknown,
     },
   ));
   return { transaction, record: recordOf(transaction) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Transactions from outside. Pasted data is read here, and only here, with the SDK's own reader.
+// That reader is strict: data must be exactly one value of the kind asked for, with nothing
+// after it. So a transaction, a bare contract call and anything else cannot be mistaken for
+// one another.
+// ---------------------------------------------------------------------------------------------
+
+type LooseOperation = { body?: { type?: string; invokeHostFunctionOp?: { hostFunction?: xdr.HostFunction; auth?: unknown[] } } };
+type LooseTransaction = { memo?: { type?: string }; operations?: LooseOperation[] };
+type LooseEnvelope = {
+  type?: string;
+  v0?: { tx?: LooseTransaction; signatures?: unknown[] };
+  v1?: { tx?: LooseTransaction; signatures?: unknown[] };
+};
+
+const reads = <T>(read: () => T): T | null => {
+  try {
+    return read();
+  } catch {
+    return null;
+  }
+};
+
+/** What kind of function this is, in the engine's words. */
+function functionFacts(func: xdr.HostFunction): { operation: 'contract-call' | 'create-contract' | 'upload-code' | 'other'; call: Invocation | null } {
+  const type: string = String(func.type);
+  if (type === 'hostFunctionTypeInvokeContract') return { operation: 'contract-call', call: plainCall(func.invokeContract) };
+  if (type === 'hostFunctionTypeUploadContractWasm') return { operation: 'upload-code', call: null };
+  if (type === 'hostFunctionTypeCreateContract' || type === 'hostFunctionTypeCreateContractV2') return { operation: 'create-contract', call: null };
+  return { operation: 'other', call: null };
+}
+
+/** Pasted data taken apart: the plain facts for the engine, and the contract call when there is exactly that. */
+function takeApart(data: string): { facts: PastedFacts; func: xdr.HostFunction | null } {
+  const unreadable: { facts: PastedFacts; func: null } = { facts: { readable: false }, func: null };
+  const envelope = reads(() => xdr.TransactionEnvelope.fromXdr(data, 'base64')) as unknown as LooseEnvelope | null;
+  if (envelope) {
+    if (envelope.type === 'envelopeTypeTxFeeBump') {
+      return {
+        facts: { readable: true, form: 'fee-bump', operations: 1, operation: 'other', operationName: 'fee bump', call: null, hasMemo: false, carriedApprovals: 0, signatures: 0 },
+        func: null,
+      };
+    }
+    const inner = envelope.v1 ?? envelope.v0;
+    const operations = inner?.tx?.operations;
+    if (!inner || !Array.isArray(operations)) return unreadable;
+    const body = operations[0]?.body;
+    const invoke = body?.type === 'invokeHostFunction' ? body.invokeHostFunctionOp : undefined;
+    const func = invoke?.hostFunction ?? null;
+    const what = func ? functionFacts(func) : { operation: 'other' as const, call: null };
+    const carried = invoke?.auth;
+    const signatures = inner.signatures;
+    const memo = inner.tx?.memo?.type;
+    return {
+      facts: {
+        readable: true, form: 'envelope', operations: operations.length, operation: what.operation,
+        operationName: String(body?.type ?? 'unknown'), call: what.call,
+        hasMemo: memo !== undefined && memo !== 'memoNone',
+        carriedApprovals: Array.isArray(carried) ? carried.length : 0,
+        signatures: Array.isArray(signatures) ? signatures.length : 0,
+      },
+      func: operations.length === 1 && what.operation === 'contract-call' ? func : null,
+    };
+  }
+  // A bare call comes as a whole host function, or as just the contract, the function name and the arguments.
+  let func = reads(() => xdr.HostFunction.fromXdr(data, 'base64'));
+  if (!func) {
+    const args = reads(() => xdr.InvokeContractArgs.fromXdr(data, 'base64'));
+    if (args) func = xdr.HostFunction.hostFunctionTypeInvokeContract(args);
+  }
+  if (!func) return unreadable;
+  const what = functionFacts(func);
+  return {
+    facts: {
+      readable: true, form: 'call', operations: 1, operation: what.operation, operationName: 'invokeHostFunction',
+      call: what.call, hasMemo: false, carriedApprovals: 0, signatures: 0,
+    },
+    func: what.operation === 'contract-call' ? func : null,
+  };
+}
+
+/** Reads pasted transaction data (base64) into plain facts for the engine. Never throws. */
+export function readPasted(data: string): PastedFacts {
+  return reads(() => takeApart(data).facts) ?? { readable: false };
+}
+
+/**
+ * Builds the one contract call found in pasted data into a transaction of the wallet's own
+ * making and lets the network preview it. Of the pasted data only the call itself is used:
+ * the contract, the function and the arguments.
+ */
+export async function buildCall(data: string): Promise<BuiltTransfer> {
+  const func = takeApart(data).func;
+  if (!func) throw named('NotATransaction', 'The data holds no single contract call.');
+  const call = func.invokeContract;
+  const clean = xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({
+    contractAddress: call.contractAddress, functionName: call.functionName, args: call.args,
+  }));
+  return previewFunction(clean, Address.fromScAddress(call.contractAddress).toString(), String(call.functionName));
+}
+
+export type ExampleKind = 'small-permission' | 'unlimited-permission' | 'adds-a-key';
+
+/**
+ * An example transaction "from somewhere else" for the open wallet, as base64. For trying the
+ * review and for the demo. Building one sends nothing. The spender and the key in them are
+ * fixed values that belong to no one.
+ */
+export async function exampleTransaction(kind: ExampleKind, wallet: string): Promise<string> {
+  const latest = (await retryWhenBusy(() => rpcServer().getLatestLedger())).sequence;
+  const token = TESTNET.tokens.find((item) => !item.native) ?? TESTNET.tokens[0];
+  if (!token) throw new Error('The wallet has no token to build an example with.');
+  const approve = (units: bigint): xdr.HostFunction => xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({
+    contractAddress: Address.fromString(token.contract).toScAddress(),
+    functionName: 'approve',
+    args: [
+      Address.fromString(wallet).toScVal(), Address.fromString(NOBODY).toScVal(),
+      nativeToScVal(units, { type: 'i128' }), nativeToScVal(latest + LEDGERS_PER_DAY, { type: 'u32' }),
+    ],
+  }));
+  let func: xdr.HostFunction;
+  if (kind === 'small-permission') func = approve(10n ** BigInt(token.decimals));
+  else if (kind === 'unlimited-permission') func = approve((1n << 127n) - 1n);
+  else {
+    // add_signer(rule, key): a new key on the rule that opens the wallet.
+    const key = xdr.ScVal.scvVec([
+      nativeToScVal('External', { type: 'symbol' }), Address.fromString(TESTNET.ed25519Verifier).toScVal(), nativeToScVal(new Uint8Array(32).fill(7)),
+    ]);
+    func = xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({
+      contractAddress: Address.fromString(wallet).toScAddress(), functionName: 'add_signer', args: [nativeToScVal(0, { type: 'u32' }), key],
+    }));
+  }
+  // Wrapped the way a site would hand it over: a whole transaction with a sender of its own.
+  return new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+    .addOperation(Operation.invokeHostFunction({ func, auth: [] }))
+    .setTimeout(0)
+    .build()
+    .toEnvelope()
+    .toXdr('base64');
 }
 
 /**

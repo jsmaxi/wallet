@@ -72,7 +72,8 @@ function valueKey(value: PlainValue): string {
   }
 }
 
-function sameCall(a: Invocation, b: Invocation): boolean {
+/** The same contract, function and arguments. Calls beneath them are not compared. */
+export function sameCall(a: Invocation, b: Invocation): boolean {
   return a.contract === b.contract && a.fn === b.fn && a.args.length === b.args.length
     && a.args.every((value, i) => valueKey(value) === valueKey(b.args[i] as PlainValue));
 }
@@ -94,7 +95,7 @@ export function describeCall(call: Invocation): string {
 }
 
 /** Reads a call as a token transfer, if it has exactly that shape (SEP-41 `transfer(from, to, amount)`). */
-function readTransfer(call: Invocation | null, tokens: TokenInfo[]): TransferFacts | null {
+export function readTransfer(call: Invocation | null, tokens: TokenInfo[]): TransferFacts | null {
   if (!call || call.fn !== 'transfer' || call.args.length !== 3) return null;
   const [from, to, amount] = call.args as [PlainValue, PlainValue, PlainValue];
   if (from.type !== 'address' || to.type !== 'address' || amount.type !== 'int') return null;

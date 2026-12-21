@@ -21,7 +21,8 @@ export type Risk = {
     // For calls that are not a payment built by the wallet:
     | 'not-a-call' | 'changes-wallet' | 'needs-other-signature' | 'nothing-to-approve'
     | 'approval-unlimited' | 'approval-long' | 'approval' | 'approval-ends'
-    | 'cannot-explain' | 'approves-other' | 'further-calls' | 'funds-leave';
+    | 'cannot-explain' | 'approves-other' | 'further-calls' | 'funds-leave'
+    | 'not-paid-for' | 'approval-outside-limit' | 'token-not-listed';
   level: RiskLevel;
   title: string;
   detail: string;
@@ -163,6 +164,13 @@ export type CallRiskInput = {
    * wallet itself can be confirmed. 'wallet': built by the wallet's own settings screens.
    */
   origin: 'outside' | 'wallet';
+  /**
+   * False when whoever pays the network fee does not pay for this call. It can then be read,
+   * not sent. Absent or true: it is paid for.
+   */
+  paidFor?: boolean;
+  /** True when the token an allowance is about has a spending limit in this wallet. */
+  tokenHasLimit?: boolean;
 };
 
 /** An allowance of this many units or more is treated as unlimited, whatever the balance. */
@@ -225,6 +233,10 @@ export function assessCall(input: CallRiskInput): Risk[] {
       if (remaining > LONG_APPROVAL_LEDGERS) {
         add('approval-long', 'caution', 'This permission stays valid for a long time.', `It ends ${span(remaining)} from now. A permission is safest when it ends soon after it is used.`);
       }
+      if (input.tokenHasLimit) {
+        add('approval-outside-limit', 'caution', 'Your spending limit does not count this permission.',
+          `The limit counts payments this wallet makes itself. What ${spender} takes with this permission is taken by them, so it comes on top of the limit: up to ${what}.`);
+      }
       add('approval', 'caution', `This lets ${spender} take up to ${what} from your wallet.`,
         `Nothing moves now. Until the permission ends, ${remaining > 0 ? span(remaining) + ' from now' : 'which is at once'} (ledger ${facts.validUntilLedger}), ${spender} can take the amount without asking again. Only continue if you know who that is.`);
     }
@@ -234,6 +246,16 @@ export function assessCall(input: CallRiskInput): Risk[] {
     const listed = tokens.some((token) => token.contract === call.contract);
     add('cannot-explain', 'caution', 'The wallet cannot explain this call.',
       `${listed ? 'It is a function of a listed token that the wallet does not read' : `The contract ${truncateMiddle(call.contract)} is not a token on this wallet's list`}: ${describeCall(call)}. Only continue if you know exactly what it does.`);
+  }
+
+  if (summary.kind === 'transfer' && summary.transfer && !summary.transfer.token) {
+    add('token-not-listed', 'caution', 'This sends a token that is not on the wallet\'s list.',
+      `The wallet does not know how the token ${truncateMiddle(summary.transfer.tokenContract)} counts, so the amount is shown in its smallest units: ${summary.transfer.units} to ${truncateMiddle(summary.transfer.to)}. Only continue if you know this token.`);
+  }
+
+  if (input.paidFor === false) {
+    add('not-paid-for', 'block', 'The fee sponsor does not pay for this kind of call.',
+      'A smart wallet cannot pay network fees itself. The sponsor pays for payments and for permissions to spend on the listed tokens, and for nothing else. You can read this call here, but it cannot be sent from this app.');
   }
 
   if (summary.furtherCalls.length > 0) {

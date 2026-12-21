@@ -132,6 +132,8 @@ export function Field(props: {
   placeholder?: string; tall?: boolean; decimal?: boolean; big?: boolean; disabled?: boolean;
   /** Put the cursor here when the field appears. */
   autoFocus?: boolean;
+  /** For text where capital and small letters differ, such as transaction data: the keyboard changes nothing. */
+  exact?: boolean;
 }) {
   return (
     <View>
@@ -140,7 +142,7 @@ export function Field(props: {
         style={[styles.field, props.tall ? styles.fieldTall : null, props.big ? styles.fieldBig : null, props.disabled ? styles.fieldOff : null]}
         value={props.value} onChangeText={props.onChangeText} editable={!props.disabled} autoFocus={props.autoFocus}
         placeholder={props.placeholder} placeholderTextColor={colors.dim} accessibilityLabel={props.label}
-        autoCapitalize={props.decimal ? 'none' : 'characters'} autoCorrect={false} spellCheck={false}
+        autoCapitalize={props.decimal || props.exact ? 'none' : 'characters'} autoCorrect={false} spellCheck={false}
         inputMode={props.decimal ? 'decimal' : 'text'} multiline={props.tall}
       />
     </View>

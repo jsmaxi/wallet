@@ -35,11 +35,14 @@ type Step = 'recipient' | 'amount' | 'payment';
 const feeToken = nativeToken(TESTNET);
 const nowMs = (): number => globalThis.performance.now();
 
-export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void }) {
-  const [step, setStep] = useState<Step>('recipient');
-  const [to, setTo] = useState('');
-  const [amount, setAmount] = useState('');
-  const [token, setToken] = useState<TokenInfo>(feeToken);
+/** A payment that was read out of a pasted transaction. It starts at the review, with nothing taken on trust. */
+export type PastedPayment = { to: string; token: TokenInfo; units: bigint };
+
+export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () => void; pasted?: PastedPayment }) {
+  const [step, setStep] = useState<Step>(pasted ? 'payment' : 'recipient');
+  const [to, setTo] = useState(pasted ? pasted.to : '');
+  const [amount, setAmount] = useState(pasted ? formatUnits(pasted.units, pasted.token.decimals, { group: '' }) : '');
+  const [token, setToken] = useState<TokenInfo>(pasted ? pasted.token : feeToken);
   const [pasteNote, setPasteNote] = useState('');
   const [secretNote, setSecretNote] = useState('');
   const [read, setRead] = useState(false);
@@ -69,7 +72,7 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
   const most = held !== null && limit && limit.left < held ? limit.left : held;
 
   // Start with the first token the wallet holds any of. After that the choice is the person's.
-  const tokenSettled = useRef(false);
+  const tokenSettled = useRef(pasted !== undefined);
   useEffect(() => {
     if (tokenSettled.current || funds.status !== 'ready') return;
     tokenSettled.current = true;
@@ -139,6 +142,17 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
       : { token, to: recipient.address, units: amountCheck.units });
   }
   const onReview = () => review(false);
+
+  // A pasted payment goes straight to the review, once, as soon as the pipeline exists.
+  const pastedStarted = useRef(false);
+  useEffect(() => {
+    if (!pasted || !pipeline || pastedStarted.current) return;
+    pastedStarted.current = true;
+    // What does not pass the checks of the first two steps is shown there, with the reason.
+    if (!recipient.ok) setStep('recipient');
+    else if (!amountCheck.ok) setStep('amount');
+    else review(false);
+  });
 
   function onConfirm() {
     if (!pipeline) return;
@@ -270,6 +284,11 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
     <Screen>
       <Title>{state.phase === 'failed' ? 'Not sent' : 'Review'}</Title>
       {state.phase === 'failed' ? null : <Hint>Step 3 of 3. Check it, then confirm with your passkey.</Hint>}
+      {pasted ? (
+        <Notice>
+          This payment was read out of a pasted transaction. Only the recipient, the token and the amount were taken from it. It is checked here like a payment you typed yourself.
+        </Notice>
+      ) : null}
 
       {state.phase === 'failed' && state.error ? <ErrorNotice error={state.error} /> : null}
 

@@ -21,7 +21,7 @@ export type { AccountPort, Wallet } from './account/index.ts';
 export type { LedgerPort, FaucetPort } from './ledger/index.ts';
 export type { FeePayer, HostCall, Submitted } from './fees/index.ts';
 
-export { decodeSimulation, decodeCall, describeCall, describeValue, describeWalletCall } from './decode/index.ts';
+export { decodeSimulation, decodeCall, describeCall, describeValue, describeWalletCall, sameCall } from './decode/index.ts';
 export type {
   PlainValue, Invocation, AuthRequest, TokenMove, SimulationRecord, TransferFacts, Summary, ApproveFacts, CallSummary,
 } from './decode/index.ts';
@@ -41,6 +41,12 @@ export type {
 
 export { createRuleChanges, describeRequest } from './changes/index.ts';
 export type { RuleRequest, RuleChangePort, ChangeReview, RuleChanges, RuleChangesState, RuleChangesOptions } from './changes/index.ts';
+
+export { readPaste, checkPasted, MAX_PASTE_CHARS } from './intake/index.ts';
+export type { PasteProblem, PasteText, PastedFacts, PastedCheck } from './intake/index.ts';
+
+export { createOutsideCalls, sponsorPaysFor } from './outside/index.ts';
+export type { OutsideCallPort, OutsideIntent, OutsideReview, OutsideCalls, OutsideCallsState, OutsideCallsOptions } from './outside/index.ts';
 
 export { createLimits } from './limits/index.ts';
 export type { Limits, LimitsState, LimitsOptions, TokenLimit } from './limits/index.ts';

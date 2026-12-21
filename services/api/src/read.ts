@@ -87,7 +87,7 @@ function invokeFacts(invoke: LooseInvoke, auth: LooseAuth[]): CallFacts {
   const functionName = invoke.functionName?.toString() ?? '';
   const args = invoke.args ?? [];
   const changesRules = functionName === 'add_context_rule' || functionName === 'remove_context_rule';
-  if (contract === null || (functionName !== 'transfer' && functionName !== 'claim' && !changesRules)) {
+  if (contract === null || (functionName !== 'transfer' && functionName !== 'claim' && functionName !== 'approve' && !changesRules)) {
     return { kind: 'other-call', contract, functionName };
   }
   const first = args[0];
@@ -108,6 +108,9 @@ function invokeFacts(invoke: LooseInvoke, auth: LooseAuth[]): CallFacts {
       policies = read !== null && read.every((address): address is string => address !== null) ? read : null;
     }
     return { kind: 'wallet-rule', wallet: contract, functionName, argCount: args.length, policies, auth: authList };
+  }
+  if (functionName === 'approve') {
+    return { kind: 'approve', token: contract, owner: firstAddress, argCount: args.length, auth: authList };
   }
   if (functionName === 'claim') {
     return { kind: 'claim', token: contract, to: firstAddress, argCount: args.length, auth: authList };

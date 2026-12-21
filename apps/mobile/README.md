@@ -6,6 +6,8 @@ The wallet app: an Expo project with the web target. Right now it can:
 - show the balances of XLM and of JTEST, the project's own test token, and get test funds of both
 - send XLM or JTEST to an account or a smart wallet, with a review built from the network's own preview before the passkey is asked
 - receive, with the address and a QR code
+- set a spending limit per token, which the wallet's own contract enforces
+- take a transaction that was made somewhere else, explain what it would do and warn or stop before the passkey is asked
 - let a fee sponsor service pay the network fees, when the build names one
 
 A build check screen is one link away.
@@ -119,7 +121,7 @@ curl -s -X POST http://localhost:8787/sponsor \
 
 The app now reads the wallet's own rules from the network before every payment. It names the rule each signature is made under, and it knows about a spending limit before the device prompt opens. No screen has changed yet, so these checks make sure that everything still works as before.
 
-35. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 251 passed. The type check prints no error. This is the first type check of this code
+35. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 282 passed. The type check prints no error. This is the first type check of this code
 36. **Send as before.** Repeat checks 11 and 12 with XLM, then check 29 with JTEST. Both payments confirm with one device prompt each. The review may take a moment longer than before
 37. **A browser that has never seen the wallet.** Repeat check 4. The wallet opens
 38. **Close the prompt on purpose.** Repeat check 14. The page says nothing was sent and gets ready again
@@ -140,6 +142,33 @@ With the fee sponsor, the sponsor must run the code of this version. Restart `pn
 46. **Remove the limit.** Press **Remove the XLM limit**. The review says the limit is removed and that the wallet can still be opened by your passkey. Confirm. The page says **Changed** and that the rules are as the review said. The XLM line reads "No limit" again, and a payment of 6 XLM confirms
 47. **Close the prompt on a change.** Start setting a limit again and close the device prompt. The page says the prompt was closed and gets the same change ready again. Press **Cancel**. Settings still shows "No limit"
 
+### Transactions from outside
+
+The first screen has a **Paste a transaction** button. It is for a transaction that another site or tool made and asks this wallet to sign. The wallet takes the one contract call out of it, lets the network preview that call and explains it. A call that a rule stops never reaches the device prompt.
+
+With the fee sponsor, the sponsor must run the code of this version. Restart `pnpm sponsor`, or deploy again on the host, before these checks.
+
+48. **A small permission.** Press **Paste a transaction**, then **A small permission to spend the test token** under "Try an example". The field fills, and the page says it recognised a whole transaction with one contract call, `approve` on the test token. Press **Review**. The review says "A permission to spend": who may take it (an address ending in `AWHF`, which belongs to no one), up to 1 JTEST, until about a day from now. A note says that the sender, sequence number, fee and time limits of the pasted transaction are not used. There is one CAUTION, and **Confirm with passkey** stays off until you tick the box. Confirm. One device prompt, then **Done**
+49. **An unlimited permission.** Press **Paste another** and try **An unlimited permission to spend the test token**. The review shows STOP: "This is an unlimited permission to take funds from your wallet". There is no Confirm button and no device prompt. Under **Details** the signature line says that none was prepared
+50. **A new key for this wallet.** Go back and try **A new key for this wallet**. The review says "A change to this wallet" and shows STOP: "This would change your wallet itself". There is no Confirm button
+51. **A permission under a spending limit.** In Settings set a limit of 5 for JTEST. Try the small permission again. The review now has a second CAUTION: "Your spending limit does not count this permission". Under **Details**, **Signed under** names rule 0, not the limit's rule. Confirm it, then remove the limit in Settings. The JTEST line reads "No limit" right away, with no error message
+52. **Text the wallet does not take.** Type `hello` into the field: the page says it is not transaction data, and **Review** stays off. Paste `web+stellar:pay?destination=GABC&amount=5`: it says to use Send. Paste a secret key of a throwaway test account: the field is emptied and a warning appears
+53. **A transaction that is not a contract call.** Paste this. It is an ordinary payment between accounts. The page says it is a "payment" operation, not a contract call, and **Review** stays off
+
+    ```text
+    AAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQAAAAAAAAAAQAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmJaAAAAAAAAAAAA=
+    ```
+
+54. **A pasted payment.** This needs the Stellar command-line tool, which the test token steps installed in the cloud environment. Put your wallet's address and any recipient address into this command, and paste what it prints
+
+    ```sh
+    echo '{"invoke_contract":{"contract_address":"CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG","function_name":"transfer","args":[{"address":"YOUR_WALLET_ADDRESS"},{"address":"RECIPIENT_ADDRESS"},{"i128":"20000000"}]}}' | stellar xdr encode --type HostFunction --output single-base64
+    ```
+
+    The page says it recognised one contract call, which is a plain payment out of this wallet. Press **Review**. The Send review opens with 2 JTEST and the recipient, and a note that the payment was read out of a pasted transaction. It behaves like any payment: the recipient is checked, and with a JTEST limit of 1 in place it shows the STOP of check 41
+55. **A call the wallet cannot explain.** In the command above replace `transfer` by `burn` and the arguments by `[{"address":"YOUR_WALLET_ADDRESS"},{"i128":"10000000"}]`. Paste the result and press **Review**. The review says "A call the wallet cannot explain" and shows the call as it is. With the test fee account there is a CAUTION and the call can be confirmed, which destroys 1 JTEST. With the fee sponsor there is a STOP, "The fee sponsor does not pay for this kind of call", and no Confirm button
+56. **Close the prompt.** Start the small permission again, tick the box, press Confirm and close the device prompt. The page says the prompt was closed and gets the same call ready again. Press **Cancel**
+
 If a step fails, press **Details** in the message and copy the text.
 
 Good to know:
@@ -147,6 +176,9 @@ Good to know:
 - A passkey belongs to the site address it was made on. A new cloud environment has a new address, so wallets made on the old one do not show up there
 - The public faucet cannot pay a wallet directly. The page makes a throwaway account, lets the faucet fund it and passes 1,000 test XLM on. Its key is not kept
 - Send moves real test XLM or JTEST. Neither has any value
+- Of a pasted transaction only the contract call is used: the contract, the function and its arguments. Its sender, sequence number, fee, time limits, memo and signatures are left behind, and the review says so
+- A permission to spend lets someone else take a token from the wallet later, without asking again. A spending limit does not count it. Give one only to a contract you know, for the exact amount
+- The examples give their permissions to an address that belongs to no one. The small one ends by itself after about a day
 - A spending limit counts the payments of about the last day. It is counted in ledgers of the network, 17,280 of them. Each payment stops counting about a day after it was made
 - A spending limit holds for payments signed through this wallet app. It is not a lock against someone who holds your passkey: that person can remove the limit the same way you set it
 - A limit belongs to the passkey that set it. The wallet of this version has one passkey, so that is the same thing for now

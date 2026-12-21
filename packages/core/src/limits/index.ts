@@ -27,7 +27,11 @@ export type LimitsState = {
 export type Limits = {
   getState(): LimitsState;
   subscribe(listener: () => void): () => void;
-  /** Reads the rules and the limits. Calls made while one is running share its result. */
+  /**
+   * Reads the rules and the limits. A call made while a read is running does not start a second
+   * one beside it: one more read follows the running one, because whoever asked may know of a
+   * change that the running read was too early for. Both calls end when that last read has.
+   */
   refresh(): Promise<void>;
   dispose(): void;
 };
@@ -49,6 +53,7 @@ export function createLimits(options: LimitsOptions): Limits {
   const listeners = new Set<() => void>();
   let disposed = false;
   let running: Promise<void> | null = null;
+  let again = false;
 
   function set(patch: Partial<LimitsState>): void {
     if (disposed) return;
@@ -56,18 +61,29 @@ export function createLimits(options: LimitsOptions): Limits {
     for (const listener of [...listeners]) listener();
   }
 
+  async function readItems(signer: RuleSigner): Promise<TokenLimit[]> {
+    const listed = await rules.list(wallet);
+    return Promise.all(tokens.map(async (token): Promise<TokenLimit> => {
+      const rule = limitRuleFor(listed.rules, token.contract, signer, limitPolicy, listed.latestLedger);
+      if (!rule) return { token, ruleId: null, limit: null };
+      const held = await rules.limit(wallet, rule.id);
+      return { token, ruleId: rule.id, limit: limitStatus(held.data, held.latestLedger) };
+    }));
+  }
+
   async function read(): Promise<void> {
     set({ refreshing: true });
     try {
       const signer = options.signer();
       if (!signer) throw new Error('The key that is signed in could not be told, so its limits cannot be read.');
-      const listed = await rules.list(wallet);
-      const items = await Promise.all(tokens.map(async (token): Promise<TokenLimit> => {
-        const rule = limitRuleFor(listed.rules, token.contract, signer, limitPolicy, listed.latestLedger);
-        if (!rule) return { token, ruleId: null, limit: null };
-        const held = await rules.limit(wallet, rule.id);
-        return { token, ruleId: rule.id, limit: limitStatus(held.data, held.latestLedger) };
-      }));
+      let items: TokenLimit[];
+      try {
+        items = await readItems(signer);
+      } catch {
+        // The rules are read first and each limit after that. A limit that is removed in between
+        // is still on the list and already gone from the policy. So: once more, from the list.
+        items = await readItems(signer);
+      }
       set({ status: 'ready', items, updatedAt: now(), refreshing: false, error: null });
     } catch (error) {
       set({ refreshing: false, error: explainError(error) });
@@ -82,10 +98,17 @@ export function createLimits(options: LimitsOptions): Limits {
     },
     refresh() {
       if (disposed) return Promise.resolve();
-      if (!running) {
-        const current: Promise<void> = read().finally(() => { if (running === current) running = null; });
-        running = current;
+      if (running) {
+        again = true;
+        return running;
       }
+      const current: Promise<void> = (async () => {
+        do {
+          again = false;
+          await read();
+        } while (again && !disposed);
+      })().finally(() => { if (running === current) running = null; });
+      running = current;
       return running;
     },
     dispose() {

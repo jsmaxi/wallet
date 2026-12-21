@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkCall, checkFee, checkWalletCode, createWindowLimiter, listSetting, stroopsSetting } from './rules.ts';
-import type { AuthFacts, CallFacts, ClaimFacts, CreateWalletFacts, SponsorPolicy, TransferFacts, WalletRuleFacts } from './rules.ts';
+import type { ApproveFacts, AuthFacts, CallFacts, ClaimFacts, CreateWalletFacts, SponsorPolicy, TransferFacts, WalletRuleFacts } from './rules.ts';
 
 // Made-up values in the right shapes. None of them exists on any network.
 const WALLET = 'C' + 'A'.repeat(55);
@@ -43,6 +43,9 @@ const addRule = (changes: Partial<WalletRuleFacts> = {}): CallFacts => ({
 });
 const removeRule = (changes: Partial<WalletRuleFacts> = {}): CallFacts => ({
   kind: 'wallet-rule', wallet: WALLET, functionName: 'remove_context_rule', argCount: 1, policies: [], auth: [auth()], ...changes,
+});
+const approve = (changes: Partial<ApproveFacts> = {}): CallFacts => ({
+  kind: 'approve', token: TOKEN, owner: WALLET, argCount: 4, auth: [auth()], ...changes,
 });
 const refusal = (facts: CallFacts): string => {
   const decision = checkCall(facts, policy);
@@ -133,8 +136,25 @@ test('rule changes in another shape, or with a policy that is not approved, are 
   assert.equal(refusal(removeRule({ policies: null })), 'not-covered');
 });
 
+test('a permission to spend a listed token, given by a wallet and approved by it, is paid for', () => {
+  assert.deepEqual(checkCall(approve(), policy), { ok: true });
+  assert.deepEqual(checkCall(approve({ token: TEST_TOKEN }), policy), { ok: true });
+});
+
+test('permissions on other tokens, from non-wallets, in another shape or without the wallet\'s exact approval are refused', () => {
+  assert.equal(refusal(approve({ token: OTHER_TOKEN })), 'token-not-covered');
+  assert.equal(refusal(approve({ owner: null })), 'not-covered');
+  assert.equal(refusal(approve({ argCount: 3 })), 'not-covered');
+  assert.equal(refusal(approve({ auth: [] })), 'authorization-not-accepted');
+  assert.equal(refusal(approve({ auth: [auth({ address: OTHER_WALLET })] })), 'authorization-not-accepted');
+  assert.equal(refusal(approve({ auth: [auth({ credentials: 'source-account', address: null })] })), 'authorization-not-accepted');
+  assert.equal(refusal(approve({ auth: [auth({ coversExactlyTheCall: false })] })), 'authorization-not-accepted');
+  assert.equal(refusal(approve({ auth: [auth({ subInvocations: 1 })] })), 'authorization-not-accepted');
+  assert.equal(refusal(approve({ auth: [auth(), auth()] })), 'authorization-not-accepted');
+});
+
 test('any other call or request kind is refused', () => {
-  assert.equal(refusal({ kind: 'other-call', contract: TOKEN, functionName: 'approve' }), 'not-covered');
+  assert.equal(refusal({ kind: 'other-call', contract: TOKEN, functionName: 'burn' }), 'not-covered');
   assert.equal(refusal({ kind: 'other-call', contract: WALLET, functionName: 'add_signer' }), 'not-covered');
   assert.equal(refusal({ kind: 'other-call', contract: null, functionName: 'x'.repeat(500) }), 'not-covered');
   assert.equal(refusal({ kind: 'unsupported', what: 'upload code' }), 'not-covered');
@@ -170,6 +190,7 @@ test('with nothing approved, nothing is paid for', () => {
   assert.equal(checkCall(create(), empty).ok, false);
   assert.equal(checkCall(create({ deployer: '', verifier: '' }), empty).ok, false);
   assert.equal(checkCall(addRule(), empty).ok, false);
+  assert.equal(checkCall(approve(), empty).ok, false);
   // Removing a rule names no policy. It is stopped by the check of the wallet's code, like every call for a wallet.
   assert.equal(checkWalletCode(CODE, empty).ok, false);
   assert.equal(checkFee(1n, empty).ok, false);

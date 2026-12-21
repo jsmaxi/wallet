@@ -1,8 +1,10 @@
 // App shell: shows the screen that matches the sign-in state held by the engine.
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import type { TokenInfo } from '@jayx/core';
 import { session } from './src/wallet';
 import { BuildCheck } from './src/screens/BuildCheck';
 import { Home } from './src/screens/Home';
+import { Paste } from './src/screens/Paste';
 import { Receive } from './src/screens/Receive';
 import { Send } from './src/screens/Send';
 import { Settings } from './src/screens/Settings';
@@ -15,6 +17,9 @@ export default function App() {
   const [showSend, setShowSend] = useState(false);
   const [showReceive, setShowReceive] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showPaste, setShowPaste] = useState(false);
+  // A pasted transaction that is a plain payment is reviewed by Send, like any other payment.
+  const [pastedPayment, setPastedPayment] = useState<{ to: string; token: TokenInfo; units: bigint } | null>(null);
 
   useEffect(() => { void session.start(); }, []);
 
@@ -28,13 +33,23 @@ export default function App() {
     );
   }
   if (state.status === 'signed-in' && state.wallet) {
+    if (pastedPayment) return <Send wallet={state.wallet} pasted={pastedPayment} onClose={() => setPastedPayment(null)} />;
+    if (showPaste) {
+      return (
+        <Paste
+          wallet={state.wallet} onClose={() => setShowPaste(false)}
+          onPayment={(payment) => { setShowPaste(false); setPastedPayment(payment); }}
+        />
+      );
+    }
     if (showSend) return <Send wallet={state.wallet} onClose={() => setShowSend(false)} />;
     if (showReceive) return <Receive wallet={state.wallet} onClose={() => setShowReceive(false)} />;
     if (showSettings) return <Settings wallet={state.wallet} onClose={() => setShowSettings(false)} />;
     return (
       <Home
         state={state} wallet={state.wallet}
-        onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onSettings={() => setShowSettings(true)}
+        onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onPaste={() => setShowPaste(true)}
+        onSettings={() => setShowSettings(true)}
       />
     );
   }

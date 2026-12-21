@@ -12,8 +12,8 @@ const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { h
 /** How much one request for test funds adds, in whole tokens. */
 const perRequest = (token: TokenInfo): string => formatUnits(BigInt(token.native ? TEST_FUNDS_XLM : TEST_TOKEN_CLAIM), 0);
 
-export function Home({ state, wallet, onSend, onReceive, onSettings }: {
-  state: SessionState; wallet: Wallet; onSend: () => void; onReceive: () => void; onSettings: () => void;
+export function Home({ state, wallet, onSend, onReceive, onPaste, onSettings }: {
+  state: SessionState; wallet: Wallet; onSend: () => void; onReceive: () => void; onPaste: () => void; onSettings: () => void;
 }) {
   const { balances, funds } = useBalances(wallet.address);
 
@@ -50,6 +50,8 @@ export function Home({ state, wallet, onSend, onReceive, onSettings }: {
         </Hint>
         {!empty ? <Button label="Send" kind="primary" disabled={funds.status !== 'ready'} onPress={onSend} /> : null}
         <Button label="Receive" onPress={onReceive} />
+        {/* For a transaction that another site or tool made. It is previewed and explained before anything is signed. */}
+        <Button label="Paste a transaction" onPress={onPaste} />
       </Card>
 
       <Card>

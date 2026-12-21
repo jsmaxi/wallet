@@ -1,15 +1,19 @@
 // Wires the engine to the outside world. Screens import from here.
-import { TESTNET, createBalances, createLimits, createPipeline, createRuleChanges, createSession } from '@jayx/core';
-import type { Balances, FaucetPort, LedgerPort, Limits, Pipeline, RuleChanges, RulesPort } from '@jayx/core';
+import {
+  TESTNET, createBalances, createLimits, createOutsideCalls, createPipeline, createRuleChanges, createSession, sponsorPaysFor,
+} from '@jayx/core';
+import type { Balances, FaucetPort, LedgerPort, Limits, OutsideCalls, Pipeline, RuleChanges, RulesPort } from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
 import { claimCall, readLimit, readRules, sendTestFunds, tokenBalance } from './adapters/stellar';
+import { createOutsideCallPort } from './adapters/outsideCalls';
 import { createRuleChangePort } from './adapters/ruleChanges';
 import { createTransfers } from './adapters/transfers';
 import { SPONSOR_URL } from './config';
 
-export { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM } from './adapters/stellar';
+export { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM, exampleTransaction, readPasted } from './adapters/stellar';
+export type { ExampleKind } from './adapters/stellar';
 
 // Who pays the network fees: the sponsor service when the build names one, otherwise a
 // throwaway test account kept in this browser.
@@ -18,6 +22,7 @@ const kitWallet = createKitWallet(feePayer);
 export const session = createSession(kitWallet.account);
 const transfers = createTransfers(kitWallet.signer);
 const ruleChanges = createRuleChangePort(kitWallet.signer, kitWallet.rules);
+const outsideCalls = createOutsideCallPort(kitWallet.signer);
 
 const ledger: LedgerPort = { balance: (token, owner) => tokenBalance(token.contract, owner) };
 // The wallet's rules are read from the network for every payment, so that the wallet names the
@@ -88,6 +93,22 @@ export function ruleChangesOf(address: string, onChanged?: () => void): RuleChan
     kinds: { webauthnVerifier: TESTNET.webauthnVerifier, ed25519Verifier: TESTNET.ed25519Verifier },
     tokens: TESTNET.tokens,
     onChanged,
+  });
+}
+
+/** Calls that came from outside the wallet: previewed, explained and risk-checked before any prompt. Whoever makes it disposes of it. */
+export function outsideCallsOf(address: string): OutsideCalls {
+  return createOutsideCalls({
+    wallet: address,
+    port: outsideCalls,
+    fees: feePayer,
+    ledger,
+    rules,
+    signer: () => kitWallet.signer.identity(),
+    limitPolicy: TESTNET.spendingLimitPolicy,
+    tokens: TESTNET.tokens,
+    // The sponsor pays for a short list of calls. Knowing that here saves a device prompt for a call it would refuse.
+    paidFor: feePayer.kind === 'sponsor' ? sponsorPaysFor : undefined,
   });
 }
 

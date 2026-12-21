@@ -57,6 +57,16 @@ export type CreateWalletFacts = {
   auth: AuthFacts[];
 };
 
+/** A wallet allowing someone to take a token from it: `approve(owner, spender, amount, end)`. */
+export type ApproveFacts = {
+  kind: 'approve';
+  token: string;
+  /** The wallet that gives the permission. Null when the first argument is not a contract address. */
+  owner: string | null;
+  argCount: number;
+  auth: AuthFacts[];
+};
+
 /** A wallet adding or removing one of its own rules, for example a spending limit. */
 export type WalletRuleFacts = {
   kind: 'wallet-rule';
@@ -74,6 +84,7 @@ export type CallFacts =
   | ClaimFacts
   | CreateWalletFacts
   | WalletRuleFacts
+  | ApproveFacts
   | { kind: 'other-call'; contract: string | null; functionName: string }
   | { kind: 'unsupported'; what: string };
 
@@ -166,6 +177,14 @@ export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
     if (facts.policies !== 0) return no('not-covered', 'A new wallet with extra rules attached is not paid for.');
     return authIsExact(facts.auth, facts.deployer);
   }
+  if (facts.kind === 'approve') {
+    // Whether the permission is wise is for the wallet's own review to judge. The sponsor only
+    // makes sure that it pays for what a wallet of this app asked for, and for nothing beside it.
+    if (facts.argCount !== 4) return no('not-covered', 'This is not a plain permission to spend a token.');
+    if (facts.owner === null) return no('not-covered', 'Only permissions given by a smart wallet are paid for.');
+    if (!policy.tokens.includes(facts.token)) return no('token-not-covered', 'Permissions on this token are not paid for.');
+    return authIsExact(facts.auth, facts.owner);
+  }
   if (facts.kind === 'wallet-rule') {
     // A wallet changes its own rules by calling itself, and approves exactly that call. The
     // wallet's code decides whether the approval is good enough. That code is checked after this.
@@ -185,7 +204,7 @@ export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
 }
 
 /**
- * The wallet a transfer comes from, a claim goes to, or whose rules change must run approved wallet code.
+ * The wallet a transfer or a permission comes from, a claim goes to, or whose rules change must run approved wallet code.
  * `code` is what the network holds for it.
  */
 export function checkWalletCode(code: string | null, policy: SponsorPolicy): Decision {

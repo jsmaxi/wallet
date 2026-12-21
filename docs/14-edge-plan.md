@@ -1,6 +1,6 @@
 # 14 — Edge plan (work-order step 3)
 
-Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slices 10 (engine) and 11 (spending limit) are done: the user ran all 47 checks of the app README on 2026-12-21 and reported them as passed (section "Progress"). Slice 12 is planned (section "Slice 12 plan") and waits for four choices.**
+Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slices 10 (engine) and 11 (spending limit) are done: the user ran all 47 checks of the app README on 2026-12-21 and reported them as passed (section "Progress"). Slice 12 (transactions from outside) was written on 2026-12-21 after the user chose all four recommended options, and passed in the test page on the real test network. The user's own run (checks 48 to 56) is pending.**
 
 - Scope source: "Should" in `09-hackathon-plan.md`: transactions from outside with risk flags, a spending limit, a second way in with a lock-out guard
 - Not in this step: the wallet sheet, brand, About (step 4); approvals list, contacts, price (Stretch)
@@ -215,7 +215,7 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
 | 9 | **Spike, no screens. Done 2026-12-21** | On testnet from the test page: a limit rule set through `signAdmin` and the fee payer, a payment over it refused with #3221, the engine naming the rule, a recovery-code rule added, a rule change signed by the code with our own routine, a passkey made outside wallet creation signing in, the address-in-user-ID idea. Fees measured. Every "unverified" below is settled here | nothing |
 | 10 | **Engine: rules, guard, one-call pipeline. Done 2026-12-21** | `rules`, wider `decode` and `risk`, the pipeline for any call, the creation search fixed. Payments keep working unchanged (all 34 checks) | 9 |
 | 11 | **Spending limit (L1). Done 2026-12-21** | Settings: set and remove a daily limit per token. Send shows what is left. Over the limit is refused by the contract and explained. Sponsor pays for the two rule functions | 10 |
-| 12 | **Transactions from outside** | Paste screen, examples, risk table, STOP cases. Sponsor pays for `approve` on listed tokens | 10 |
+| 12 | **Transactions from outside. Written 2026-12-21, the user's checks pending** | Paste screen, examples, risk table, STOP cases. Sponsor pays for `approve` on listed tokens | 10 |
 | 13 | **Recovery code and guard** | Add a code, recover with it on a clean browser, put the new passkey on the limit rules, remove a lost passkey. Guard checks on every path | 10, 11 for the sponsor rules |
 | 14 | **If time is left** | A second passkey (R2), then "Lock the limit" (L2) | 13 |
 
@@ -306,7 +306,7 @@ Written 2026-12-21 after slice 10. **The owner chose all four recommended option
 
 ## Slice 12 plan: transactions from outside
 
-Written 2026-12-21 after slice 11. Not started. Needs the four choices at the end. Design: section A.
+Written 2026-12-21 after slice 11. **Built the same day: the user chose 1A, 2A, 3A and 4A ("Build as recommended"). Results in section "Progress".** Design: section A.
 
 ### Done when
 
@@ -391,8 +391,8 @@ Written 2026-12-21 after slice 11. Not started. Needs the four choices at the en
 
 ### Risks
 
-- Telling an envelope from a bare call depends on how strict the SDK's reader is **(unverified)**. If it is lenient, the paste screen asks which of the two it is
-- A token refuses an allowance that ends too far ahead. The "long-lasting permission" caution can then only be shown up to that bound **(unverified)**
+- ~~Telling an envelope from a bare call depends on how strict the SDK's reader is~~ → it is strict (section "Progress", slice 12). No question to the person is needed
+- ~~A token refuses an allowance that ends too far ahead~~ → the bound is about 180 days on both tokens, so the "long-lasting permission" caution (more than 30 days) can be reached
 - The preview shows token movements only for standard transfer events. A contract that moves value another way is "cannot be explained", never "safe"
 - An allowance is outside the spending limit by design of the limit (it counts the wallet's own transfers). The app can say so (choice 4), it cannot change it
 - ~~Slices 10 and 11 are not type-checked yet~~ → their checks passed on 2026-12-21
@@ -415,6 +415,42 @@ Written 2026-12-21 after slice 11. Not started. Needs the four choices at the en
 ## Progress
 
 - **Slice 9 — done 2026-12-21.** Results above
+- **Slice 12 — written 2026-12-21, passed in the test page on the real test network. The user's run (checks 48 to 56 of `apps/mobile/README.md`, the type check, a new deploy of the sponsor) is pending.**
+  - Choices taken by the user: 1A, 2A, 3A, 4A
+  - The open points of the plan, proven first
+    - **The SDK's reader is strict.** A whole transaction reads only as a transaction, a bare call only as a call, and data with bytes left over is refused. So the three forms cannot be mistaken for one another. A bare call may come as a whole host function or as just contract, function and arguments: both are taken
+    - **How far ahead a permission may end:** up to 3,110,400 ledgers after the latest one (about 180 days), on XLM and on JTEST alike. Beyond that, and for an end in the past, the preview fails (JTEST error 102, XLM error 9). The largest possible amount previews without error, so the unlimited case must be stopped by the wallet, not by the token
+    - What the network reserves for an `approve`: about 0.10 XLM for a day, 0.16 for 30 days, 0.49 for the longest. All under the sponsor's 0.5 XLM
+    - An `approve` built from raw call data, signed under rule 0 and sent: confirmed, and the token's `allowance` reads the amount back
+  - Engine
+    - `intake`: what was pasted (secret key, link, data, none of these) and, from plain facts, whether the wallet takes it. Refused with a sentence each: not base64, too long, unreadable data, a fee-bump wrapper, no operation, more than one, a contract upload or creation, an operation that is not a contract call, a `pay` link, another kind of link, a link without data, a link for another network or naming none, a link that wants fields replaced. Text shaped like a secret key is refused even with a letter wrong, because it is also valid base64
+    - `outside`: the flow for a call from outside. The preview must be of the very call that was pasted. Decode and risk rules run first, and **a signature is prepared only when nothing blocks**. A plain payment of a listed token out of this wallet is not taken here: the screen hands it to the payment review (choice 1A)
+    - `risk`: three more findings. "The fee sponsor does not pay for this kind of call" (STOP, choice 3A), "Your spending limit does not count this permission" (caution, choice 4A), and a caution for a transfer of a token that is not on the list
+    - `errors`: "not a transaction the wallet can take"
+    - `limits` (found on the way, see below): a read that fails is made once more from the list, and a refresh asked for during a read is followed by one more read
+    - 282 unit tests pass (251 before): intake 12, outside 15, limits 2, sponsor rules 2
+  - App
+    - Adapter: pasted data is read with the SDK in one place, into plain facts. Of the paste only contract, function and arguments are used. The call is rebuilt and previewed like a payment
+    - Paste screen behind a **Paste a transaction** button on Home (choice 2A): field, paste from the clipboard, what was recognised, the refusal sentence, three examples built for the open wallet (a small permission, an unlimited one, a new key for the wallet). The review shows what the call does, what of the paste was left behind, the findings, and under Details the call, the approvals, funds that leave, the rule and the fee
+    - Send takes a pasted payment and starts at its review, with a note that it was pasted. A payment that fails the first checks (the wallet's own address, more than the balance) lands on the step that explains it
+    - No dependency added
+  - Fee sponsor: pays for `approve` on a listed token, four arguments, given by a wallet with the approved code and approved once by that wallet for exactly the call. The status lists it. **The host needs a new deploy**
+  - Run in the test page, simulated passkey, real test network, with the test fee account and with the sponsor
+    - Small permission: review as planned, Confirm off until the box is ticked, one prompt, confirmed. A closed prompt gets the call ready again and keeps the tick. Through the sponsor: paid and confirmed
+    - Unlimited permission: STOP, no Confirm, no prompt, no signature prepared. A new key for the wallet: STOP, no prompt, with both fee payers
+    - With a JTEST limit of 5: the extra caution appears, the permission is signed under rule 0 and confirmed. A pasted JTEST payment of 6: the Send review shows the over-limit STOP. A pasted payment of 1.5 XLM to a new account: the "opens the account" caution, one prompt, confirmed
+    - A link with a callback address: taken, and the review says the address is never used. A link without a network: refused. A bare call: taken. An ordinary payment between accounts and a two-operation transaction: refused with their sentences
+    - A `burn` on the test token: caution "cannot explain" with the test fee account, STOP "the sponsor does not pay" with the sponsor
+    - Asked directly, the sponsor refuses: `burn` (not covered), no approval, an approval for another amount, an approval that covers a further call (authorization not accepted), another contract (token not covered), three arguments, a permission given by an account (not covered), one given by a contract that is not a wallet (wallet code not covered). An exact but unsigned approval fails in the preview and costs nothing
+    - 375 px wide: no sideways scrolling on the Paste screen or the review
+  - Found on the way, in code from slice 11, fixed
+    - After a limit was removed, Settings could show "Something went wrong" above the old limit until "Read again". The list of rules still named the rule while the policy had already dropped its figures, and the refresh that came after the check shared the failed read. Both are fixed in `limits`, and removing a limit now shows "No limit" at once
+  - Not covered
+    - Not type-checked, as before
+    - The examples leave a permission of 1 JTEST for an address nobody holds, for about a day each time one is confirmed
+    - The review of an unlimited permission prints the full number. Correct, but long
+    - A pasted `claim` is stopped with the sponsor although the sponsor itself would pay it: the app's copy of the list is shorter on purpose
+    - A memo, time limits or a sender in the pasted transaction are left behind and said so, never applied. A site that depends on them gets a transaction it did not expect
 - **Slice 11 — done 2026-12-21.** Written and checked in the test page on the real test network, with the test fee account and with the sponsor. The user then ran checks 39 to 47 of `apps/mobile/README.md` and reported them as passed, with no failing step named
   - The three open points of the plan, proven first
     - The library's signature for wallet changes (`signAdmin`) goes through the same held prompt: one prompt, three network reads before it, none after it. No extra code was needed
