@@ -149,7 +149,7 @@ Parity features (swap, discover, earn) are needed but are not the reason someone
 2. **Name and permanent domain** — the passkey rpId is fixed forever once the first passkey exists. Name/trademark/domain availability for "JAYX" has **not** been checked (not searched, to keep the name private) — owner to check or approve a search
 3. **Backend host** — recommended: Cloudflare Workers (stateless, no user database)
 4. **Compatibility rail** — companion classic address per smart wallet (recommended to prototype) vs third-party relay vs muxed-only
-5. **Wallet sheet meaning** — assumed: the whole wallet is a dockable sheet over a canvas (home / dapp browser), dock edge + density in settings. Confirm, or is it meant as an embeddable widget for other sites?
+5. **Wallet sheet meaning** — assumed: the whole wallet is a dockable sheet over a canvas (home / dapp browser), dock edge + density in settings. Confirm, or is it meant as an embeddable widget for other sites? → **decided 2026-12-21: a dockable surface of this app** (choice 1 of `15-shell-plan.md`), not a widget for other sites
 6. **Sustainability** — sponsorship budget ceiling, and whether swap partner fees are acceptable (legal review needed, especially EU)
 7. **Stratum** — is reuse meant as interop (Refractor / SEP-7 links, recommended) or embedding its code?
 8. **Indexer** — vendor Portfolio API (fast, paid) vs self-hosted SDF `wallet-backend` (free, heavier ops)

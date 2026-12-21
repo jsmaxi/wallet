@@ -4,6 +4,7 @@
 import { useMemo } from 'react';
 import { Image } from 'react-native';
 import { encodeQr, qrSvg } from '@jayx/core';
+import { colors, radius, space } from './theme';
 
 /** Black on white whatever the app's colours are: scanners expect a dark code on a light ground. */
 export function QrCode({ text, label, maxSize = 296 }: { text: string; label: string; maxSize?: number }) {
@@ -13,7 +14,7 @@ export function QrCode({ text, label, maxSize = 296 }: { text: string; label: st
   return (
     <Image
       source={{ uri }} accessibilityLabel={label} resizeMode="contain"
-      style={{ width: '100%', maxWidth: maxSize, aspectRatio: 1, alignSelf: 'center', borderRadius: 12, marginTop: 4, backgroundColor: '#FFFFFF' }}
+      style={{ width: '100%', maxWidth: maxSize, aspectRatio: 1, alignSelf: 'center', borderRadius: radius.l, marginTop: space.xs, backgroundColor: colors.white }}
     />
   );
 }

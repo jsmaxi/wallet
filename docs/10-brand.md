@@ -55,13 +55,43 @@ Honest limits:
 
 - Cardinal and Jay are tuned to the **same lightness** so neither bird dominates. Consequence: they cannot be told apart without colour (1.06 : 1 against each other) → **never use red vs blue alone to carry meaning in the UI** (e.g. sent vs received); add an icon, sign or label
 - Plain Cardinal / Jay on Ink is only 3.5–3.7 : 1 → on dark surfaces always use the on-dark tints
-- Still to define: success / warning / danger colours. Danger must not be Cardinal (brand red ≠ error red) — pick when the UI is designed
+- ~~Still to define: success / warning / danger colours~~ → defined 2026-12-21, see "Colours in the app"
+
+### Colours in the app
+
+Set in step 4 (`15-shell-plan.md`), kept in `apps/mobile/src/theme.ts`. The app is dark throughout. Ratios computed with the WCAG formula.
+
+| Name | Hex | Use | Contrast |
+|---|---|---|---|
+| ink | `#0B1426` | Page ground | — |
+| card | `#111D36` | Cards, the wallet panel | — |
+| raised | `#16233F` | Chosen option | — |
+| line | `#22314F` | Card outline, plain button | white on it 13.0 : 1 |
+| edge | `#5A6F99` | Outline of fields, choices, quiet buttons | 3.6 : 1 on ink, 3.3 : 1 on card |
+| text | `#F3F5F9` (Mist) | Main text | 16.8 : 1 on ink, 15.4 : 1 on card |
+| soft | `#B9C3D6` | Body text | 9.5 : 1 on card |
+| faint | `#9AA7BD` | Hints, labels | 6.9 : 1 on card |
+| dim | `#7E8BA3` | Footer, field examples | 5.3 : 1 on ink, 4.9 : 1 on card |
+| action | `#1F64E5` (Jay) | The main button | white on it 5.2 : 1 |
+| link | `#8FB4FF` | Text that can be pressed, focus ring | 8.1 : 1 on card, 5.9 : 1 or more on every notice ground |
+
+| Meaning | Ground | Outline | Mark | Contrast |
+|---|---|---|---|---|
+| done | `#123D2A` | `#1F6B49` | `#5FE0A2` | mark on ground 7.3 : 1, body text on ground 6.9 : 1 |
+| info | `#16233F` | `#33466B` | `#8FB4FF` | body text on ground 8.8 : 1 |
+| caution | `#3D3012` | `#7A5F1E` | `#FFD479` | mark on ground 9.2 : 1, body text on ground 7.3 : 1 |
+| stop | `#3A1620` | `#7A2A3A` | `#FF8A98` | mark on ground 7.1 : 1, body text on ground 9.0 : 1 |
+
+- **The main button is Jay blue. Cardinal appears in the logo only** (decided 2026-12-21), so that red in the wallet means one thing: stop. The table above lists Cardinal as "primary action": that holds for print and the site, not for the app
+- Stop is a red of its own, not Cardinal. Every meaning is also said by a word and a sign (STOP ✖, CAUTION ⚠, NOTE ℹ, ✓), never by colour alone
+- Outlines of fields were `#33466B` (1.95 : 1 on ink) before and are `edge` now, to reach 3 : 1
 
 ## Type
 
 - **Space Grotesk** (500, 700) — display, headings, large amounts
 - **Inter** (400, 500, 600) — text, labels, numbers; tabular figures for amounts
-- Both are open-licensed (SIL OFL) *(general knowledge — confirm the licence file when the fonts are added to the app)*
+- Both are open-licensed (SIL OFL 1.1; licence texts read 2026-12-21 in the font packages named in `15-shell-plan.md`, "Fonts")
+- In the app the two families are named first in the type stacks and the device's own face follows. **The font files are not in the repository yet**, so the device's face shows for now
 - The wordmark does not depend on either font
 
 ## Files in `brand/`

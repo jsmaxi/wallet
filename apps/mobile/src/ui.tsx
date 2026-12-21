@@ -1,24 +1,50 @@
-// Shared building blocks for the screens. Deliberately plain: brand styling comes in a later step.
+// Shared building blocks for the screens. Their look comes from theme.ts and the brand drawings.
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import type { ExplainedError, Risk } from '@jayx/core';
+import { LOGO_HORIZONTAL, LOGO_STACKED, drawingUri } from './brand';
+import { TARGET, colors, figures, fonts, radius, safe, sizes, space, tones, weights } from './theme';
 
-export const colors = {
-  ink: '#0B1426', card: '#111D36', line: '#22314F', field: '#33466B',
-  text: '#F3F5F9', soft: '#B9C3D6', faint: '#9AA7BD', dim: '#7E8BA3',
-  primary: '#1F64E5', good: '#5FE0A2', bad: '#FF8A98', note: '#FFD479',
-};
+/** Said in full on every screen. The long form is on the About screen. */
+export const SHORT_DISCLAIMER = 'Test build. Not audited, use at your own risk. Not associated with the Stellar Development Foundation (SDF).';
 
-export function Screen({ children }: { children: ReactNode }) {
+// The logo is never shown below 24 px high (docs/10-brand.md).
+const LOGO_HEIGHT = 26;
+const HERO_HEIGHT = 132;
+const logoUri = drawingUri(LOGO_HORIZONTAL);
+const heroUri = drawingUri(LOGO_STACKED);
+
+type Edge = 'top' | 'right' | 'bottom' | 'left';
+const EDGE_SPACE: Record<Edge, number> = { top: space.xl, right: space.xl, bottom: 48, left: space.xl };
+
+function roomAt(edge: Edge, size: number): ViewStyle {
+  const room = safe(edge, EDGE_SPACE[edge] + size);
+  if (edge === 'top') return { paddingTop: room };
+  if (edge === 'bottom') return { paddingBottom: room };
+  return edge === 'left' ? { paddingLeft: room } : { paddingRight: room };
+}
+
+/**
+ * The frame of every screen: the logo and the test network marker on top, the short disclaimer at the
+ * end, and content kept clear of a notch, rounded corners and the home bar.
+ * `hero` shows the large logo, for the first screen a visitor sees.
+ */
+export function Screen({ children, hero = false, clear }: {
+  children: ReactNode; hero?: boolean;
+  /** Room to leave at one edge for something that sits over the screen there, such as the closed wallet panel. */
+  clear?: { edge: Edge; size: number };
+}) {
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.page} contentContainerStyle={clear ? [styles.content, roomAt(clear.edge, clear.size)] : styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.topLine}>
-        <Text style={styles.kicker}>JAYX WALLET</Text>
+        {hero ? <View /> : <Image source={{ uri: logoUri }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.logo} />}
         <Text style={styles.marker} accessibilityLabel="Test network">TESTNET</Text>
       </View>
+      {hero ? <Image source={{ uri: heroUri }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.hero} /> : null}
       {children}
-      <Text style={styles.foot}>Test build. Not audited, use at your own risk. Not associated with the Stellar Development Foundation (SDF).</Text>
+      <Text style={styles.foot}>{SHORT_DISCLAIMER}</Text>
     </ScrollView>
   );
 }
@@ -56,7 +82,7 @@ export function Button({ label, onPress, kind = 'secondary', disabled = false, b
       accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off} onPress={onPress}
       style={[styles.button, kind === 'primary' && styles.buttonPrimary, kind === 'quiet' && styles.buttonQuiet, off && styles.buttonOff]}
     >
-      {busy ? <ActivityIndicator color="#FFFFFF" style={styles.spinner} /> : null}
+      {busy ? <ActivityIndicator color={colors.white} style={styles.spinner} /> : null}
       <Text style={[styles.buttonText, kind === 'quiet' && styles.buttonQuietText]}>{label}</Text>
     </Pressable>
   );
@@ -184,7 +210,7 @@ export function Problem({ children }: { children: ReactNode }) {
 export function Check({ label, checked, onChange, disabled = false }: { label: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean }) {
   return (
     <Pressable
-      accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} disabled={disabled}
+      accessibilityRole="checkbox" accessibilityState={{ checked, disabled }} aria-checked={checked} disabled={disabled}
       onPress={() => onChange(!checked)} style={[styles.check, disabled && styles.buttonOff]}
     >
       <View style={[styles.checkBox, checked && styles.checkBoxOn]}>
@@ -242,69 +268,75 @@ export function ErrorNotice({ error, onDismiss }: { error: ExplainedError; onDis
   );
 }
 
-const mono = Platform.OS === 'web' ? 'monospace' : undefined;
+const body = { fontFamily: fonts.text };
+const display = { fontFamily: fonts.display };
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.ink },
-  content: { padding: 20, paddingBottom: 48, width: '100%', maxWidth: 560, alignSelf: 'center' },
-  topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { color: colors.faint, fontSize: 12, fontWeight: '600', letterSpacing: 1.2 },
-  marker: { color: colors.note, backgroundColor: '#4A3A12', fontSize: 11, fontWeight: '700', letterSpacing: 1, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6, overflow: 'hidden' },
-  h1: { color: colors.text, fontSize: 28, fontWeight: '700', marginTop: 12 },
-  h2: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  body: { color: colors.soft, fontSize: 15, lineHeight: 22, marginTop: 8 },
-  hint: { color: colors.faint, fontSize: 13, lineHeight: 19, marginTop: 8 },
-  mono: { color: colors.soft, fontSize: 13, lineHeight: 20, marginTop: 8, fontFamily: mono },
-  card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: 14, padding: 16, marginTop: 16 },
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.line, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 18, marginTop: 12, minHeight: 48 },
-  buttonPrimary: { backgroundColor: colors.primary },
-  buttonQuiet: { backgroundColor: 'transparent', borderColor: colors.field, borderWidth: 1 },
+  content: {
+    width: '100%', maxWidth: 560, alignSelf: 'center',
+    paddingTop: safe('top', EDGE_SPACE.top), paddingBottom: safe('bottom', EDGE_SPACE.bottom), paddingLeft: safe('left', EDGE_SPACE.left), paddingRight: safe('right', EDGE_SPACE.right),
+  },
+  topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
+  logo: { width: Math.round(LOGO_HEIGHT * LOGO_HORIZONTAL.ratio), height: LOGO_HEIGHT },
+  hero: { width: Math.round(HERO_HEIGHT * LOGO_STACKED.ratio), height: HERO_HEIGHT, alignSelf: 'center', marginTop: space.l, marginBottom: space.s },
+  marker: { ...body, color: tones.caution.mark, backgroundColor: tones.caution.ground, fontSize: sizes.tiny, fontWeight: weights.bold, letterSpacing: 1, paddingVertical: 3, paddingHorizontal: space.s, borderRadius: radius.s, overflow: 'hidden' },
+  h1: { ...display, color: colors.text, fontSize: sizes.title, fontWeight: weights.bold, letterSpacing: -0.3, marginTop: space.m },
+  h2: { ...body, color: colors.text, fontSize: sizes.heading, fontWeight: weights.bold },
+  body: { ...body, color: colors.soft, fontSize: sizes.body, lineHeight: 22, marginTop: space.s },
+  hint: { ...body, color: colors.faint, fontSize: sizes.hint, lineHeight: 19, marginTop: space.s },
+  mono: { color: colors.soft, fontSize: sizes.hint, lineHeight: 20, marginTop: space.s, fontFamily: fonts.mono },
+  card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.line, borderRadius: radius.l, paddingVertical: 14, paddingHorizontal: 18, marginTop: space.m, minHeight: 48 },
+  buttonPrimary: { backgroundColor: colors.action },
+  buttonQuiet: { backgroundColor: 'transparent', borderColor: colors.edge, borderWidth: 1 },
   buttonOff: { opacity: 0.5 },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  buttonText: { ...body, color: colors.white, fontSize: sizes.input, fontWeight: weights.strong },
   buttonQuietText: { color: colors.soft },
   spinner: { marginRight: 10 },
-  progress: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
-  progressText: { color: colors.soft, fontSize: 14, lineHeight: 20, flex: 1 },
-  notice: { borderRadius: 12, borderWidth: 1, padding: 14, marginTop: 16 },
-  noticeWarn: { backgroundColor: '#3D3012', borderColor: '#7A5F1E' },
-  riskWord: { color: colors.text, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 4 },
-  fieldLabel: { color: colors.soft, fontSize: 13, fontWeight: '600', marginTop: 14 },
-  field: { color: colors.text, backgroundColor: colors.ink, borderColor: colors.field, borderWidth: 1, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 12, marginTop: 6, fontSize: 16, minHeight: 48 },
+  progress: { flexDirection: 'row', alignItems: 'center', marginTop: space.m },
+  progressText: { ...body, color: colors.soft, fontSize: sizes.label, lineHeight: 20, flex: 1 },
+  notice: { borderRadius: radius.l, borderWidth: 1, padding: 14, marginTop: space.l },
+  noticeGood: { backgroundColor: tones.done.ground, borderColor: tones.done.edge },
+  noticeCalm: { backgroundColor: tones.info.ground, borderColor: tones.info.edge },
+  noticeWarn: { backgroundColor: tones.caution.ground, borderColor: tones.caution.edge },
+  noticeBad: { backgroundColor: tones.stop.ground, borderColor: tones.stop.edge },
+  noticeTitle: { ...body, color: colors.text, fontSize: sizes.body, fontWeight: weights.bold },
+  noticeAction: { ...body, color: colors.soft, fontSize: sizes.label, lineHeight: 20, marginTop: space.xs },
+  noticeRow: { flexDirection: 'row', marginTop: space.xs },
+  noticeDetail: { color: colors.soft, fontSize: sizes.small, lineHeight: 17, marginTop: space.xs, fontFamily: fonts.mono },
+  riskWord: { ...body, color: colors.text, fontSize: sizes.small, fontWeight: weights.bold, letterSpacing: 1, marginBottom: space.xs },
+  fieldLabel: { ...body, color: colors.soft, fontSize: sizes.hint, fontWeight: weights.strong, marginTop: 14 },
+  field: { ...body, color: colors.text, backgroundColor: colors.ink, borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: space.m, paddingHorizontal: space.m, marginTop: 6, fontSize: sizes.input, minHeight: 48 },
   fieldTall: { minHeight: 96 },
-  groups: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
-  group: { width: '25%', minWidth: 72, paddingVertical: 8, paddingRight: 8 },
-  groupNumber: { color: colors.dim, fontSize: 11, lineHeight: 14 },
-  groupText: { color: colors.text, fontSize: 18, lineHeight: 24, fontFamily: mono, fontWeight: '700', letterSpacing: 1 },
-  fieldBig: { fontSize: 28, fontWeight: '700', paddingVertical: 14 },
+  fieldBig: { ...display, ...figures, fontSize: sizes.title, fontWeight: weights.bold, paddingVertical: 14 },
   fieldOff: { opacity: 0.6 },
-  problem: { color: colors.bad, fontSize: 14, lineHeight: 20, marginTop: 8 },
-  check: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginTop: 12 },
-  checkBox: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: colors.soft, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  checkBoxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  checkMark: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', lineHeight: 20 },
-  checkLabel: { color: colors.text, fontSize: 15, lineHeight: 21, flex: 1 },
-  row: { marginTop: 12 },
-  rowLabel: { color: colors.faint, fontSize: 12, fontWeight: '600', letterSpacing: 0.6 },
-  rowValue: { color: colors.text, fontSize: 16, marginTop: 2 },
-  noticeGood: { backgroundColor: '#123D2A', borderColor: '#1F6B49' },
-  amount: { color: colors.text, fontSize: 40, fontWeight: '700', marginTop: 8, letterSpacing: -0.5 },
-  amountUnit: { color: colors.faint, fontSize: 20, fontWeight: '600', letterSpacing: 0 },
-  amountSmall: { fontSize: 26, marginTop: 4 },
-  amountUnitSmall: { fontSize: 16 },
-  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6, marginRight: -8 },
-  choice: { flexGrow: 1, flexBasis: 140, minHeight: 48, justifyContent: 'center', borderColor: colors.field, borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, marginRight: 8, marginBottom: 8 },
-  choiceOn: { borderColor: '#8FB4FF', borderWidth: 2, backgroundColor: '#16233F', paddingVertical: 9, paddingHorizontal: 11 },
-  choiceText: { color: colors.soft, fontSize: 16, fontWeight: '600' },
+  groups: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.s },
+  group: { width: '25%', minWidth: 72, paddingVertical: space.s, paddingRight: space.s },
+  groupNumber: { ...body, color: colors.dim, fontSize: sizes.tiny, lineHeight: 14 },
+  groupText: { color: colors.text, fontSize: sizes.group, lineHeight: 24, fontFamily: fonts.mono, fontWeight: weights.bold, letterSpacing: 1 },
+  problem: { ...body, color: tones.stop.mark, fontSize: sizes.label, lineHeight: 20, marginTop: space.s },
+  check: { flexDirection: 'row', alignItems: 'center', minHeight: 48, marginTop: space.m },
+  checkBox: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: colors.soft, alignItems: 'center', justifyContent: 'center', marginRight: space.m },
+  checkBoxOn: { backgroundColor: colors.action, borderColor: colors.action },
+  checkMark: { color: colors.white, fontSize: sizes.input, fontWeight: weights.bold, lineHeight: 20 },
+  checkLabel: { ...body, color: colors.text, fontSize: sizes.body, lineHeight: 21, flex: 1 },
+  row: { marginTop: space.m },
+  rowLabel: { ...body, color: colors.faint, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.6 },
+  rowValue: { ...body, ...figures, color: colors.text, fontSize: sizes.input, marginTop: 2 },
+  amount: { ...display, ...figures, color: colors.text, fontSize: sizes.amount, fontWeight: weights.bold, marginTop: space.s, letterSpacing: -0.5 },
+  amountUnit: { ...body, color: colors.faint, fontSize: sizes.unit, fontWeight: weights.strong, letterSpacing: 0 },
+  amountSmall: { fontSize: sizes.second, marginTop: space.xs },
+  amountUnitSmall: { fontSize: sizes.input },
+  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6, marginRight: -space.s },
+  choice: { flexGrow: 1, flexBasis: 140, minHeight: 48, justifyContent: 'center', borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: 10, paddingHorizontal: space.m, marginRight: space.s, marginBottom: space.s },
+  choiceOn: { borderColor: colors.link, borderWidth: 2, backgroundColor: colors.raised, paddingVertical: 9, paddingHorizontal: 11 },
+  choiceText: { ...body, color: colors.soft, fontSize: sizes.input, fontWeight: weights.strong },
   choiceTextOn: { color: colors.text },
-  choiceNote: { color: colors.faint, fontSize: 13, marginTop: 2 },
-  placeholder: { height: 44, width: '60%', borderRadius: 10, backgroundColor: colors.line, marginTop: 12 },
-  noticeCalm: { backgroundColor: '#16233F', borderColor: colors.field },
-  noticeBad: { backgroundColor: '#3A1620', borderColor: '#7A2A3A' },
-  noticeTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  noticeAction: { color: colors.soft, fontSize: 14, lineHeight: 20, marginTop: 4 },
-  noticeRow: { flexDirection: 'row', marginTop: 4 },
-  noticeDetail: { color: colors.soft, fontSize: 12, lineHeight: 17, marginTop: 4, fontFamily: mono },
-  link: { minHeight: 44, justifyContent: 'center', marginRight: 20 },
-  linkText: { color: '#8FB4FF', fontSize: 14, fontWeight: '600' },
-  foot: { color: colors.dim, fontSize: 12, lineHeight: 17, marginTop: 20 },
+  choiceNote: { ...body, color: colors.faint, fontSize: sizes.hint, marginTop: 2 },
+  placeholder: { height: 44, width: '60%', borderRadius: radius.m, backgroundColor: colors.line, marginTop: space.m },
+  // As wide as its words, not as wide as the card: a press beside it does nothing.
+  link: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignSelf: 'flex-start', marginRight: space.xl },
+  linkText: { ...body, color: colors.link, fontSize: sizes.label, fontWeight: weights.strong },
+  foot: { ...body, color: colors.dim, fontSize: sizes.small, lineHeight: 17, marginTop: space.xl },
 });

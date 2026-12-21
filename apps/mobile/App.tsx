@@ -11,6 +11,10 @@ import { Send } from './src/screens/Send';
 import { Settings } from './src/screens/Settings';
 import { Welcome } from './src/screens/Welcome';
 import { Progress, Screen, Title } from './src/ui';
+import { setPageHead } from './src/pageHead';
+
+// The page's title, icon and colours, before the first screen is drawn.
+setPageHead();
 
 export default function App() {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);

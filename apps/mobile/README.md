@@ -218,6 +218,27 @@ Good to know:
 - Each passkey is a key of its own with full power over the wallet. Settings tells them apart by rule number only, so note the number when you add one
 - A passkey that was made and then not added stays on its device, unused. It opens nothing and can be deleted in the device's passkey settings
 
+### The look
+
+Every screen now takes its colours, type sizes and distances from one file, `src/theme.ts`, and shows the logo. No screen changed what it says or what it does. The typeface is still the device's own: the brand's two fonts follow when their files are added.
+
+The fee sponsor needs no new version for these checks.
+
+83. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
+84. **The logo.** Signed out, the first screen shows the large logo above "Your wallet, opened by you alone". Every other screen shows the small logo at the top left and TESTNET at the top right
+85. **The browser tab.** The tab reads "JAYX Wallet" and shows the red chevron on a dark tile as its icon
+86. **Everything as before.** Sign in and walk through Send up to the review, Receive, Paste a transaction with an example, and Settings. Each reads as it did. On a narrow window nothing needs sideways scrolling
+87. **The keyboard.** Press the Tab key a few times. The control it reaches gets a light blue ring. A button pressed with the mouse or a finger shows no ring
+88. **A text button is as wide as its words.** On the first step of Send, press the empty space to the right of "Paste from the clipboard", on the same line. Nothing happens
+89. **The tick box says its state.** Only with a screen reader at hand: on a review with a CAUTION, the box is announced as not ticked, and as ticked after a press
+90. **On a phone.** Only with a phone at hand: open the address there. Nothing sits under a notch or the home bar. Pulling a screen past its end shows the same dark ground, not white. This step has not been run on any phone yet
+
+If a step fails, press **Details** in the message if there is one, and say which screen it was.
+
+Good to know:
+
+- `src/WalletSheet.tsx` is the wallet panel of the next step. No screen uses it yet
+
 - A recovery code is as strong as the passkey. Whoever has it can do everything with the wallet, with no device and no fingerprint. Enter it only in the wallet itself
 - The code alone does not say which wallet it opens. Keep the wallet's address with it
 - A recovery adds a key and removes none. The earlier passkey works until its rules are removed in Settings

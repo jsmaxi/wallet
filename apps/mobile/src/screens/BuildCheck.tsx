@@ -2,13 +2,15 @@
 // are bundled together, and lets you try the engine's address and amount rules.
 // Test network only. Unaudited.
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Networks } from '@stellar/stellar-sdk';
 import { SmartAccountKit } from 'smart-account-kit';
 import {
   CORE_VERSION, TESTNET, STELLAR_DECIMALS,
   parseAddress, truncateMiddle, inGroups, parseAmount, formatUnits, explainError, nativeToken,
 } from '@jayx/core';
+import { colors, fonts, radius, sizes, space, tones, weights } from '../theme';
+import { Body, Screen, Title } from '../ui';
 
 type Status = 'ok' | 'fail' | 'warn';
 type Row = { status: Status; label: string; detail: string };
@@ -105,13 +107,9 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.topLine}>
-        <Text style={styles.kicker}>JAYX WALLET</Text>
-        <Text style={styles.marker} accessibilityLabel="Test network">TESTNET</Text>
-      </View>
-      <Text style={styles.h1} accessibilityRole="header">Build check</Text>
-      <Text style={styles.lead}>Checks that this build is put together correctly. Nothing is sent and no wallet is created here.</Text>
+    <Screen>
+      <Title>Build check</Title>
+      <Body>Checks that this build is put together correctly. Nothing is sent and no wallet is created here.</Body>
       <Pressable accessibilityRole="button" onPress={onClose} style={styles.button}>
         <Text style={styles.buttonText}>Back to the wallet</Text>
       </Pressable>
@@ -134,7 +132,7 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
         <Text style={styles.hint}>Paste any Stellar address. The engine says what it is, or what is wrong with it.</Text>
         <TextInput
           style={[styles.input, styles.inputTall]} value={address} onChangeText={setAddress}
-          placeholder="G… or C…" placeholderTextColor="#7E8BA3" accessibilityLabel="Address"
+          placeholder="G… or C…" placeholderTextColor={colors.dim} accessibilityLabel="Address"
           autoCapitalize="characters" autoCorrect={false} spellCheck={false} multiline
         />
         {address.trim() === '' ? null : parsedAddress.ok ? (
@@ -153,7 +151,7 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
         <Text style={styles.hint}>Type an amount of {xlm.symbol}. It has {xlm.decimals} decimals.</Text>
         <TextInput
           style={styles.input} value={amount} onChangeText={setAmount}
-          placeholder="0.00" placeholderTextColor="#7E8BA3" accessibilityLabel="Amount"
+          placeholder="0.00" placeholderTextColor={colors.dim} accessibilityLabel="Amount"
           inputMode="decimal" autoCorrect={false}
         />
         {amount.trim() === '' ? null : parsedAmount.ok ? (
@@ -177,39 +175,30 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
         {note ? <Text style={styles.hint}>{note}</Text> : null}
       </View>
 
-      <Text style={styles.foot}>Test build. Not audited, use at your own risk. Not associated with the Stellar Development Foundation (SDF).</Text>
-    </ScrollView>
+    </Screen>
   );
 }
 
-const INK = '#0B1426';
+const text = { fontFamily: fonts.text };
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: INK },
-  content: { padding: 20, paddingBottom: 48, width: '100%', maxWidth: 760, alignSelf: 'center' },
-  topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { color: '#9AA7BD', fontSize: 12, fontWeight: '600', letterSpacing: 1.2 },
-  marker: { color: '#FFD479', backgroundColor: '#4A3A12', fontSize: 11, fontWeight: '700', letterSpacing: 1, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6, overflow: 'hidden' },
-  h1: { color: '#F3F5F9', fontSize: 28, fontWeight: '700', marginTop: 8 },
-  lead: { color: '#B9C3D6', fontSize: 15, lineHeight: 22, marginTop: 8, marginBottom: 8 },
-  card: { backgroundColor: '#111D36', borderColor: '#22314F', borderWidth: 1, borderRadius: 14, padding: 16, marginTop: 16 },
-  h2: { color: '#F3F5F9', fontSize: 17, fontWeight: '700' },
-  hint: { color: '#9AA7BD', fontSize: 13, lineHeight: 19, marginTop: 6 },
-  input: { color: '#F3F5F9', backgroundColor: INK, borderColor: '#33466B', borderWidth: 1, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 12, marginTop: 12, marginBottom: 10, fontSize: 16, minHeight: 48 },
+  card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
+  h2: { ...text, color: colors.text, fontSize: sizes.heading, fontWeight: weights.bold },
+  hint: { ...text, color: colors.faint, fontSize: sizes.hint, lineHeight: 19, marginTop: 6 },
+  input: { ...text, color: colors.text, backgroundColor: colors.ink, borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: space.m, paddingHorizontal: space.m, marginTop: space.m, marginBottom: 10, fontSize: sizes.input, minHeight: 48 },
   inputTall: { minHeight: 96 },
-  good: { color: '#5FE0A2', fontSize: 15, fontWeight: '600' },
-  bad: { color: '#FF8A98', fontSize: 14, lineHeight: 20 },
-  mono: { color: '#B9C3D6', fontSize: 13, lineHeight: 20, marginTop: 4, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined },
-  button: { backgroundColor: '#22314F', borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, marginTop: 12, alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  row: { flexDirection: 'row', marginTop: 12 },
+  good: { ...text, color: tones.done.mark, fontSize: sizes.body, fontWeight: weights.strong },
+  bad: { ...text, color: tones.stop.mark, fontSize: sizes.label, lineHeight: 20 },
+  mono: { color: colors.soft, fontSize: sizes.hint, lineHeight: 20, marginTop: space.xs, fontFamily: fonts.mono },
+  button: { backgroundColor: colors.line, borderRadius: radius.m, paddingVertical: space.m, paddingHorizontal: space.l, marginTop: space.m, alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  buttonText: { ...text, color: colors.white, fontSize: sizes.body, fontWeight: weights.strong },
+  row: { flexDirection: 'row', marginTop: space.m },
   rowBody: { flex: 1, marginLeft: 10 },
-  badge: { width: 48, textAlign: 'center', fontSize: 11, fontWeight: '700', paddingVertical: 3, borderRadius: 6, overflow: 'hidden', alignSelf: 'flex-start' },
-  ok: { backgroundColor: '#123D2A', color: '#5FE0A2' },
-  fail: { backgroundColor: '#4A1620', color: '#FF8A98' },
-  warn: { backgroundColor: '#4A3A12', color: '#FFD479' },
-  label: { color: '#F3F5F9', fontSize: 14, fontWeight: '600' },
-  detail: { color: '#B9C3D6', fontSize: 13, lineHeight: 18, marginTop: 2 },
-  verdict: { color: '#F3F5F9', fontSize: 15, fontWeight: '600', marginTop: 8 },
-  report: { color: '#B9C3D6', fontSize: 12, lineHeight: 17, marginTop: 8, padding: 12, backgroundColor: INK, borderRadius: 8, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined },
-  foot: { color: '#7E8BA3', fontSize: 12, lineHeight: 17, marginTop: 14 },
+  badge: { ...text, width: 48, textAlign: 'center', fontSize: sizes.tiny, fontWeight: weights.bold, paddingVertical: 3, borderRadius: radius.s, overflow: 'hidden', alignSelf: 'flex-start' },
+  ok: { backgroundColor: tones.done.ground, color: tones.done.mark },
+  fail: { backgroundColor: tones.stop.ground, color: tones.stop.mark },
+  warn: { backgroundColor: tones.caution.ground, color: tones.caution.mark },
+  label: { ...text, color: colors.text, fontSize: sizes.label, fontWeight: weights.strong },
+  detail: { ...text, color: colors.soft, fontSize: sizes.hint, lineHeight: 18, marginTop: 2 },
+  verdict: { ...text, color: colors.text, fontSize: sizes.body, fontWeight: weights.strong, marginTop: space.s },
+  report: { color: colors.soft, fontSize: sizes.small, lineHeight: 17, marginTop: space.s, padding: space.m, backgroundColor: colors.ink, borderRadius: radius.s, fontFamily: fonts.mono },
 });

@@ -1,10 +1,9 @@
 // Signed out: create a wallet or sign in with an existing passkey.
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
 import { explainError } from '@jayx/core';
 import type { ExplainedError, SessionState } from '@jayx/core';
 import { feePayer, session } from '../wallet';
-import { Body, Button, Card, ErrorNotice, Heading, Hint, Progress, Screen, Title } from '../ui';
+import { Body, Button, Card, ErrorNotice, Heading, Hint, Progress, Screen, TextButton, Title } from '../ui';
 
 type Readiness = 'preparing' | 'ready' | ExplainedError;
 
@@ -25,7 +24,7 @@ export function Welcome({ state, onBuildCheck, onRecover }: { state: SessionStat
   const startFailed = state.error?.kind === 'network';
 
   return (
-    <Screen>
+    <Screen hero>
       <Title>Your wallet, opened by you alone</Title>
       <Body>No password and no recovery phrase. Your device keeps a passkey, and your fingerprint, face or PIN unlocks it.</Body>
 
@@ -66,14 +65,7 @@ export function Welcome({ state, onBuildCheck, onRecover }: { state: SessionStat
         <Button label="Recover with a code" disabled={busy} onPress={onRecover} />
       </Card>
 
-      <Pressable accessibilityRole="button" onPress={onBuildCheck} style={styles.link}>
-        <Text style={styles.linkText}>Build check</Text>
-      </Pressable>
+      <TextButton label="Build check" onPress={onBuildCheck} />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  link: { minHeight: 44, justifyContent: 'center', marginTop: 12, alignSelf: 'flex-start' },
-  linkText: { color: '#8FB4FF', fontSize: 14, fontWeight: '600' },
-});

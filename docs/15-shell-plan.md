@@ -1,0 +1,188 @@
+# 15 — Shell plan (work-order step 4)
+
+Written 2026-12-21 after slices 13 and 14a. **Status: all five choices were taken as recommended the same day ("Build as recommended"): 1A, 2A, 3A, 4A, 5A. Slice 15 is written and waits for its checks. The wallet sheet of slice 16 exists as a mock and is not wired. See "Progress".** Scope source: step 4 in `09-hackathon-plan.md` ("brand, wallet sheet, About, disclaimers; UI/UX top picks"), the brand notes in `10-brand.md`, the checklist in `11-ui-ux.md`, the shell section of `06-architecture.md`.
+
+The step changes how the app looks and how its first screen is laid out. It changes nothing about keys, signing, rules or the sponsor.
+
+## Done when
+
+- The app looks like the brand: logo, colours, type, one set of tokens used by every screen
+- The first screen is the canvas with the **wallet sheet** on it. The sheet can be docked to another edge and switched between two densities, and both settings are kept
+- **About** shows the network's protocol version as read from the network, the wallet's version, the contracts it relies on and the disclaimers in full
+- The page behaves on a phone: safe areas, moving browser bars, the Back button, 44 px targets, reduced motion
+- Every check from 1 to 82 in `apps/mobile/README.md` still passes with its wording adjusted where a label moved
+- The demo script of `09` can be run from start to end on a phone
+
+## What is already there
+
+- `src/ui.tsx`: every screen is built from the same few parts (`Screen`, `Card`, `Button`, `Amount`, `Row`, `RiskNote`, …) and one `colors` table. A new look is mostly a change in this one file
+- A testnet marker and the short disclaimer on every screen, through `Screen`
+- Risk is shown with a word and a sign, not by colour alone. Progress texts, empty states, a balance placeholder, "updated at" exist
+- Signing reviews are full screens that close only by a button
+- `brand/`: eleven SVG files, pure paths
+- The technique for showing an SVG without a library: an image with a base64 data address (the QR code does this)
+- A build check screen from slice 0, linked from the first screen
+
+## What is missing
+
+- The app is one long page of cards per screen, system fonts, no logo, one accent colour
+- Screens are switched by flags in `App.tsx`. The browser's **Back** button knows nothing of them: on a phone it leaves the site in the middle of a payment
+- No safe-area handling, no page title, icon or theme colour of our own
+- No About screen, no hide-balance, no wallet sheet
+- `Check` has no `aria-checked` on the web (known since slice 8)
+
+## Design
+
+### A. Tokens and type
+
+- One file with the tokens: colours, type sizes, spacing, radius, motion times. `ui.tsx` reads them, screens never use raw values. The few raw colours left in screens move there
+- Colours from `10-brand.md`, on-dark tints on Ink. Semantic colours are named for what they mean (info, caution, stop, done), each checked for 4.5 : 1 on its surface. The measured pairs go into `10-brand.md`
+- STOP is never Cardinal, as `10` already says. Which colour the primary button gets is choice 3
+- Type: Space Grotesk for titles and large amounts, Inter for text, tabular figures for amounts. Where the files come from is choice 4. Until a font has loaded, and if it never loads, the system font shows
+- Font scaling: large amounts shrink to fit instead of being cut off
+
+### B. Brand in the app
+
+- Header: the symbol and the wordmark in place of the text "JAYX WALLET", the testnet marker beside it
+- First screen for a new visitor: the stacked logo, one sentence, the three existing cards
+- Page title, icon and theme colour, set once at start. The icon is the SVG favicon. No PNG icons: they need a build tool, and an installable app is not part of the demo
+- The brand files are read into one small module of strings. Nothing loads from another site
+- The logo in the Receive QR code is choice 5
+
+### C. The canvas and the wallet sheet
+
+- **What it is here** (choice 1): the first screen is a calm canvas, and the wallet's controls live in one surface that slides in from an edge, as a keyboard does
+- **Canvas**: the balance as the headline, with a hide-balance switch. Notices (recovered, errors). A short "make it safer" list after the first funds arrived: add a recovery code, set a limit, add another passkey, each ticked off from the wallet's own rules and each opening Settings. One plain line for what is not built: swap, bridge and the rest, "coming soon", no names and no logos
+- **Sheet**
+  - Closed: a bar at its edge with a handle, the wallet's short address and, unless hidden, the main balance
+  - Open: one row per token with its balance, then at most four actions (Send, Receive, Paste a transaction, Test funds), then Settings, About and Sign out
+  - **Density**: condensed shows tokens as single lines and the actions as a compact row. Full adds what is left of a spending limit, the time of the last reading and the explorer link
+  - **Dock edge**: bottom by default. Top, left and right are the same code with another edge. On a wide window the default is right, as a side panel
+  - Opened and closed by pressing the handle or the bar. Dragging is an extra, never the only way. No swipe from the screen's edge: those belong to the system (`11`)
+  - One spring-like movement of at most 300 ms. With reduced motion it appears without moving
+  - It keeps inside the safe areas on its own edge
+- Send, Receive, Paste, Settings, Recover and About stay full screens. The sheet starts them, it does not contain them
+- Dock edge, density and hide-balance are kept in the browser, per browser. They are preferences, not secrets
+- Built with what the app already has (the animation and layout parts of React Native). **No new library**
+
+### D. About
+
+- Reached from the sheet and from the first screen
+- Shows: wallet version and engine version · network name and passphrase · **protocol version, read from the network at that moment** (a number, and no code name unless the network gives one) · the contracts the wallet relies on (wallet code hash, the two verifiers, the limit policy, the test token), each with an explorer link · who pays the fees right now (sponsor or test fee account) · the disclaimers in full (texts in `09`) · the licence
+- The build check screen moves here
+- A link to the source is shown only if the user gives the address to print
+
+### E. Phone behaviour
+
+- **Back closes one layer.** Each full screen is one step in the browser's history. Back closes the top one and never leaves the site from inside a flow. While something is being signed or sent, Back does nothing, like the Cancel button
+- Safe areas and the moving browser bars are handled in `Screen` and in the sheet, nowhere else
+- 44 px targets, visible focus, labels for controls that show only a sign, `aria-checked` on the tick box
+- The first run on a real phone belongs to this step: nothing so far has been opened on one
+
+## Slices
+
+Numbering continues after 14. Each slice ends with checks in the app README, run in the test page first.
+
+| # | Slice | Delivers | Risk |
+|---|---|---|---|
+| 15 | **Look** | Tokens, type, logo, page head, safe areas in `Screen`, contrast and target sizes, the tick box fix. No screen changes its content or its flow | Low. Wording of the checks stays |
+| 16 | **Canvas and wallet sheet** | The new first screen, the sheet with dock edge and density, hide-balance, the "make it safer" list. First as a mock with no wallet behind it, shown as pictures, then wired | The largest piece. The first screen's checks get new wording |
+| 17 | **About and Back** | The About screen, the protocol version from the network, the build check moved, Back closing one layer | Back touches every screen's way out |
+| 18 | **Extras, cut first** | What choice 5 picks: the logo in the QR code, an own number pad for amounts | Each can break something that works |
+
+- Order: 15, then 16, then 17. Slice 18 only if time is left. "Lock the limit" (14b) stays where it is, after this step
+- Where things run: test page on the PC with no installs, then the cloud environment, then the host, **then a phone**
+
+### To prove first, in the test page
+
+- Safe-area and moving-bar values pass through the styles of the web layer unchanged
+- The page head (title, icon, theme colour, viewport) can be set at start from code
+- A font declared from code loads and applies, and the fallback shows without it
+- The built-in animation part runs in the web layer, and reduced motion is readable
+- What the network answers for its protocol version, and in which field
+- In the cloud environment only: whether the export keeps files from a `public/` folder
+
+## Risks
+
+- A new look touches every screen at once. Slice 15 changes one file's values and adds nothing else, so that a fault is easy to find
+- The sheet is the piece `07` called the riskiest. It is built without the usual sheet libraries, so dragging will be plainer than in a native app
+- Back can end a flow by accident if it is wrong. It is a slice of its own for that reason, and can be left out
+- README checks 1 to 82 name buttons and headings. Where the first screen changes, each affected check is reworded in the same slice
+- No picture of the screens was agreed before this plan (`08`, "UX design step"). The mock at the start of slice 16 is that step, late
+- The hackathon's deadline is still not known. The slices are ordered so that stopping after any one of them leaves a whole app
+
+## Choices
+
+**Taken 2026-12-21: A for all five.**
+
+1. **What the wallet sheet is** (open since `07-roadmap.md`, question 5)
+   - A, recommended: the wallet's own controls as a surface that docks to an edge of this app, over a canvas
+   - B: a widget to embed in other sites. That is another product and is not planned here
+2. **Surface**
+   - A, recommended: dark Ink throughout, as now. Every screen is already tuned for it
+   - B: an Ink header over a light surface, as `11-ui-ux.md` once said. Every colour pair has to be chosen and checked again
+3. **Colour of the primary button**
+   - A, recommended: Jay blue, as now. Cardinal appears in the logo and small marks only, so red keeps one meaning in a wallet: stop
+   - B: Cardinal, as the brand notes say ("primary action")
+4. **Fonts**
+   - A, recommended: the two font files kept in the repository and served by the app itself. I name each file, its source and its size before anything is downloaded
+   - B: system fonts only. Nothing to download, less of the brand
+   - C: loaded from a font service. Every visit then tells a third party. Not recommended for a wallet
+5. **Extras** (slice 18)
+   - A, recommended: neither for now
+   - B: the logo in the Receive QR code. Needs a stronger error-correction level in the encoder and new scan tests
+   - C: an own number pad on the amount step
+   - D: both
+
+## Progress
+
+### Slice 15, the look: written 2026-12-21
+
+- New: `apps/mobile/src/theme.ts` (colours, meanings, type, distances, times, the safe-area helper), `src/brand.ts` (three drawings from `brand/` as text), `src/pageHead.ts` (title, icon, bar colour, ground, focus ring, font list)
+- Changed: `src/ui.tsx` reads the tokens and holds no raw colour. `Screen` shows the logo, keeps clear of the safe areas and can leave room at one edge. The first screen shows the large logo. The build check screen uses the shared frame. Text buttons are as wide as their words. The tick box says its state on the web
+- No screen changed what it says or does. No new dependency. The lockfile is untouched
+- Run in the test page on the test network, phone size and wide: every screen opened, no sideways scrolling, nothing below 44 px, a pasted permission signed and confirmed through the in-page sponsor, sign out and sign in, the build check verdict. The 330 unit tests pass (no engine file changed)
+- **Not type-checked.** The first check is the type check on push
+- Checks 83 to 90 in `apps/mobile/README.md`, "The look"
+
+Proved in the test page first (section "To prove first"):
+
+| Point | Result |
+|---|---|
+| Safe-area values in styles | Pass through unchanged, also inside `calc()` and `max()` |
+| Page head set from code | Title, icon as a data address, bar colour and `viewport-fit=cover` are all in place after start |
+| A font named in a style | Applied as written, with the fallback after it. Tabular figures apply |
+| Animation and reduced motion | The built-in animation runs. Reduced motion is readable |
+| Protocol version | `getNetwork()` answers `protocolVersion` (30 on the test network that day). `getVersionInfo()` adds the node's own version and build date |
+| `public/` folder in the export | **Not checked yet (cloud only)** |
+
+Not done in slice 15, on purpose:
+
+- Distances use the scale where they sit on it. Odd values (2, 3, 6, 10, 14) stay as numbers inside `ui.tsx`
+- A large amount wraps onto a second line when it does not fit. It is not shrunk
+- Nothing was opened on a phone. Whether a phone's browser takes `viewport-fit=cover` when it is added after the page has loaded is **(unverified)**
+
+### Fonts: files named, nothing downloaded
+
+Choice 4A says the files are named before anything is fetched. These two, both variable fonts, Latin letters only, licence SIL OFL 1.1:
+
+| Font | File | Size | Source | SHA-256 (base64) |
+|---|---|---|---|---|
+| Inter, weights 100 to 900 | `inter-latin-wght-normal.woff2` | 48,368 bytes | npm package `@fontsource-variable/inter` 5.3.2, folder `files/` | `dgc1Txx8Ov+qg9XvvHCzVSjV9KnSl29VN8IaX/ycqpA=` |
+| Space Grotesk, weights 300 to 700 | `space-grotesk-latin-wght-normal.woff2` | 22,288 bytes | npm package `@fontsource-variable/space-grotesk` 5.3.1, folder `files/` | `BkCJBHb8EZirTeVx+2WN5EPE2FtmRm7AlTSoc3qxzp0=` |
+
+- Plan: the two files and the two licence texts go to `apps/mobile/public/fonts/`, fetched once from the package registry's file mirror and compared with the checksums above. Two entries in `FONT_FACES` (`pageHead.ts`) then switch them on. No package is installed
+- "Latin only" covers English and Western European text. Signs such as ✓ and ⚠ come from the device's own face, as now
+- Open until the cloud run: whether the web export copies `public/`. If it does not, the device's face keeps showing and nothing breaks
+
+### Slice 16, canvas and wallet sheet: mock only
+
+- `apps/mobile/src/WalletSheet.tsx` is written as a part that is given everything it shows. **No screen uses it yet.** The mock page that fills it with made-up figures is not in the repository
+- What the mock shows: the bar with handle, address and balance · open in both densities · docked to all four edges, one layout · on a wide window a side dock is a side panel and the page beside it stays in use · balances hidden · the panel's own settings (dock, density) inside the panel · the canvas with the balance, the "make it safer" list and one line for what is not built
+- Behaviour run in the mock: opens and closes by the bar and by pressing the dimmed page · an action closes the panel · while closed, nothing inside can be reached by the keyboard or read out · nothing below 44 px · 280 ms, none with reduced motion (the setting is read, the still path was not watched)
+- Not in the mock: dragging, the wallet behind it, remembering the settings
+- Decided while drawing, to confirm with the pictures: the dock and density settings live inside the panel, not in Settings · "Test funds" becomes a screen of its own, and stays a card on the canvas only while the wallet is empty · condensed uses short labels ("Paste", "Funds") with the full label for screen readers
+
+### Seen on the way, not changed
+
+- A pasted permission for 1 JTEST on a wallet that holds 0 JTEST gets the STOP titled "This is an unlimited permission". The stop is right (more than the wallet holds), the title is not
