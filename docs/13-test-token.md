@@ -2,7 +2,7 @@
 
 Researched 2026-12-21. Slice 8 of `12-core-plan.md`: our own test token on testnet, shown next to XLM, with a way to get some.
 
-**Status 2026-12-21:** design B chosen (an open `claim` in the contract). **The contract, its tests, its README and a deploy script are written in `contracts/test-token/`. They have never been compiled:** the first cloud run is the first compile. Nothing is deployed. The engine, app and sponsor changes wait for the token's address. Name and symbol are still to choose, and are now given at deployment.
+**Status 2026-12-21:** design B chosen (an open `claim` in the contract). **The contract, its tests, its README and a deploy script are written in `contracts/test-token/`. First cloud run 2026-12-21: the contract compiles as written and all nine tests pass.** **Deployed on testnet 2026-12-21** by the user with `deploy.sh`, as "JAYX Test Token", symbol `JTEST`, at `CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG`. Read back from the network the same day without sending anything: name, symbol and 7 decimals are as given. A `claim` and a `balance` call from the command line worked. The engine, app and sponsor changes are next and not started.
 
 ## What it is for
 
@@ -73,7 +73,7 @@ Someone has to mint. The library leaves that to the contract.
 - **Chosen 2026-12-21: B.** Written as `contracts/test-token/src/contract.rs`, with tests in `src/test.rs`
 - One change against the sketch below: **name and symbol are constructor arguments**, given at deployment (`deploy.sh "<name>" "<symbol>"`). The code does not have to change when they are chosen, and the tests use example values. The deploy script refuses a name and symbol without the word "test"
 - Checked without building: the three Rust files parse and are formatted in the standard style (`rustfmt --check`). Spellings were compared with the library's source at the 0.8.0 tag: `Compose<(Base,)>` resolves to the plain token type, which has the mint and the burn code the contract uses
-- Not checked: that it compiles, that the tests pass
+- ~~Not checked: that it compiles, that the tests pass~~ → both passed in the cloud environment 2026-12-21 (`cargo test`: 9 passed, 0 failed), with no change to the code
 
 The first sketch, for reference:
 
@@ -148,6 +148,7 @@ Small everywhere, because slices 3 to 7 were written per token.
 
 To be run by the owner. **None of this has been run.** Rust and the CLI are installed in the cloud environment only, on demand, not in the dev container image (the image stays small for app work). **The steps to follow are in `contracts/test-token/README.md`**, which is kept current. The block below is the first draft: the deploy now goes through `deploy.sh`.
 
+- **Found in the first cloud run (2026-12-21):** installing the CLI package failed with "libdbus-1-3 but it is not installable". A fresh cloud environment has no package lists, so `sudo apt-get update` has to come first. Added to the README. Confirmed the same day: with the lists refreshed the install went through and the CLI reports version 30.1.0. The CLI prints a notice about a setting named `dotenv_parent_resolution` on every command, which is harmless
 - **Found while writing (2026-12-21):** a `rust-toolchain.toml` makes `rustup` download the named Rust version as soon as any Rust command runs in that folder, also a harmless one such as a format check. On a computer that has Rust, do not run Rust commands inside `contracts/test-token/`. The README says so
 
 ```sh
@@ -179,12 +180,12 @@ stellar contract invoke --id test-token --source-account token-deployer --networ
 - With design B the deployer key has no power over the token after the deploy
 - `deploy` uploads the code and creates the instance, in up to two transactions. Constructor arguments, if any, follow `--` ([deploy guide](https://developers.stellar.org/docs/build/smart-contracts/getting-started/deploy-to-testnet), [CLI reference](https://developers.stellar.org/docs/tools/cli/stellar-cli))
 - **Testnet resets:** none left in 2026, dates for 2027 not announced, at least two weeks' notice ([networks](https://developers.stellar.org/docs/networks))
-- **(unverified)** in the dev container image: a C linker for Rust's build scripts (`build-essential`), the `.deb` installing cleanly, compile time on the smallest machine
+- In the dev container image, seen 2026-12-21: Rust's build scripts link without extra packages, and the `.deb` installs once the package lists are refreshed. Compile time on the smallest machine was not measured
 
 ## Order of work
 
 1. ~~Decisions below~~ → design chosen 2026-12-21, name and symbol open until the deploy
-2. ~~Contract, its tests and its README written here~~ → done 2026-12-21. Not compiled on a personal computer, so the first cloud run is the first compile
+2. ~~Contract, its tests and its README written here~~ → done 2026-12-21. First compiled in the cloud run the same day: 9 tests pass
 3. **Next, owner:** cloud set-up, `cargo test`, commit `Cargo.lock`, `bash deploy.sh "<name>" "<symbol>"` → the contract address comes back, with the first error text if a step fails
 4. Engine, app and sponsor changes with the real address. Pre-checked in the local browser harness against testnet with a simulated passkey, as for slices 2 to 7
 5. Owner: cloud run with a real passkey. New checks: balance of both tokens, get test tokens, send the token to a `C…` and to a `G…` address, a token payment through the sponsor, a foreign `claim` refused by the sponsor
@@ -195,14 +196,14 @@ Steps 2 and 4 can swap if the contract takes long: the app work can start agains
 ## Decisions needed
 
 1. ~~How test tokens are handed out~~ → **decided 2026-12-21: B, an open `claim` in the contract**
-2. **Name and symbol**, needed at the deploy. They must say "test" and must not resemble an existing stablecoin. Safest: name "JAYX Test Token", symbol `JTEST`. With a dollar feel: name "Test Dollar (no value)", symbol `TESTUSD`. Symbols close to real ones (for example anything read as TUSD or USDT) are out
+2. ~~Name and symbol~~ → **"JAYX Test Token" / `JTEST`, fixed at the deploy 2026-12-21.** The options were: They must say "test" and must not resemble an existing stablecoin. Safest: name "JAYX Test Token", symbol `JTEST`. With a dollar feel: name "Test Dollar (no value)", symbol `TESTUSD`. Symbols close to real ones (for example anything read as TUSD or USDT) are out
 3. **Go-ahead** for the engine, app and sponsor changes above, once the token's address is known. The contract folder was written after decision 1
 
 Taken as defaults unless told otherwise: 7 decimals, 1,000 tokens per claim, Rust and the CLI installed on demand in the cloud environment and not added to the dev container image.
 
 ## Risks and things not yet known
 
-- The first compile happens in the cloud. Macro spellings in the sketch may need a correction there
+- ~~The first compile happens in the cloud. Macro spellings in the sketch may need a correction there~~ → compiled without a correction 2026-12-21
 - Whether the smart-account kit signs a transfer of a non-native token the same way as XLM. Expected, since the wallet's rule is not tied to one contract **(unverified)**
 - What a first token transfer costs the fee payer (a new balance entry is written). The sponsor's limit is 0.5 XLM per request. To measure
 - Whether a public explorer shows the token balance of a wallet, for the "compare with the explorer" check **(unverified)**

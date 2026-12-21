@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-21: slices 0 to 7 done. Slice 7 (fee sponsor) is deployed on the host (Vercel) together with the app, and a real payment went through it. Slice 8 (test token): contract written, not compiled yet** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-21: slices 0 to 7 done. Slice 7 (fee sponsor) is deployed on the host (Vercel) together with the app, and a real payment went through it. Slice 8 (test token): contract written, tested and deployed on testnet; the wallet does not show it yet** (see "Progress").
 
 ## Goal
 
@@ -243,11 +243,15 @@ Each ends in something that runs and a check that can fail.
   - **Not checked:** the development server under Node (it needs the SDK installed), calls between two forwarded ports of the cloud environment. The build setting reaching the app and a real host: passed with the first deployment
   - Limits of this version: one paying account, so one transaction at a time; the request counter lives in memory, per running copy; no check of the device or the app build (listed for later in `03-accounts-passkeys-sponsorship.md`, "Abuse controls")
 
-- **Slice 8 — started 2026-12-21. Contract written, never compiled, nothing deployed.** Research and plan in `13-test-token.md`
+- **Slice 8 — started 2026-12-21. Contract written, tested and deployed on testnet. Wallet side not started.** Research and plan in `13-test-token.md`
   - Decided: test tokens come from an open `claim(to)` function in the contract, 1,000 per call, with no key and no server route. This replaces the `/faucet` route and the admin key in the section "Test token" below
   - Written: `contracts/test-token/` (the contract, nine tests, exact dependency versions, a pinned Rust version, a deploy script for the test network, a README with the cloud steps). Name and symbol are given at deployment
-  - Checked locally without building: the Rust files parse and are formatted. Everything else is for the first cloud run
-  - Next: the owner's cloud build, tests and deploy. Then the engine, app and sponsor changes with the token's address
+  - Checked locally without building: the Rust files parse and are formatted
+  - **First cloud run, by the user 2026-12-21:** Rust and the Stellar CLI 30.1.0 set up as the README says, after one correction to the steps (package lists first). `cargo test`: 9 passed, 0 failed. The code compiled as written, with no change
+  - **Deployed by the user 2026-12-21** with `deploy.sh`: "JAYX Test Token", symbol `JTEST`, at `CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG`. Name, symbol and decimals read back from the network
+  - **Claim and balance checked on testnet by the user 2026-12-21**, from the command line: both work
+  - Not checked yet: a claim paid for by the sponsor, a transfer of the token from a wallet
+  - Next: the engine, app and sponsor changes with the token's address
 
 ## Where things run
 

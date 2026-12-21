@@ -6,6 +6,16 @@ A token for the wallet's demo, shown next to XLM. It runs on the Stellar **test 
 - Not audited as a whole. Use at your own risk
 - Not associated with the Stellar Development Foundation
 
+## Where it is
+
+Deployed on the Stellar test network on 2026-12-21 as "JAYX Test Token", symbol `JTEST`:
+
+```
+CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG
+```
+
+A reset of the test network removes it. See "After a reset of the test network" below.
+
 ## What it is
 
 A standard token (SEP-41) put together from OpenZeppelin's Stellar library, `stellar-tokens` 0.8.0. Balances, transfers, allowances, burning, name, symbol and decimals are the library's code, unchanged.
@@ -41,19 +51,33 @@ The Stellar CLI, version 30.1.0, checked against the SHA-256 that is published w
 cd /tmp
 curl -fsSLO https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli_30.1.0_amd64.deb
 echo "f4c5fdc161ee6945da9983ea29ed1573cbc57b35856534e9f35a5a7fc31a5bc6  stellar-cli_30.1.0_amd64.deb" | sha256sum -c -
+sudo apt-get update
 sudo apt install ./stellar-cli_30.1.0_amd64.deb
 stellar --version
 ```
 
-The second line must print `OK`. If it does not, stop and do not install the file.
+The checksum line, the third one, must print `OK`. If it does not, stop and do not install the file.
+
+`sudo apt-get update` fetches the system's package lists. A fresh cloud environment has none, and the install then fails with "libdbus-1-3 but it is not installable". That package is a system library the CLI needs.
 
 ## Test
 
-From this folder:
+The set-up above ends in `/tmp`. Go to this folder first. In a cloud environment the repository is under `/workspaces/`:
+
+```sh
+cd /workspaces/*/contracts/test-token
+pwd && ls
+```
+
+The `*` stands for the repository's folder name. The path printed should end in `contracts/test-token`, and the list should show `Cargo.toml` and `src`. If the folder is missing, pull the latest commits first.
+
+Then run the tests:
 
 ```sh
 cargo test
 ```
+
+If the answer is `cargo: command not found`, Rust is not set up in this terminal yet. Run the first block of the set-up, then try again.
 
 The very first run writes `Cargo.lock`, the list of exact dependency versions with their checksums. Commit that file. From then on use `cargo test --locked`, which fails instead of changing the list.
 
@@ -91,6 +115,8 @@ bash deploy.sh "<name>" "<symbol>"
 ```
 
 If the key is gone, for example because the cloud environment was deleted, the script makes a new one and the token gets a new address. Then the address has to be updated where the wallet and the fee sponsor list their tokens.
+
+To keep the same address across environments, keep the deploying key. `stellar keys address token-deployer` prints its public address, which is safe to share. `stellar keys secret token-deployer` prints its secret key. Store that in a password manager and nowhere else: not in this repository, not in a chat, not in a log. In a new environment, `stellar keys add token-deployer --secret-key` asks for it and stores it again.
 
 Running the script while the token still exists fails with a message that the contract already exists. That is expected.
 
