@@ -28,6 +28,13 @@ function fromBase64Url(text: string): Uint8Array {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
+/**
+ * How often, and how far apart, a wallet that was just created is opened before giving up.
+ * A ledger closes about every five seconds, so this covers a server that is one ledger behind.
+ */
+const OPEN_ATTEMPTS = 5;
+const OPEN_RETRY_MS = 1500;
+
 /** A passkey request that fails faster than this was refused by the browser. No person closes a device prompt that quickly. */
 const REFUSED_WITHIN_MS = 400;
 
@@ -156,18 +163,31 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   async function deploy(passkeyId: string, address: string, payload: HostCall | undefined): Promise<Wallet> {
     if (!payload) throw new Error('The wallet setup did not produce anything to submit.');
     const { hash, ledger } = await feePayer.submit(payload);
-    // Record where the wallet was created, as the library does when it submits by itself.
-    // It checks this record against the network before it opens the wallet.
-    await storage.update(passkeyId, {
-      deploymentStatus: 'deployed',
-      deploymentError: undefined,
-      deploymentTransactionHash: hash,
-      creationTransactionHash: hash,
-      creationLedger: ledger,
-    });
-    const opened = await kit.connectWallet({ credentialId: passkeyId, contractId: address });
-    if (!opened) throw new Error('The new wallet could not be opened.');
-    return { address: opened.contractId, passkeyId: opened.credentialId };
+    // From here on the wallet exists: the network has confirmed the transaction that created it.
+    // A read that follows at once can still be answered from a moment earlier, by a server that
+    // has not caught up, and then says that nothing is there. The library takes that answer at
+    // its word and marks the wallet as not created. So opening is tried a few times, a little
+    // apart, and the record is written again before each try.
+    for (let attempt = 1; ; attempt++) {
+      // Record where the wallet was created, as the library does when it submits by itself.
+      // It checks this record against the network before it opens the wallet.
+      await storage.update(passkeyId, {
+        deploymentStatus: 'deployed',
+        deploymentError: undefined,
+        deploymentTransactionHash: hash,
+        creationTransactionHash: hash,
+        creationLedger: ledger,
+      });
+      try {
+        const opened = await kit.connectWallet({ credentialId: passkeyId, contractId: address });
+        if (!opened) throw new Error('The new wallet could not be opened.');
+        return { address: opened.contractId, passkeyId: opened.credentialId };
+      } catch (error) {
+        const notVisibleYet = /not found on-chain/i.test(String((error as { message?: unknown } | null)?.message));
+        if (!notVisibleYet || attempt >= OPEN_ATTEMPTS) throw error;
+        await new Promise((resolve) => { setTimeout(resolve, OPEN_RETRY_MS); });
+      }
+    }
   }
 
   const signer: PasskeySigner = {

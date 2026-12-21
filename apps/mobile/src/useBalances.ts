@@ -4,7 +4,7 @@ import type { Balances, BalancesState } from '@jayx/core';
 import { balancesOf } from './wallet';
 
 const NOT_READ_YET: BalancesState = {
-  status: 'loading', items: [], updatedAt: null, refreshing: false, error: null, funding: 'idle', fundingError: null, arrived: null,
+  status: 'loading', items: [], updatedAt: null, refreshing: false, error: null, funding: 'idle', fundingToken: null, fundingError: null, arrived: null,
 };
 
 /**

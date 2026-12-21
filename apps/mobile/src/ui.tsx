@@ -62,12 +62,39 @@ export function Button({ label, onPress, kind = 'secondary', disabled = false, b
   );
 }
 
-/** The headline figure of a screen. */
-export function Amount({ value, unit }: { value: string; unit: string }) {
+/** The headline figure of a screen. `small` is for a second figure beneath the first. */
+export function Amount({ value, unit, small = false }: { value: string; unit: string; small?: boolean }) {
   return (
-    <Text style={styles.amount} accessibilityLabel={`${value} ${unit}`} selectable>
-      {value}<Text style={styles.amountUnit}> {unit}</Text>
+    <Text style={[styles.amount, small && styles.amountSmall]} accessibilityLabel={`${value} ${unit}`} selectable>
+      {value}<Text style={[styles.amountUnit, small && styles.amountUnitSmall]}> {unit}</Text>
     </Text>
+  );
+}
+
+/** One choice out of a few, all of them visible. The chosen one is marked by a filled dot, not by colour alone. */
+export function Choice<T extends string>(props: {
+  label: string; value: T; onChange: (value: T) => void; disabled?: boolean;
+  options: { value: T; label: string; note?: string }[];
+}) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={props.label}>
+      <Text style={styles.fieldLabel}>{props.label}</Text>
+      <View style={styles.choiceRow}>
+        {props.options.map((option) => {
+          const on = option.value === props.value;
+          return (
+            <Pressable
+              key={option.value} accessibilityRole="radio" accessibilityLabel={option.note ? `${option.label}, ${option.note}` : option.label}
+              accessibilityState={{ checked: on, disabled: props.disabled }} aria-checked={on} disabled={props.disabled}
+              onPress={() => props.onChange(option.value)} style={[styles.choice, on && styles.choiceOn]}
+            >
+              <Text style={[styles.choiceText, on && styles.choiceTextOn]}>{on ? '\u25CF' : '\u25CB'} {option.label}</Text>
+              {option.note ? <Text style={styles.choiceNote}>{option.note}</Text> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -239,6 +266,14 @@ const styles = StyleSheet.create({
   noticeGood: { backgroundColor: '#123D2A', borderColor: '#1F6B49' },
   amount: { color: colors.text, fontSize: 40, fontWeight: '700', marginTop: 8, letterSpacing: -0.5 },
   amountUnit: { color: colors.faint, fontSize: 20, fontWeight: '600', letterSpacing: 0 },
+  amountSmall: { fontSize: 26, marginTop: 4 },
+  amountUnitSmall: { fontSize: 16 },
+  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6, marginRight: -8 },
+  choice: { flexGrow: 1, flexBasis: 140, minHeight: 48, justifyContent: 'center', borderColor: colors.field, borderWidth: 1, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, marginRight: 8, marginBottom: 8 },
+  choiceOn: { borderColor: '#8FB4FF', borderWidth: 2, backgroundColor: '#16233F', paddingVertical: 9, paddingHorizontal: 11 },
+  choiceText: { color: colors.soft, fontSize: 16, fontWeight: '600' },
+  choiceTextOn: { color: colors.text },
+  choiceNote: { color: colors.faint, fontSize: 13, marginTop: 2 },
   placeholder: { height: 44, width: '60%', borderRadius: 10, backgroundColor: colors.line, marginTop: 12 },
   noticeCalm: { backgroundColor: '#16233F', borderColor: colors.field },
   noticeBad: { backgroundColor: '#3A1620', borderColor: '#7A2A3A' },

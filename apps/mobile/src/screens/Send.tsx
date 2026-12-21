@@ -5,11 +5,11 @@ import { Linking } from 'react-native';
 import {
   TESTNET, checkAmount, checkRecipient, explorerLink, formatUnits, inGroups, nativeToken, parseAddress, truncateMiddle, wholeBalanceText, worstLevel,
 } from '@jayx/core';
-import type { Pipeline, PipelineState, RecipientKind, Wallet } from '@jayx/core';
+import type { Pipeline, PipelineState, RecipientKind, TokenInfo, Wallet } from '@jayx/core';
 import { lastPasskeyRequestAt, paidAddresses, pipelineOf } from '../wallet';
 import { useBalances } from '../useBalances';
 import {
-  Amount, Button, Card, Check, ErrorNotice, Field, Heading, Hint, Mono, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
+  Amount, Button, Card, Check, Choice, ErrorNotice, Field, Heading, Hint, Mono, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
 } from '../ui';
 
 const IDLE: PipelineState = { phase: 'idle', prepared: null, result: null, error: null, refreshed: false };
@@ -27,13 +27,15 @@ const RECIPIENT: Record<RecipientKind, string> = {
 
 type Step = 'recipient' | 'amount' | 'payment';
 
-const token = nativeToken(TESTNET);
+// Network fees are always counted in the network's own token, whatever token is sent.
+const feeToken = nativeToken(TESTNET);
 const nowMs = (): number => globalThis.performance.now();
 
 export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void }) {
   const [step, setStep] = useState<Step>('recipient');
   const [to, setTo] = useState('');
   const [amount, setAmount] = useState('');
+  const [token, setToken] = useState<TokenInfo>(feeToken);
   const [pasteNote, setPasteNote] = useState('');
   const [secretNote, setSecretNote] = useState('');
   const [read, setRead] = useState(false);
@@ -53,7 +55,26 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
   const state = useSyncExternalStore(subscribe, getState, getState);
 
   const { funds } = useBalances(wallet.address);
-  const held = funds.status === 'ready' ? funds.items.find((item) => item.token.contract === token.contract)?.units ?? null : null;
+  const heldOf = (which: TokenInfo): bigint | null =>
+    (funds.status === 'ready' ? funds.items.find((item) => item.token.contract === which.contract)?.units ?? null : null);
+  const held = heldOf(token);
+
+  // Start with the first token the wallet holds any of. After that the choice is the person's.
+  const tokenSettled = useRef(false);
+  useEffect(() => {
+    if (tokenSettled.current || funds.status !== 'ready') return;
+    tokenSettled.current = true;
+    const first = funds.items.find((item) => item.units > 0n);
+    if (first) setToken(first.token);
+  }, [funds.status, funds.items]);
+
+  function chooseToken(contract: string) {
+    const picked = TESTNET.tokens.find((item) => item.contract === contract);
+    if (!picked || picked.contract === token.contract) return;
+    tokenSettled.current = true;
+    setToken(picked);
+    setAmount(''); // an amount typed for one token is not carried over to another
+  }
 
   const recipient = checkRecipient(to, wallet.address);
   const amountCheck = checkAmount(amount, token, held);
@@ -167,7 +188,16 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
         <Card>
           <Row label="TO">{recipient.ok ? truncateMiddle(recipient.address, 6, 6) : ''}</Row>
           <TextButton label="Change the recipient" onPress={() => setStep('recipient')} />
-          <Field key="amount" label={`Amount in ${token.symbol}`} value={amount} onChangeText={setAmount} placeholder="0" decimal big autoFocus />
+          {TESTNET.tokens.length > 1 ? (
+            <Choice
+              label="Token" value={token.contract} onChange={chooseToken}
+              options={TESTNET.tokens.map((item) => {
+                const has = heldOf(item);
+                return { value: item.contract, label: item.symbol, note: has === null ? item.name : `You have ${formatUnits(has, item.decimals)}` };
+              })}
+            />
+          ) : null}
+          <Field key={`amount-${token.contract}`} label={`Amount in ${token.symbol}`} value={amount} onChangeText={setAmount} placeholder="0" decimal big autoFocus />
           <Hint>
             {held === null
               ? (funds.error ? 'The balance could not be read. The amount is checked again in the next step.' : 'Reading the balance.')
@@ -271,7 +301,7 @@ export function Send({ wallet, onClose }: { wallet: Wallet; onClose: () => void 
               <>
                 <Row label="YOUR PASSKEY APPROVES">{prepared.summary.approvals.length > 0 ? prepared.summary.approvals.join('\n') : 'Nothing'}</Row>
                 <Row label="FEE PAID BY">
-                  The {prepared.feePaidBy === 'development' ? 'test fee account' : 'sponsor'}, about {formatUnits(prepared.resourceFee, token.decimals)} {token.symbol}
+                  The {prepared.feePaidBy === 'development' ? 'test fee account' : 'sponsor'}, about {formatUnits(prepared.resourceFee, feeToken.decimals)} {feeToken.symbol}
                 </Row>
                 <Row label="SIGNATURE VALID UNTIL">Ledger {prepared.expiresAtLedger}, about five minutes after the review was made</Row>
               </>

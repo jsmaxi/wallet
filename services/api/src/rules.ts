@@ -25,6 +25,20 @@ export type TransferFacts = {
   auth: AuthFacts[];
 };
 
+/**
+ * A claim of test tokens: a call to `claim(to)` on a test token that hands a fixed amount to
+ * any address and asks nobody's approval.
+ */
+export type ClaimFacts = {
+  kind: 'claim';
+  /** Token contract (C…). */
+  token: string;
+  /** The receiving address, when it is a contract (C…). Null for anything else. */
+  to: string | null;
+  argCount: number;
+  auth: AuthFacts[];
+};
+
 /** Creating a wallet. */
 export type CreateWalletFacts = {
   kind: 'create-wallet';
@@ -45,6 +59,7 @@ export type CreateWalletFacts = {
 
 export type CallFacts =
   | TransferFacts
+  | ClaimFacts
   | CreateWalletFacts
   | { kind: 'other-call'; contract: string | null; functionName: string }
   | { kind: 'unsupported'; what: string };
@@ -58,6 +73,8 @@ export type SponsorPolicy = {
   verifier: string;
   /** Tokens whose transfers are paid for. */
   tokens: string[];
+  /** Test tokens whose `claim` is paid for. Each must also be in `tokens`. */
+  claimTokens: string[];
   /** The most one request may cost, in stroops (1 XLM = 10,000,000 stroops). */
   maxFeeStroops: bigint;
 };
@@ -105,6 +122,17 @@ export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
     if (!policy.tokens.includes(facts.token)) return no('token-not-covered', 'Transfers of this token are not paid for.');
     return authIsExact(facts.auth, facts.from);
   }
+  if (facts.kind === 'claim') {
+    if (facts.argCount !== 1) return no('not-covered', 'This is not a plain claim of test tokens.');
+    if (!policy.claimTokens.includes(facts.token) || !policy.tokens.includes(facts.token)) {
+      return no('token-not-covered', 'Claims of this token are not paid for.');
+    }
+    if (facts.to === null) return no('not-covered', 'Only claims for a smart wallet are paid for.');
+    // A claim asks nobody's approval. An authorization that comes with one has no purpose the
+    // sponsor knows of, so the request is refused rather than passed on.
+    if (facts.auth.length !== 0) return no('authorization-not-accepted', 'A claim must carry no authorization.');
+    return yes;
+  }
   if (facts.kind === 'create-wallet') {
     if (facts.code === null || !policy.accountCodes.includes(facts.code.toLowerCase())) {
       return no('wallet-code-not-covered', 'Only wallets made from the approved wallet code are paid for.');
@@ -126,10 +154,13 @@ export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
   return no('not-covered', 'This kind of request is not paid for.');
 }
 
-/** The wallet a transfer comes from must run approved wallet code. `code` is what the network holds for it. */
+/**
+ * The wallet a transfer comes from, or a claim goes to, must run approved wallet code.
+ * `code` is what the network holds for it.
+ */
 export function checkWalletCode(code: string | null, policy: SponsorPolicy): Decision {
   if (code !== null && policy.accountCodes.includes(code.toLowerCase())) return yes;
-  return no('wallet-code-not-covered', 'The paying address is not a wallet made from the approved wallet code.');
+  return no('wallet-code-not-covered', 'The address is not a wallet made from the approved wallet code.');
 }
 
 /** `totalFee` is everything the paying account would be charged at most, in stroops. */

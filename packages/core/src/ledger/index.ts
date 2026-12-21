@@ -8,6 +8,6 @@ export interface LedgerPort {
 }
 
 export interface FaucetPort {
-  /** Sends test funds to the address and returns once the transfer is final. Test networks only. */
-  fund(address: string): Promise<void>;
+  /** Sends test funds of one token to the address and returns once that is final. Test networks only. */
+  fund(address: string, token: TokenInfo): Promise<void>;
 }

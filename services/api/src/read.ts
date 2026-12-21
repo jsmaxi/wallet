@@ -81,23 +81,25 @@ function authFacts(entry: LooseAuth, isTheCall: (authorized: LooseAuthorized) =>
   };
 }
 
-function transferFacts(invoke: LooseInvoke, auth: LooseAuth[]): CallFacts {
+/** A call to a contract: a token transfer, a claim of test tokens, or something else. */
+function invokeFacts(invoke: LooseInvoke, auth: LooseAuth[]): CallFacts {
   const contract = plainAddress(invoke.contractAddress, 'contract');
   const functionName = invoke.functionName?.toString() ?? '';
   const args = invoke.args ?? [];
-  if (functionName !== 'transfer' || contract === null) return { kind: 'other-call', contract, functionName };
+  if (contract === null || (functionName !== 'transfer' && functionName !== 'claim')) {
+    return { kind: 'other-call', contract, functionName };
+  }
   const first = args[0];
+  const firstAddress = first?.type === 'scvAddress' ? plainAddress(first.address, 'contract') : null;
   const wanted = invoke.toXdr();
-  return {
-    kind: 'transfer',
-    token: contract,
-    from: first?.type === 'scvAddress' ? plainAddress(first.address, 'contract') : null,
-    argCount: args.length,
-    auth: auth.map((entry) => authFacts(entry, (authorized) =>
-      authorized.type === 'sorobanAuthorizedFunctionTypeContractFn'
-      && authorized.contractFn !== undefined
-      && sameBytes(authorized.contractFn.toXdr(), wanted))),
-  };
+  const authList = auth.map((entry) => authFacts(entry, (authorized) =>
+    authorized.type === 'sorobanAuthorizedFunctionTypeContractFn'
+    && authorized.contractFn !== undefined
+    && sameBytes(authorized.contractFn.toXdr(), wanted)));
+  if (functionName === 'claim') {
+    return { kind: 'claim', token: contract, to: firstAddress, argCount: args.length, auth: authList };
+  }
+  return { kind: 'transfer', token: contract, from: firstAddress, argCount: args.length, auth: authList };
 }
 
 function createWalletFacts(create: LooseCreate, auth: LooseAuth[]): CallFacts {
@@ -162,7 +164,7 @@ export function readCall(body: unknown): ReadCall {
   let facts: CallFacts;
   try {
     if (loose.type === 'hostFunctionTypeInvokeContract' && loose.invokeContract) {
-      facts = transferFacts(loose.invokeContract, looseAuth);
+      facts = invokeFacts(loose.invokeContract, looseAuth);
     } else if (loose.type === 'hostFunctionTypeCreateContractV2' && loose.createContractV2) {
       facts = createWalletFacts(loose.createContractV2, looseAuth);
     } else {

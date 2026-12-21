@@ -31,6 +31,17 @@ test('exactly one native token, and it is XLM with 7 decimals', () => {
   assert.equal(xlm.decimals, 7);
 });
 
+test('every token is listed once, and any token besides XLM says that it is a test token', () => {
+  const contracts = TESTNET.tokens.map((t) => t.contract);
+  const symbols = TESTNET.tokens.map((t) => t.symbol);
+  assert.equal(new Set(contracts).size, contracts.length);
+  assert.equal(new Set(symbols).size, symbols.length);
+  for (const token of TESTNET.tokens.filter((t) => !t.native)) {
+    assert.match(`${token.name} ${token.symbol}`, /test/i, `${token.symbol} must be recognisable as a test token`);
+    assert.equal(token.decimals, 7);
+  }
+});
+
 test('explorer links', () => {
   assert.equal(explorerLink(TESTNET, 'tx', 'abc123'), 'https://stellar.expert/explorer/testnet/tx/abc123');
   assert.equal(explorerLink(TESTNET, 'contract', TESTNET.webauthnVerifier), `https://stellar.expert/explorer/testnet/contract/${TESTNET.webauthnVerifier}`);

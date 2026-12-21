@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-21: slices 0 to 7 done. Slice 7 (fee sponsor) is deployed on the host (Vercel) together with the app, and a real payment went through it. Slice 8 (test token): contract written, tested and deployed on testnet; the wallet does not show it yet** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-21: slices 0 to 7 done. Slice 7 (fee sponsor) is deployed on the host (Vercel) together with the app, and a real payment went through it. Slice 8 (test token): contract deployed on testnet; the wallet shows, claims and sends the token, checked locally against the real token; the run with a real passkey is pending** (see "Progress").
 
 ## Goal
 
@@ -243,15 +243,28 @@ Each ends in something that runs and a check that can fail.
   - **Not checked:** the development server under Node (it needs the SDK installed), calls between two forwarded ports of the cloud environment. The build setting reaching the app and a real host: passed with the first deployment
   - Limits of this version: one paying account, so one transaction at a time; the request counter lives in memory, per running copy; no check of the device or the app build (listed for later in `03-accounts-passkeys-sponsorship.md`, "Abuse controls")
 
-- **Slice 8 — started 2026-12-21. Contract written, tested and deployed on testnet. Wallet side not started.** Research and plan in `13-test-token.md`
+- **Slice 8 — written 2026-12-21. Contract deployed on testnet. Wallet side written and checked locally against the real token. The run with a real passkey is pending.** Research and plan in `13-test-token.md`
   - Decided: test tokens come from an open `claim(to)` function in the contract, 1,000 per call, with no key and no server route. This replaces the `/faucet` route and the admin key in the section "Test token" below
   - Written: `contracts/test-token/` (the contract, nine tests, exact dependency versions, a pinned Rust version, a deploy script for the test network, a README with the cloud steps). Name and symbol are given at deployment
   - Checked locally without building: the Rust files parse and are formatted
   - **First cloud run, by the user 2026-12-21:** Rust and the Stellar CLI 30.1.0 set up as the README says, after one correction to the steps (package lists first). `cargo test`: 9 passed, 0 failed. The code compiled as written, with no change
   - **Deployed by the user 2026-12-21** with `deploy.sh`: "JAYX Test Token", symbol `JTEST`, at `CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG`. Name, symbol and decimals read back from the network
   - **Claim and balance checked on testnet by the user 2026-12-21**, from the command line: both work
-  - Not checked yet: a claim paid for by the sponsor, a transfer of the token from a wallet
-  - Next: the engine, app and sponsor changes with the token's address
+  - **Wallet side, written 2026-12-21:**
+    - Engine: the token is the second entry of the token list. Test funds are asked for per token, and "arrived" is measured on that token alone. The caution for an account that does not exist says, for any token but XLM, that the payment will not open it
+    - App: Home shows one balance per token and one "Get test …" button per token, with the result shown next to the buttons. Send has a token choice on the amount step, which starts on the first token the wallet holds. The fee in the review's details is always in XLM
+    - Test JTEST is a call to the token's `claim`, submitted by whoever pays the fees. No key and no server route is involved
+    - Sponsor: the token is on its transfer list. One new rule pays for `claim` on this one token, with one argument, for a wallet that runs the approved wallet code, and only when the request carries no authorization
+    - 158 unit tests pass (150 before): 5 new in the engine, 3 new for the sponsor's rules
+  - **Checked locally, in the test page against the real test network and the real token, with a simulated passkey:**
+    - A new wallet shows 0.00 XLM and 0.00 JTEST. "Get test JTEST" added exactly 1,000, with the test fee account and with the sponsor
+    - A JTEST payment to an account that does not exist: the review decoded it from the network's preview with nothing unexplained, showed the new caution, and confirmed. The recipient address then held exactly the amount, and the account still did not exist. So a contract token does reach an unopened account and does not open it
+    - A JTEST payment through the sponsor to an existing account: the recipient got exactly the amount. An XLM payment afterwards still works
+    - Cost to the sponsor: about 0.0004 XLM for a claim, about 0.014 XLM for the first JTEST payment to an address
+    - Refused by the sponsor, each without any charge: a claim for an account, for the token's own address, for the XLM contract, for an address with nothing at it, a claim on the XLM contract or on an unknown contract, with two arguments, with none, with a number in place of the address, with an authorization by the sending account, `burn`, a transfer without authorization, and a claim from another origin
+    - On a phone-sized window the token choice sits in one row and nothing scrolls sideways
+  - **Seen on the way, in code from an earlier slice:** right after a wallet was created, opening it failed once with "No wallet was found for this passkey". The wallet existed, and "Sign in" opened it. The network had confirmed the creation, and the read that followed was answered from an older state. **Fixed the same day:** after the creation is confirmed, opening the wallet is tried up to five times, 1.5 seconds apart, and only for that one answer. Checked in the test page by answering the first two reads with "nothing there": the wallet opened. With every read answered that way the old message appears after about six seconds, and "Sign in" then opens the wallet. A creation with no forced answers is as fast as before
+  - **Not checked:** the type check of the new code (no compiler here), a real passkey, the deployed sponsor, a phone
 
 ## Where things run
 

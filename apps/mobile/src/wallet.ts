@@ -4,11 +4,11 @@ import type { Balances, FaucetPort, LedgerPort, Pipeline } from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
-import { sendTestFunds, tokenBalance } from './adapters/stellar';
+import { claimCall, sendTestFunds, tokenBalance } from './adapters/stellar';
 import { createTransfers } from './adapters/transfers';
 import { SPONSOR_URL } from './config';
 
-export { TEST_FUNDS_XLM } from './adapters/stellar';
+export { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM } from './adapters/stellar';
 
 // Who pays the network fees: the sponsor service when the build names one, otherwise a
 // throwaway test account kept in this browser.
@@ -18,7 +18,14 @@ export const session = createSession(kitWallet.account);
 const transfers = createTransfers(kitWallet.signer);
 
 const ledger: LedgerPort = { balance: (token, owner) => tokenBalance(token.contract, owner) };
-const faucet: FaucetPort = { fund: async (address) => { await sendTestFunds(address); } };
+// Test XLM comes from the public faucet. The test token hands itself out: anyone may call its
+// `claim`, and whoever pays the network fees submits that call.
+const faucet: FaucetPort = {
+  fund: async (address, token) => {
+    if (token.native) await sendTestFunds(address);
+    else await feePayer.submit(claimCall(token.contract, address));
+  },
+};
 
 /** A balances store for one wallet. Whoever makes it disposes of it when the wallet is closed. */
 export function balancesOf(address: string): Balances {

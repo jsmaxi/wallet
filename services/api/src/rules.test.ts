@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkCall, checkFee, checkWalletCode, createWindowLimiter, listSetting, stroopsSetting } from './rules.ts';
-import type { AuthFacts, CallFacts, CreateWalletFacts, SponsorPolicy, TransferFacts } from './rules.ts';
+import type { AuthFacts, CallFacts, ClaimFacts, CreateWalletFacts, SponsorPolicy, TransferFacts } from './rules.ts';
 
 // Made-up values in the right shapes. None of them exists on any network.
 const WALLET = 'C' + 'A'.repeat(55);
 const OTHER_WALLET = 'C' + 'B'.repeat(55);
 const TOKEN = 'C' + 'T'.repeat(55);
 const OTHER_TOKEN = 'C' + 'U'.repeat(55);
+const TEST_TOKEN = 'C' + 'J'.repeat(55);
 const VERIFIER = 'C' + 'V'.repeat(55);
 const DEPLOYER = 'G' + 'D'.repeat(55);
 const CODE = 'ab'.repeat(32);
@@ -16,7 +17,8 @@ const policy: SponsorPolicy = {
   accountCodes: [CODE],
   deployer: DEPLOYER,
   verifier: VERIFIER,
-  tokens: [TOKEN],
+  tokens: [TOKEN, TEST_TOKEN],
+  claimTokens: [TEST_TOKEN],
   maxFeeStroops: 5_000_000n,
 };
 
@@ -25,6 +27,9 @@ const auth = (changes: Partial<AuthFacts> = {}): AuthFacts => ({
 });
 const transfer = (changes: Partial<TransferFacts> = {}): CallFacts => ({
   kind: 'transfer', token: TOKEN, from: WALLET, argCount: 3, auth: [auth()], ...changes,
+});
+const claim = (changes: Partial<ClaimFacts> = {}): CallFacts => ({
+  kind: 'claim', token: TEST_TOKEN, to: WALLET, argCount: 1, auth: [], ...changes,
 });
 const create = (changes: Partial<CreateWalletFacts> = {}): CallFacts => ({
   kind: 'create-wallet', code: CODE, deployer: DEPLOYER, onePasskeySigner: true, verifier: VERIFIER,
@@ -64,6 +69,32 @@ test('transfers of other tokens, from non-wallets or in another shape are refuse
   assert.equal(refusal(transfer({ argCount: 2 })), 'not-covered');
 });
 
+test('a claim of the test token for a wallet, with no authorization, is paid for', () => {
+  assert.deepEqual(checkCall(claim(), policy), { ok: true });
+  // Transfers of the test token are paid for like any listed token.
+  assert.deepEqual(checkCall(transfer({ token: TEST_TOKEN }), policy), { ok: true });
+});
+
+test('a claim that carries any authorization is refused', () => {
+  assert.equal(refusal(claim({ auth: [auth()] })), 'authorization-not-accepted');
+  // This is the one that would be an approval by the sponsor's own account.
+  assert.equal(refusal(claim({ auth: [auth({ credentials: 'source-account', address: null })] })), 'authorization-not-accepted');
+  assert.equal(refusal(claim({ auth: [auth(), auth()] })), 'authorization-not-accepted');
+});
+
+test('claims on other tokens, for non-wallets or in another shape are refused', () => {
+  // A token whose transfers are paid for is not thereby a token whose claim is paid for.
+  assert.equal(refusal(claim({ token: TOKEN })), 'token-not-covered');
+  assert.equal(refusal(claim({ token: OTHER_TOKEN })), 'token-not-covered');
+  assert.equal(refusal(claim({ to: null })), 'not-covered');
+  assert.equal(refusal(claim({ argCount: 0 })), 'not-covered');
+  assert.equal(refusal(claim({ argCount: 2 })), 'not-covered');
+  // A claim token that is missing from the token list is not paid for either.
+  const odd: SponsorPolicy = { ...policy, tokens: [TOKEN] };
+  const decision = checkCall(claim(), odd);
+  assert.ok(!decision.ok && decision.code === 'token-not-covered');
+});
+
 test('any other call or request kind is refused', () => {
   assert.equal(refusal({ kind: 'other-call', contract: TOKEN, functionName: 'approve' }), 'not-covered');
   assert.equal(refusal({ kind: 'other-call', contract: WALLET, functionName: 'add_signer' }), 'not-covered');
@@ -95,8 +126,9 @@ test('creating anything else is refused', () => {
 });
 
 test('with nothing approved, nothing is paid for', () => {
-  const empty: SponsorPolicy = { accountCodes: [], deployer: '', verifier: '', tokens: [], maxFeeStroops: 0n };
+  const empty: SponsorPolicy = { accountCodes: [], deployer: '', verifier: '', tokens: [], claimTokens: [], maxFeeStroops: 0n };
   assert.equal(checkCall(transfer(), empty).ok, false);
+  assert.equal(checkCall(claim(), empty).ok, false);
   assert.equal(checkCall(create(), empty).ok, false);
   assert.equal(checkCall(create({ deployer: '', verifier: '' }), empty).ok, false);
   assert.equal(checkWalletCode(CODE, empty).ok, false);

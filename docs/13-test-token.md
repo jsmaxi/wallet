@@ -2,7 +2,7 @@
 
 Researched 2026-12-21. Slice 8 of `12-core-plan.md`: our own test token on testnet, shown next to XLM, with a way to get some.
 
-**Status 2026-12-21:** design B chosen (an open `claim` in the contract). **The contract, its tests, its README and a deploy script are written in `contracts/test-token/`. First cloud run 2026-12-21: the contract compiles as written and all nine tests pass.** **Deployed on testnet 2026-12-21** by the user with `deploy.sh`, as "JAYX Test Token", symbol `JTEST`, at `CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG`. Read back from the network the same day without sending anything: name, symbol and 7 decimals are as given. A `claim` and a `balance` call from the command line worked. The engine, app and sponsor changes are next and not started.
+**Status 2026-12-21:** design B chosen (an open `claim` in the contract). **The contract, its tests, its README and a deploy script are written in `contracts/test-token/`. First cloud run 2026-12-21: the contract compiles as written and all nine tests pass.** **Deployed on testnet 2026-12-21** by the user with `deploy.sh`, as "JAYX Test Token", symbol `JTEST`, at `CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG`. Read back from the network the same day without sending anything: name, symbol and 7 decimals are as given. A `claim` and a `balance` call from the command line worked. **The engine, app and sponsor changes were written the same day** and checked in the test page against the real token: claim, payment and the sponsor's new rule all work. Results are in `12-core-plan.md`, "Progress", slice 8. Still open: the type check, a run with a real passkey, the deployed sponsor.
 
 ## What it is for
 
@@ -197,7 +197,7 @@ Steps 2 and 4 can swap if the contract takes long: the app work can start agains
 
 1. ~~How test tokens are handed out~~ → **decided 2026-12-21: B, an open `claim` in the contract**
 2. ~~Name and symbol~~ → **"JAYX Test Token" / `JTEST`, fixed at the deploy 2026-12-21.** The options were: They must say "test" and must not resemble an existing stablecoin. Safest: name "JAYX Test Token", symbol `JTEST`. With a dollar feel: name "Test Dollar (no value)", symbol `TESTUSD`. Symbols close to real ones (for example anything read as TUSD or USDT) are out
-3. **Go-ahead** for the engine, app and sponsor changes above, once the token's address is known. The contract folder was written after decision 1
+3. ~~Go-ahead for the engine, app and sponsor changes~~ → given 2026-12-21, written the same day
 
 Taken as defaults unless told otherwise: 7 decimals, 1,000 tokens per claim, Rust and the CLI installed on demand in the cloud environment and not added to the dev container image.
 

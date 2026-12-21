@@ -54,6 +54,14 @@ export const TESTNET: NetworkConfig = {
       decimals: 7,
       native: true,
     },
+    // Our own test token (contracts/test-token in this repository). Anyone can mint it: it has no value.
+    {
+      contract: 'CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG',
+      symbol: 'JTEST',
+      name: 'JAYX Test Token',
+      decimals: 7,
+      native: false,
+    },
   ],
 };
 

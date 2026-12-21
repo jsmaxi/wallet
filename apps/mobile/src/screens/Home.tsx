@@ -1,41 +1,45 @@
-// Signed in: the balance, test funds, the wallet's address and the way out.
+// Signed in: the balances, test funds, the wallet's address and the way out.
 import { Linking } from 'react-native';
-import { TESTNET, explorerLink, formatUnits, truncateMiddle } from '@jayx/core';
-import type { SessionState, Wallet } from '@jayx/core';
-import { TEST_FUNDS_XLM, session } from '../wallet';
+import { TESTNET, explorerLink, formatUnits, nativeToken, truncateMiddle } from '@jayx/core';
+import type { SessionState, TokenInfo, Wallet } from '@jayx/core';
+import { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM, session } from '../wallet';
 import { useBalances } from '../useBalances';
 import { Amount, Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Progress, Screen, Title } from '../ui';
 
+const xlm = nativeToken(TESTNET);
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** How much one request for test funds adds, in whole tokens. */
+const perRequest = (token: TokenInfo): string => formatUnits(BigInt(token.native ? TEST_FUNDS_XLM : TEST_TOKEN_CLAIM), 0);
 
 export function Home({ state, wallet, onSend, onReceive }: { state: SessionState; wallet: Wallet; onSend: () => void; onReceive: () => void }) {
   const { balances, funds } = useBalances(wallet.address);
 
-  const main = funds.items[0];
   const empty = funds.status === 'ready' && funds.items.every((item) => item.units === 0n);
   const fundingBusy = funds.funding !== 'idle';
+  const fundingToken = TESTNET.tokens.find((token) => token.contract === funds.fundingToken) ?? null;
+  const testTokens = TESTNET.tokens.filter((token) => !token.native);
 
   return (
     <Screen>
-      <Title>Balance</Title>
-      {main ? (
-        <Amount value={formatUnits(main.units, main.token.decimals, { minFraction: 2 })} unit={main.token.symbol} />
+      <Title>{TESTNET.tokens.length > 1 ? 'Balances' : 'Balance'}</Title>
+      {funds.items.length > 0 ? (
+        funds.items.map((item, index) => (
+          <Amount
+            key={item.token.contract} small={index > 0}
+            value={formatUnits(item.units, item.token.decimals, { minFraction: 2 })} unit={item.token.symbol}
+          />
+        ))
       ) : (
-        <Placeholder label="Reading the balance" />
+        <Placeholder label="Reading the balances" />
       )}
       <Hint>
-        {funds.status === 'loading' && !funds.error ? 'Reading the balance from the test network.' : null}
+        {funds.status === 'loading' && !funds.error ? 'Reading the balances from the test network.' : null}
         {funds.updatedAt ? `Test funds, no real value. Updated ${clock(funds.updatedAt)}.` : null}
       </Hint>
 
       {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
       {funds.error ? <ErrorNotice error={funds.error} /> : null}
-      {funds.fundingError ? <ErrorNotice error={funds.fundingError} onDismiss={() => balances?.clearMessages()} /> : null}
-      {funds.arrived ? (
-        <Notice onDismiss={() => balances?.clearMessages()}>
-          {formatUnits(funds.arrived.units, funds.arrived.decimals)} {funds.arrived.symbol} arrived.
-        </Notice>
-      ) : null}
 
       <Card>
         <Heading>{empty ? 'Receive' : 'Send and receive'}</Heading>
@@ -49,16 +53,32 @@ export function Home({ state, wallet, onSend, onReceive }: { state: SessionState
       <Card>
         <Heading>{empty ? 'This wallet is empty' : 'Test funds'}</Heading>
         <Hint>
-          {empty ? 'Get test funds to try it out. ' : ''}Each request adds {formatUnits(BigInt(TEST_FUNDS_XLM), 0)} test XLM from the public faucet. It costs nothing.
+          {empty ? 'Get test funds to try it out. ' : ''}Each request adds {perRequest(xlm)} test {xlm.symbol} from the public faucet.
+          {testTokens.map((token) => ` ${token.symbol} is this project's own test token: each request adds ${perRequest(token)}.`).join('')} It costs nothing, and none of it has any value.
         </Hint>
-        <Button
-          label="Get test funds" kind={empty ? 'primary' : 'secondary'}
-          disabled={fundingBusy || funds.status !== 'ready'} busy={fundingBusy}
-          onPress={() => void balances?.getTestFunds()}
-        />
-        {funds.funding === 'requesting' ? <Progress>Asking the test faucet. This takes about fifteen seconds.</Progress> : null}
-        {funds.funding === 'confirming' ? <Progress>The faucet has paid. Reading the new balance.</Progress> : null}
-        <Button label="Refresh balance" kind="quiet" disabled={funds.refreshing || fundingBusy} busy={funds.refreshing && !fundingBusy} onPress={() => void balances?.refresh()} />
+        {/* What the last request did is said here, next to the buttons that caused it. */}
+        {funds.fundingError ? <ErrorNotice error={funds.fundingError} onDismiss={() => balances?.clearMessages()} /> : null}
+        {funds.arrived ? (
+          <Notice onDismiss={() => balances?.clearMessages()}>
+            {formatUnits(funds.arrived.units, funds.arrived.decimals)} {funds.arrived.symbol} arrived.
+          </Notice>
+        ) : null}
+        {TESTNET.tokens.map((token, index) => (
+          <Button
+            key={token.contract} label={`Get test ${token.symbol}`} kind={empty && index === 0 ? 'primary' : 'secondary'}
+            disabled={fundingBusy || funds.status !== 'ready'} busy={fundingBusy && funds.fundingToken === token.contract}
+            onPress={() => void balances?.getTestFunds(token)}
+          />
+        ))}
+        {funds.funding === 'requesting' ? (
+          <Progress>
+            {fundingToken && !fundingToken.native
+              ? `Asking the ${fundingToken.symbol} contract for test tokens. This takes a few seconds.`
+              : 'Asking the test faucet. This takes about fifteen seconds.'}
+          </Progress>
+        ) : null}
+        {funds.funding === 'confirming' ? <Progress>The request went through. Reading the new balance.</Progress> : null}
+        <Button label="Refresh balances" kind="quiet" disabled={funds.refreshing || fundingBusy} busy={funds.refreshing && !fundingBusy} onPress={() => void balances?.refresh()} />
       </Card>
 
       <Card>

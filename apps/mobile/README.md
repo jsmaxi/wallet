@@ -3,8 +3,8 @@
 The wallet app: an Expo project with the web target. Right now it can:
 
 - create a wallet with a passkey, keep you signed in after a reload, sign out and sign in again, also on a browser that has never seen the wallet
-- show the XLM balance and get test funds
-- send XLM to an account or a smart wallet, with a review built from the network's own preview before the passkey is asked
+- show the balances of XLM and of JTEST, the project's own test token, and get test funds of both
+- send XLM or JTEST to an account or a smart wallet, with a review built from the network's own preview before the passkey is asked
 - receive, with the address and a QR code
 - let a fee sponsor service pay the network fees, when the build names one
 
@@ -39,16 +39,16 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
-1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with a balance of 0.00 XLM
+1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM and 0.00 JTEST
 2. **Reload the page.** The same wallet opens again without a prompt
 3. **Sign out, then Sign in.** One prompt, the same wallet
 4. **A browser that has never seen the wallet.** Sign out, clear the site's data in the browser or open the address in a second browser, then Sign in. One prompt, the same wallet
 5. **Close a prompt on purpose.** The page should say that nothing was sent
 6. **Build check** (link on the first screen). The verdict says "Workspace works" and the list says "All code came from this address"
-7. **Get test funds.** No device prompt. After about fifteen seconds the balance reads 1,000.00 XLM and a note says "1,000 XLM arrived"
+7. **Get test XLM.** Press "Get test XLM". No device prompt. After about fifteen seconds the balance reads 1,000.00 XLM and a note next to the button says "1,000 XLM arrived"
 8. **Compare with the explorer.** Press "View on the explorer". The XLM balance there should be the same
 9. **Reload the page.** The balance is read again and shows the same figure
-10. **Get test funds a second time.** The balance reads 2,000.00 XLM
+10. **Get test XLM a second time.** The balance reads 2,000.00 XLM
 11. **Send to an account.** On Home press Send. Paste a `G` address that exists, press Continue, type a small amount and press Review. No device prompt appears. After a few seconds the review shows the amount, the address and "An existing account"
 12. **Confirm.** Press "Confirm with passkey". The device prompt should open at once. After a few seconds the screen says "Sent". Press Done. The balance is lower by exactly what you sent, so the wallet paid no fee
 13. **Send to a smart wallet.** Create a second wallet, copy its `C` address, sign back in to the first and send to it. The review says "An existing smart wallet, the same kind as yours". A smart wallet exists from the moment it was created, also with a balance of zero, so the payment opens nothing and there is no caution
@@ -97,13 +97,33 @@ curl -s -X POST http://localhost:8787/sponsor \
 
 If the app cannot reach the sponsor, open the sponsor's address once in a browser tab. A public port may ask for a confirmation the first time.
 
+### Test token
+
+JTEST is the project's own test token, from [contracts/test-token/](../../contracts/test-token/). Anyone can get 1,000 of it with one request, as often as they like, so it has no value. These checks work with either fee payer.
+
+28. **Get test JTEST.** On Home press "Get test JTEST". No device prompt. After a few seconds the second balance reads 1,000.00 JTEST and a note next to the button says "1,000 JTEST arrived". The XLM balance does not change
+29. **Send JTEST.** Press Send and enter a recipient. On the amount step choose JTEST under "Token", type an amount and press Review. The review shows the amount in JTEST. Open Details: the fee figure is in XLM, because network fees are always counted in XLM. Confirm. The JTEST balance is lower by exactly what you sent and the XLM balance is unchanged
+30. **Switch the token.** On the amount step type an amount, then choose the other token. The field is emptied and "Available" shows the other balance
+31. **JTEST to an account that does not exist.** Send any amount of JTEST to a `G` address nobody has used. There is no minimum. The review shows a caution that says the payment will not open the account
+32. **The token's own address.** Paste `CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG` as the recipient. The review says STOP and there is no Confirm button
+33. **Through the fee sponsor.** With the sponsor in use, repeat checks 28 and 29. Both work, and the review's details say "The sponsor"
+34. **The sponsor refuses a claim for another address.** This asks the sponsor to pay for a claim to the token's own address, which is not a wallet. The answer is `403` with the code `wallet-code-not-covered`
+
+```sh
+curl -s -X POST http://localhost:8787/sponsor \
+  -H "Origin: http://localhost:8081" -H "Content-Type: application/json" \
+  -d '{"func":"AAAAAAAAAAELlpBe0ddxg1ybBOvHWiT+o/jiYsefF19CWgOqiZuoTQAAAAVjbGFpbQAAAAAAAAEAAAASAAAAAQuWkF7R13GDXJsE68daJP6j+OJix58XX0JaA6qJm6hN","auth":[]}'
+```
+
 If a step fails, press **Details** in the message and copy the text.
 
 Good to know:
 
 - A passkey belongs to the site address it was made on. A new cloud environment has a new address, so wallets made on the old one do not show up there
 - The public faucet cannot pay a wallet directly. The page makes a throwaway account, lets the faucet fund it and passes 1,000 test XLM on. Its key is not kept
-- Send moves real test XLM. It has no value
+- Send moves real test XLM or JTEST. Neither has any value
+- Test JTEST does not come from the public faucet. The token's contract hands out 1,000 to any address that asks, and the fee payer submits that request
+- Only XLM opens an account. JTEST sent to an account that does not exist waits at that address until the account is opened
 - The QR code holds the plain address and nothing else. The app draws it itself, with no QR library
 - An account address (`G`) that nobody has used does not exist yet. A first payment of at least 1 XLM opens it
 - An account that asks for a memo with every payment, as exchanges do, is refused for now. The wallet cannot add a memo yet

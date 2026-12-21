@@ -20,12 +20,15 @@ The app follows the transaction by its hash. The service keeps no user data.
 
 ## What it pays for
 
-Two things, and nothing else:
+Three things, and nothing else:
 
-- **A token transfer out of a wallet.** The token must be on the list. The paying wallet must run the approved wallet code. The request must carry exactly one authorization, by that wallet, for exactly that transfer.
+- **A token transfer out of a wallet.** The token must be on the list: XLM, the project's test token, and any token named in `EXTRA_TOKENS`. The paying wallet must run the approved wallet code. The request must carry exactly one authorization, by that wallet, for exactly that transfer.
+- **A claim of test tokens.** A call to `claim` on the project's test token, [contracts/test-token/](../../contracts/test-token/), with one argument. The receiving address must be a wallet that runs the approved wallet code. The request must carry no authorization at all, because a claim asks nobody's approval. Only that one token: a `claim` function on any other contract is never paid for.
 - **Creating a wallet** the way the app creates one: the approved wallet code, one passkey, the approved passkey verifier, an address that belongs to that passkey, no extra rules attached.
 
 Everything else is refused: other functions, other tokens, other code, more than one authorization, an authorization that covers further calls, and any authorization "by the account that sends the transaction". That last one would be an authorization by the paying account itself, so it is never accepted.
+
+Before signing, the service also checks that the transaction carries exactly the authorizations that came with the request. A claim came with none. If the network's preview added one, for example by the paying account, the transaction is not signed.
 
 A refused request costs the paying account nothing. So does a request that the network's preview says would fail, such as a repeated request or a bad signature.
 
@@ -47,7 +50,7 @@ Errors look like `{ "error": { "code": "...", "message": "..." } }`. Codes: `not
 | `SPONSOR_SECRET` | Secret key of the paying account. Required | none |
 | `ALLOWED_ORIGINS` | Origins of the app that may call, separated by commas. Required | none, so nothing may call |
 | `MAX_FEE_STROOPS` | The most one request may cost. 10,000,000 stroops are 1 XLM | `5000000` |
-| `EXTRA_TOKENS` | More token contracts to pay transfers for, besides XLM | none |
+| `EXTRA_TOKENS` | More token contracts to pay transfers for, besides XLM and the test token. Claims on them are not paid for | none |
 | `RATE_PER_CLIENT` | Requests one caller may make in a window | `30` |
 | `RATE_OVERALL` | Requests all callers together may make in a window | `600` |
 | `RATE_WINDOW_SECONDS` | Length of a window | `600` |

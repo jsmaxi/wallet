@@ -158,6 +158,11 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
     if (call.facts.kind === 'transfer' && call.facts.from !== null) {
       refuse(checkWalletCode(await codeOf(call.facts.from), config.policy));
     }
+    // Test tokens are handed to wallets of this app only, so that the sponsor does not pay
+    // for filling arbitrary addresses.
+    if (call.facts.kind === 'claim' && call.facts.to !== null) {
+      refuse(checkWalletCode(await codeOf(call.facts.to), config.policy));
+    }
     const hash = await inLine(() => submit(call));
     // Accepted by the network, not yet final. The caller follows the transaction by its hash.
     return answer(202, { hash }, origin);
@@ -175,7 +180,7 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
           service: 'sponsor',
           network: config.network,
           payer: payer.publicKey(),
-          pays: ['create-wallet', 'transfer'],
+          pays: ['create-wallet', 'transfer', 'claim'],
           maxFeeStroops: config.policy.maxFeeStroops.toString(),
         }, origin);
       }

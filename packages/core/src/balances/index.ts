@@ -21,6 +21,8 @@ export type BalancesState = {
   error: ExplainedError | null;
   /** 'requesting': the faucet is working. 'confirming': it is done and the new balance is being read. */
   funding: 'idle' | 'requesting' | 'confirming';
+  /** Contract of the token that test funds are being requested for. Null while idle. */
+  fundingToken: string | null;
   fundingError: ExplainedError | null;
   /** How much the last faucet request added, per token symbol, once it showed up. */
   arrived: { symbol: string; units: bigint; decimals: number } | null;
@@ -31,8 +33,8 @@ export type Balances = {
   subscribe(listener: () => void): () => void;
   /** Reads all balances. Calls made while one is running share its result. */
   refresh(): Promise<void>;
-  /** Asks the faucet for test funds, then waits until the balance shows them. */
-  getTestFunds(): Promise<void>;
+  /** Asks for test funds of one token, then waits until that token's balance shows them. */
+  getTestFunds(token: TokenInfo): Promise<void>;
   clearMessages(): void;
   /** Stops all updates. Call when the wallet is closed. */
   dispose(): void;
@@ -59,7 +61,7 @@ export function createBalances(options: BalancesOptions): Balances {
 
   let state: BalancesState = {
     status: 'loading', items: [], updatedAt: null, refreshing: false,
-    error: null, funding: 'idle', fundingError: null, arrived: null,
+    error: null, funding: 'idle', fundingToken: null, fundingError: null, arrived: null,
   };
   const listeners = new Set<() => void>();
   let disposed = false;
@@ -99,8 +101,7 @@ export function createBalances(options: BalancesOptions): Balances {
     return running;
   }
 
-  const total = (): bigint => state.items.reduce((sum, item) => sum + item.units, 0n);
-  const snapshot = (): Map<string, bigint> => new Map(state.items.map((item) => [item.token.contract, item.units]));
+  const held = (token: TokenInfo): bigint => state.items.find((item) => item.token.contract === token.contract)?.units ?? 0n;
 
   return {
     getState: () => state,
@@ -109,31 +110,30 @@ export function createBalances(options: BalancesOptions): Balances {
       return () => { listeners.delete(listener); };
     },
     refresh,
-    async getTestFunds() {
+    async getTestFunds(token) {
       if (disposed || state.funding !== 'idle') return;
-      set({ funding: 'requesting', fundingError: null, arrived: null });
+      if (!tokens.some((listed) => listed.contract === token.contract)) return;
+      set({ funding: 'requesting', fundingToken: token.contract, fundingError: null, arrived: null });
       try {
         // Know the starting point, so that "arrived" is measured and not assumed.
         if (state.status !== 'ready') await refresh();
-        const before = snapshot();
-        const totalBefore = total();
-        await faucet.fund(owner);
+        const before = held(token);
+        await faucet.fund(owner, token);
         set({ funding: 'confirming' });
         for (let attempt = 0; attempt < confirmAttempts && !disposed; attempt++) {
           if (attempt > 0) await sleep(confirmDelayMs);
           await refresh();
-          if (total() > totalBefore) break;
+          if (held(token) > before) break;
         }
-        const grown = state.items.find((item) => item.units > (before.get(item.token.contract) ?? 0n));
+        const grown = held(token) - before;
         set({
           funding: 'idle',
-          arrived: grown
-            ? { symbol: grown.token.symbol, decimals: grown.token.decimals, units: grown.units - (before.get(grown.token.contract) ?? 0n) }
-            : null,
-          fundingError: grown ? null : explainError(new Error('The test faucet reported success, but the funds do not show yet.')),
+          fundingToken: null,
+          arrived: grown > 0n ? { symbol: token.symbol, decimals: token.decimals, units: grown } : null,
+          fundingError: grown > 0n ? null : explainError(new Error('The test faucet reported success, but the funds do not show yet.')),
         });
       } catch (error) {
-        set({ funding: 'idle', fundingError: explainError(error) });
+        set({ funding: 'idle', fundingToken: null, fundingError: explainError(error) });
       }
     },
     clearMessages() {

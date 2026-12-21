@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { assessTransfer, worstLevel } from './index.ts';
 import type { RiskInput } from './index.ts';
 import { decodeSimulation } from '../decode/index.ts';
-import { ACCOUNT, OTHER_ACCOUNT, WALLET, XLM, recordedTransfer } from '../testing/fixtures.ts';
+import { ACCOUNT, OTHER_ACCOUNT, SOME_CONTRACT, WALLET, XLM, recordedTransfer, transferCall } from '../testing/fixtures.ts';
 
 const UNITS = 125_000_000n; // 12.5 XLM
 
@@ -66,6 +66,26 @@ test('the recipient kinds map to the right level', () => {
   assert.deepEqual(codes({ recipient: 'missing-account' }), ['caution:recipient-new-account']);
   assert.deepEqual(codes({ recipient: 'memo-account' }), ['block:recipient-needs-memo']);
   assert.deepEqual(codes({ recipient: 'unknown' }), ['caution:recipient-not-checked']);
+});
+
+test('a missing account: XLM opens it, any other token does not, and the text says which', () => {
+  const xlm = assessTransfer(input({ recipient: 'missing-account' }))[0];
+  assert.match(xlm?.title ?? '', /will open it/);
+
+  const TOKEN = { contract: SOME_CONTRACT, symbol: 'JTEST', name: 'Test Token', decimals: 7, native: false };
+  const simulation = recordedTransfer(ACCOUNT, UNITS);
+  simulation.call = transferCall(WALLET, ACCOUNT, UNITS, TOKEN.contract);
+  simulation.auth = [{ signer: WALLET, root: transferCall(WALLET, ACCOUNT, UNITS, TOKEN.contract) }];
+  simulation.moves = [{ token: TOKEN.contract, from: WALLET, to: ACCOUNT, units: UNITS }];
+  const risks = assessTransfer(input({
+    intent: { token: TOKEN, to: ACCOUNT, units: UNITS },
+    summary: decodeSimulation(simulation, { wallet: WALLET, tokens: [TOKEN] }),
+    recipient: 'missing-account',
+  }));
+  assert.deepEqual(risks.map((risk) => `${risk.level}:${risk.code}`), ['caution:recipient-new-account']);
+  assert.match(risks[0]?.title ?? '', /will not open it/);
+  assert.match(risks[0]?.detail ?? '', /JTEST will wait at this address/);
+  assert.match(risks[0]?.detail ?? '', /opened with XLM/);
 });
 
 test('the most serious finding comes first', () => {

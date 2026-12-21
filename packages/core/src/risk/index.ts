@@ -81,8 +81,14 @@ export function assessTransfer(input: RiskInput): Risk[] {
         'The funds will wait there. Only the party who can create a wallet at exactly this address will be able to use them.');
       break;
     case 'missing-account':
-      add('recipient-new-account', 'caution', 'This account does not exist yet. This payment will open it.',
-        'Nobody has used this address before. If it is mistyped, the funds go to an account that no one may hold the key to. Check it with the recipient.');
+      if (intent.token.native) {
+        add('recipient-new-account', 'caution', 'This account does not exist yet. This payment will open it.',
+          'Nobody has used this address before. If it is mistyped, the funds go to an account that no one may hold the key to. Check it with the recipient.');
+      } else {
+        // Only XLM opens an account. Any other token is kept by its own contract under the address.
+        add('recipient-new-account', 'caution', 'This account does not exist yet. This payment will not open it.',
+          `The ${symbol} will wait at this address. The recipient can use it only after the account has been opened with XLM. If the address is mistyped, no one may hold the key to it. Check it with the recipient.`);
+      }
       break;
     case 'memo-account':
       add('recipient-needs-memo', 'block', 'This account needs a memo with every payment.',

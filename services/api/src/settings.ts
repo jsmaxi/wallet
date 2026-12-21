@@ -19,6 +19,8 @@ const TESTNET = {
   verifier: 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
   /** XLM as a token contract. */
   nativeToken: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
+  /** This project's own test token (contracts/test-token). Anyone can claim it: it has no value. */
+  testToken: 'CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG',
 };
 
 /**
@@ -44,7 +46,8 @@ const count = (value: string | undefined, fallback: number, name: string): numbe
  * Settings read:
  * - SPONSOR_SECRET   secret key of the paying account (required, from the host's secret store)
  * - ALLOWED_ORIGINS  comma-separated origins of the app (required, nothing is allowed without it)
- * - EXTRA_TOKENS     comma-separated token contracts to pay transfers for, besides XLM
+ * - EXTRA_TOKENS     comma-separated token contracts to pay transfers for, besides XLM and the
+ *                    test token. Their `claim` function, if they have one, is never paid for
  * - MAX_FEE_STROOPS  the most one request may cost
  * - RATE_PER_CLIENT, RATE_OVERALL, RATE_WINDOW_SECONDS  request limits
  * - RPC_URL          another test-network RPC server
@@ -65,7 +68,8 @@ export function configFromSettings(
       accountCodes: [TESTNET.accountCode],
       deployer: sharedDeployer(),
       verifier: TESTNET.verifier,
-      tokens: [TESTNET.nativeToken, ...listSetting(settings.EXTRA_TOKENS)],
+      tokens: [TESTNET.nativeToken, TESTNET.testToken, ...listSetting(settings.EXTRA_TOKENS)],
+      claimTokens: [TESTNET.testToken],
       maxFeeStroops: stroopsSetting(settings.MAX_FEE_STROOPS, DEFAULT_MAX_FEE_STROOPS, 'MAX_FEE_STROOPS'),
     },
     limiter: parts.limiter ?? createWindowLimiter({

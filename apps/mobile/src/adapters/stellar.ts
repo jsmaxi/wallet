@@ -162,6 +162,23 @@ export async function sendTestFunds(to: string): Promise<Submitted> {
   return signAndWait(await rpcServer().prepareTransaction(transaction), helper);
 }
 
+/** Whole tokens that one claim of the test token adds. The amount is fixed in the token's contract. */
+export const TEST_TOKEN_CLAIM = 1000;
+
+/**
+ * The call that claims test tokens for an address: `claim(to)` on the test token's contract.
+ * Anyone may make it and nobody has to approve it, so it carries no authorization. Whoever
+ * pays the network fees submits it.
+ */
+export function claimCall(tokenContract: string, to: string): HostCall {
+  const func = xdr.HostFunction.hostFunctionTypeInvokeContract(new xdr.InvokeContractArgs({
+    contractAddress: Address.fromString(tokenContract).toScAddress(),
+    functionName: 'claim',
+    args: [Address.fromString(to).toScVal()],
+  }));
+  return { func: func.toXdr('base64'), auth: [] };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Payments: build, let the network preview, and turn the preview into plain data for the engine.
 // ---------------------------------------------------------------------------------------------
