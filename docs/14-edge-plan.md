@@ -1,6 +1,6 @@
 # 14 — Edge plan (work-order step 3)
 
-Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slice 10 (engine) is written and passed in the test page, the cloud run is open (section "Progress"). Slice 11 (spending limit) is written and passed in the test page with both fee payers, the cloud run is open (checks 39 to 47).**
+Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slices 10 (engine) and 11 (spending limit) are done: the user ran all 47 checks of the app README on 2026-12-21 and reported them as passed (section "Progress"). Slice 12 is planned (section "Slice 12 plan") and waits for four choices.**
 
 - Scope source: "Should" in `09-hackathon-plan.md`: transactions from outside with risk flags, a spending limit, a second way in with a lock-out guard
 - Not in this step: the wallet sheet, brand, About (step 4); approvals list, contacts, price (Stretch)
@@ -213,8 +213,8 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
 | # | Slice | Proves or delivers | Depends on |
 |---|---|---|---|
 | 9 | **Spike, no screens. Done 2026-12-21** | On testnet from the test page: a limit rule set through `signAdmin` and the fee payer, a payment over it refused with #3221, the engine naming the rule, a recovery-code rule added, a rule change signed by the code with our own routine, a passkey made outside wallet creation signing in, the address-in-user-ID idea. Fees measured. Every "unverified" below is settled here | nothing |
-| 10 | **Engine: rules, guard, one-call pipeline. Written 2026-12-21, cloud run open** | `rules`, wider `decode` and `risk`, the pipeline for any call, the creation search fixed. Payments keep working unchanged (all 34 checks) | 9 |
-| 11 | **Spending limit (L1). Written 2026-12-21, cloud run open** | Settings: set and remove a daily limit per token. Send shows what is left. Over the limit is refused by the contract and explained. Sponsor pays for the two rule functions | 10 |
+| 10 | **Engine: rules, guard, one-call pipeline. Done 2026-12-21** | `rules`, wider `decode` and `risk`, the pipeline for any call, the creation search fixed. Payments keep working unchanged (all 34 checks) | 9 |
+| 11 | **Spending limit (L1). Done 2026-12-21** | Settings: set and remove a daily limit per token. Send shows what is left. Over the limit is refused by the contract and explained. Sponsor pays for the two rule functions | 10 |
 | 12 | **Transactions from outside** | Paste screen, examples, risk table, STOP cases. Sponsor pays for `approve` on listed tokens | 10 |
 | 13 | **Recovery code and guard** | Add a code, recover with it on a clean browser, put the new passkey on the limit rules, remove a lost passkey. Guard checks on every path | 10, 11 for the sponsor rules |
 | 14 | **If time is left** | A second passkey (R2), then "Lock the limit" (L2) | 13 |
@@ -304,10 +304,118 @@ Written 2026-12-21 after slice 10. **The owner chose all four recommended option
 3. **Where**: a Settings screen behind a button on Home (recommended), or a card on Home itself
 4. **Period**: a day only (recommended), or a choice of day and week
 
+## Slice 12 plan: transactions from outside
+
+Written 2026-12-21 after slice 11. Not started. Needs the four choices at the end. Design: section A.
+
+### Done when
+
+- A pasted transaction is taken apart, previewed by the network and explained before any device prompt
+- The three forms of section A are accepted: an envelope, a bare contract call, a `web+stellar:tx` link. Everything else is refused with a reason
+- Every row of the risk table in section A can be seen in the app. A STOP has no Confirm button and no prepared signature
+- A small `approve` on a listed token can be confirmed with either fee payer and shows on the network
+- A call that changes the wallet itself is STOP, also when it sits beneath another call
+- "Try an example" offers three examples built for the open wallet
+- Checks in the app README, run in the test page first, then with a real passkey
+
+### What is already there (slice 10)
+
+- The decoder for any single call (`decodeCall`) and the risk table (`assessCall`), both unit-tested
+- The shared flow (prepare, review, confirm, submit) that payments and rule changes use
+- The rule choice: everything but a transfer of a limited token is signed under the key's own way in
+
+### Intake
+
+- Split in two, because the engine has no transaction-format reader of its own and gets none:
+  - **Engine, `intake` (new):** what kind of text is this (link, base64, something else), size limits, the link's parts, and the decision "accept or refuse, and why" from plain facts
+  - **Network adapter:** reads the base64 with the Stellar SDK and hands those plain facts to the engine: how many operations, what kind, the call, what else the envelope carried
+- Telling an envelope from a bare call: the text must read completely as one of the two and write back to the same bytes. If it reads as both or neither, it is refused **(unverified with the SDK in use, first thing to prove)**
+- Refused, each with its own sentence:
+  - a secret key (the field is emptied at once, as on Send)
+  - not base64, too long, or not transaction data
+  - more than one operation, or an operation that is not a contract call
+  - a contract upload or a contract creation
+  - a fee-bump envelope
+  - a link that is not `tx` (a `pay` link: "use Send"), a link for another network, a link that asks for fields to be replaced
+- Never used from the paste: the envelope's source account, sequence number, fee, time limits, memo, signatures and its own approvals. The review says so in one line, and names a memo if there was one, because it is not carried over
+- A link's callback address is never called. A link's message text is not shown: it comes from whoever made the link
+
+### Flow
+
+- A new flow on the shared one, for a call from outside. Prepare does, in this order:
+  - the adapter builds the one call with the fee payer as the sender and lets the network preview it
+  - decode, then the risk table with origin "outside"
+  - **only when nothing blocks:** read the rules, pick the rule, get the signature ready. A blocked call never gets a prepared signature
+- The balance for the "more than you hold" check is read for the token an `approve` names
+- **A pasted plain payment** (a transfer of a listed token out of this wallet): choice 1
+- **Who pays:** the review knows before the prompt whether the fee payer covers the call (choice 3)
+- After confirmation: the result and the explorer link. No second look: there is nothing to compare an unknown call with
+
+### Screens
+
+- **Home:** one more button in the "Send and receive" card, "Paste a transaction" (choice 2)
+- **Paste:** a tall field, "Paste from the clipboard", what was recognised ("An envelope with one contract call"), the refusal sentence if any, and "Try an example"
+- **Review**, same layout as a payment review:
+  - what is called, on which contract, in plain words where the wallet can read it (payment, permission to spend, a change to the wallet), raw function and arguments where it cannot
+  - what leaves the wallet in the preview, and which further calls the approval covers
+  - the risk notes, the tick box on cautions, Confirm with passkey
+  - details: the approvals asked of the wallet, the rule the signature names, who pays, the signature's end
+- **Examples** (labelled as examples, nothing is sent by choosing one):
+  - a small permission: `approve` of 1 JTEST for a day → caution, can be confirmed
+  - an unlimited permission: `approve` of the largest possible amount → STOP
+  - a call that adds a key to the wallet: `add_signer` on the wallet itself → STOP
+  - The spender in the examples is a fixed address that nobody holds the key to
+
+### Fee sponsor
+
+- New rule: `approve` on a listed token, four arguments, the owner is a wallet that runs the approved code, one approval by that wallet for exactly this call, nothing beneath it. The amount is not the sponsor's concern: the wallet's review is where that is judged
+- Unit tests. The status answer lists it
+- The host must be deployed again before the hosted app can confirm a pasted `approve`
+
+### Engine additions
+
+- `intake` with unit tests for every accepted form and every refusal
+- The outside-call flow with unit tests: blocked calls never reach the signer, the rule is named, a closed prompt prepares again
+- `risk`: two findings more
+  - "the fee payer does not cover this call" (choice 3)
+  - an `approve` on a token that has a spending limit (choice 4)
+- `errors`: "this is not a transaction the wallet can take" with the intake's sentence
+
+### Order of work
+
+1. Prove in the test page: telling the forms apart · an `approve` built from pasted data, signed behind the held prompt and confirmed · the longest end date a token accepts for an allowance, so that the examples pass the preview · what the network reserves for an `approve`
+2. Engine with unit tests
+3. Adapter, sponsor rule with unit tests
+4. Screens and examples
+5. Test page run with both fee payers, README checks, docs
+
+### Risks
+
+- Telling an envelope from a bare call depends on how strict the SDK's reader is **(unverified)**. If it is lenient, the paste screen asks which of the two it is
+- A token refuses an allowance that ends too far ahead. The "long-lasting permission" caution can then only be shown up to that bound **(unverified)**
+- The preview shows token movements only for standard transfer events. A contract that moves value another way is "cannot be explained", never "safe"
+- An allowance is outside the spending limit by design of the limit (it counts the wallet's own transfers). The app can say so (choice 4), it cannot change it
+- ~~Slices 10 and 11 are not type-checked yet~~ → their checks passed on 2026-12-21
+
+### Choices
+
+1. **A pasted plain payment**
+   - A, recommended: hand it to the normal payment review. Recipient checks, the spending limit and the limit rule apply exactly as on Send, and a note says it was pasted
+   - B: treat it as any other call. Simpler, but the recipient checks and the limit check before the prompt are missing
+2. **Where the entry is**
+   - A, recommended: a button "Paste a transaction" on Home, next to Send and Receive
+   - B: a link on the first step of Send
+3. **A call the fee sponsor does not pay for** (anything but a payment or an `approve` on a listed token)
+   - A, recommended: STOP at the review, "the fee sponsor does not pay for this kind of call". It can be read, not sent. The app keeps a short copy of the sponsor's list for this, and the sponsor stays the one that decides
+   - B: let the passkey sign, then show the sponsor's refusal. No copy of the list, but a device prompt for nothing
+4. **An `approve` on a token that has a spending limit**
+   - A, recommended: a caution that says the permission is not counted by the limit: the spender can take the amount on top of it
+   - B: STOP while the token has a limit
+
 ## Progress
 
 - **Slice 9 — done 2026-12-21.** Results above
-- **Slice 11 — written 2026-12-21 and checked in the test page on the real test network, with the test fee account and with the sponsor. Not yet run in the cloud environment: the type check and a real passkey (checks 39 to 47 in `apps/mobile/README.md`).**
+- **Slice 11 — done 2026-12-21.** Written and checked in the test page on the real test network, with the test fee account and with the sponsor. The user then ran checks 39 to 47 of `apps/mobile/README.md` and reported them as passed, with no failing step named
   - The three open points of the plan, proven first
     - The library's signature for wallet changes (`signAdmin`) goes through the same held prompt: one prompt, three network reads before it, none after it. No extra code was needed
     - What the network reserves: first payment under a limit 0.318 XLM (charged 0.276), later ones 0.037, adding a limit rule 0.16 to 0.20, removing one 0.096. All under the sponsor's 0.5 XLM. The sponsor's limit stays as it is
@@ -341,7 +449,7 @@ Written 2026-12-21 after slice 10. **The owner chose all four recommended option
     - The type check, a real passkey, the deployed sponsor
     - A rule change is not offered for anything but a limit yet (recovery is slice 13)
     - The previewed call's arguments (signers, policy values) are shown as "vec" and "map". They are compared with the review only after confirmation, by reading the rules. The limit's amount itself is not compared: the rules hold the policy, not its values. Settings shows the amount the policy holds right after
-- **Slice 10 — written 2026-12-21 and checked in the test page on the real test network. Not yet run in the cloud environment: the type check and a real passkey (checks 35 to 38 in `apps/mobile/README.md`).**
+- **Slice 10 — done 2026-12-21.** Written and checked in the test page on the real test network. The user then ran checks 35 to 38 of `apps/mobile/README.md`, which include the first type check of this code, and reported them as passed
   - Engine
     - `rules` (new): rules, keys and limits as plain data. Which rule a signature names (a transfer of a token with a limit rule goes under that rule, everything else under the key's own way in). What is left of a limit, counted the way the policy counts and never more than it will allow. The lock-out guard as one function that takes the rules, a change and the keys at hand, and answers with the rules as they will be or with a refusal in a sentence. A comparison of the rules after a change with what was promised
     - `decode`: any single call, beside the payment decoder that is unchanged. Kinds: transfer, approve, a call to the wallet's own contract, other, not a call. It lists what the wallet approves, approvals that are not the call itself, further calls at any depth, other parties that must sign, and what leaves or arrives
