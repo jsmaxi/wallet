@@ -4,11 +4,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FAVICON, drawingUri } from './brand';
+import { WIDE_WINDOW } from './prefs';
+import type { Density, DockEdge } from './prefs';
 import { TARGET, colors, figures, fonts, motion, radius, safe, sizes, space, weights } from './theme';
 import { Choice, Hint, TextButton } from './ui';
-
-export type DockEdge = 'bottom' | 'top' | 'left' | 'right';
-export type Density = 'condensed' | 'full';
 
 /** One token as the sheet shows it. `limitLeft` is what is left of its spending limit, if it has one. */
 export type SheetToken = { symbol: string; amount: string; limitLeft: string | null };
@@ -21,7 +20,25 @@ export const SHEET_BAR = 64;
 /** The closed sheet at the left or right. */
 export const SHEET_RAIL = 48;
 
-const HIDDEN = '\u2022\u2022\u2022\u2022';
+/** What stands in for an amount that is hidden. */
+export const HIDDEN_AMOUNT = '\u2022\u2022\u2022\u2022';
+const HIDDEN = HIDDEN_AMOUNT;
+
+const upright = (edge: DockEdge): boolean => edge === 'bottom' || edge === 'top';
+/** How wide the open part is at the left or right of a window this wide. */
+const panelWidthFor = (windowWidth: number): number => Math.max(240, Math.min(360, windowWidth - SHEET_RAIL - space.xl));
+
+/** True when the open sheet lies over the page. On a wide window a side dock stands beside the page instead. */
+export const sheetCovers = (edge: DockEdge, windowWidth: number): boolean => upright(edge) || windowWidth < WIDE_WINDOW;
+
+/**
+ * How much of its edge the sheet takes from the page: the closed bar or rail, and the whole panel
+ * where it stands open beside the page.
+ */
+export function sheetRoom(edge: DockEdge, open: boolean, windowWidth: number): number {
+  if (upright(edge)) return SHEET_BAR;
+  return open && !sheetCovers(edge, windowWidth) ? SHEET_RAIL + panelWidthFor(windowWidth) : SHEET_RAIL;
+}
 const EDGES: { value: DockEdge; label: string }[] = [
   { value: 'bottom', label: 'Bottom' }, { value: 'top', label: 'Top' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' },
 ];
@@ -49,7 +66,7 @@ export function WalletSheet(props: {
   onExplorer: (() => void) | null;
 }) {
   const { open, edge, density, hidden, tokens } = props;
-  const vertical = edge === 'bottom' || edge === 'top';
+  const vertical = upright(edge);
   const full = density === 'full';
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [measured, setMeasured] = useState(0);
@@ -58,7 +75,7 @@ export function WalletSheet(props: {
 
   // The open part's size along the dock's direction. Sideways it is chosen, upright it is as tall as
   // its content up to four fifths of the screen.
-  const panelWidth = Math.max(240, Math.min(360, box.width - SHEET_RAIL - space.xl));
+  const panelWidth = panelWidthFor(box.width);
   const panelHeight = Math.max(200, Math.round(box.height * 0.8) - SHEET_BAR);
   const size = vertical ? measured : panelWidth;
 
@@ -125,7 +142,7 @@ export function WalletSheet(props: {
           <View style={styles.tokenSide}>
             <Text style={styles.tokenAmount} accessibilityLabel={hidden ? 'Hidden' : token.amount}>{hidden ? HIDDEN : token.amount}</Text>
             {full && token.limitLeft !== null ? (
-              <Text style={styles.tokenNote}>{hidden ? 'A daily limit is set' : `${token.limitLeft} left of today's limit`}</Text>
+              <Text style={styles.tokenNote}>{hidden ? 'A spending limit is set' : `${token.limitLeft} left of the spending limit`}</Text>
             ) : null}
           </View>
         </View>
@@ -149,7 +166,7 @@ export function WalletSheet(props: {
 
       <View style={styles.links}>
         {props.links.map((link) => <TextButton key={link.label} label={link.label} disabled={link.disabled} onPress={link.onPress} />)}
-        {full && props.onExplorer ? <TextButton label="View on the explorer" onPress={props.onExplorer} /> : null}
+        {props.onExplorer ? <TextButton label="View on the explorer" onPress={props.onExplorer} /> : null}
       </View>
 
       <View style={styles.tune}>
@@ -182,7 +199,7 @@ export function WalletSheet(props: {
   );
 
   // On a wide window a side dock is a side panel: the page beside it stays in use, so nothing covers it.
-  const covers = vertical || box.width < 900;
+  const covers = sheetCovers(edge, box.width);
 
   return (
     <View
@@ -191,7 +208,8 @@ export function WalletSheet(props: {
     >
       {covers ? (
         <Animated.View style={[styles.cover, { opacity: openness }, !open && styles.through]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close the wallet panel" onPress={() => props.onOpenChange(false)} style={styles.fill} />
+          {/* Only while open: a closed panel leaves nothing to press or to read out here. */}
+          {open ? <Pressable accessibilityRole="button" accessibilityLabel="Close the wallet panel" onPress={() => props.onOpenChange(false)} style={styles.fill} /> : null}
         </Animated.View>
       ) : null}
       <View style={[styles.dock, DOCK[edge], box.width === 0 && styles.unseen]}>

@@ -9,6 +9,7 @@ The wallet app: an Expo project with the web target. Right now it can:
 - set a spending limit per token, which the wallet's own contract enforces
 - take a transaction that was made somewhere else, explain what it would do and warn or stop before the passkey is asked
 - let a fee sponsor service pay the network fees, when the build names one
+- keep every action in a wallet panel that slides in from an edge of the screen, with the edge and the amount of detail as settings
 
 A build check screen is one link away.
 
@@ -41,17 +42,19 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
+Where things are: the first screen shows the balances. Everything you can do is in the **wallet panel**, the bar at the bottom of the screen with "WALLET" and the address on it. Press the bar to open it. It holds **Send**, **Receive**, **Paste** (a transaction), **Funds** (test funds), **Settings**, **Sign out** and **View on the explorer**. On a wide window the panel stands open at the right instead. Where a check below says to press one of these, open the panel first.
+
 1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM and 0.00 JTEST
 2. **Reload the page.** The same wallet opens again without a prompt
 3. **Sign out, then Sign in.** One prompt, the same wallet
 4. **A browser that has never seen the wallet.** Sign out, clear the site's data in the browser or open the address in a second browser, then Sign in. One prompt, the same wallet
 5. **Close a prompt on purpose.** The page should say that nothing was sent
 6. **Build check** (link on the first screen). The verdict says "Workspace works" and the list says "All code came from this address"
-7. **Get test XLM.** Press "Get test XLM". No device prompt. After about fifteen seconds the balance reads 1,000.00 XLM and a note next to the button says "1,000 XLM arrived"
-8. **Compare with the explorer.** Press "View on the explorer". The XLM balance there should be the same
+7. **Get test XLM.** On the first screen of the empty wallet press "Get test XLM". No device prompt. After about fifteen seconds the balance reads 1,000.00 XLM and a note next to the button says "1,000 XLM arrived"
+8. **Compare with the explorer.** In the wallet panel press "View on the explorer". The XLM balance there should be the same
 9. **Reload the page.** The balance is read again and shows the same figure
-10. **Get test XLM a second time.** The balance reads 2,000.00 XLM
-11. **Send to an account.** On Home press Send. Paste a `G` address that exists, press Continue, type a small amount and press Review. No device prompt appears. After a few seconds the review shows the amount, the address and "An existing account"
+10. **Get test XLM a second time.** In the wallet panel press **Funds**, then "Get test XLM". The line under "You have" reads 2,000.00 XLM, and so does the first screen after **Back to the wallet**
+11. **Send to an account.** In the wallet panel press Send. Paste a `G` address that exists, press Continue, type a small amount and press Review. No device prompt appears. After a few seconds the review shows the amount, the address and "An existing account"
 12. **Confirm.** Press "Confirm with passkey". The device prompt should open at once. After a few seconds the screen says "Sent". Press Done. The balance is lower by exactly what you sent, so the wallet paid no fee
 13. **Send to a smart wallet.** Create a second wallet, copy its `C` address, sign back in to the first and send to it. The review says "An existing smart wallet, the same kind as yours". A smart wallet exists from the moment it was created, also with a balance of zero, so the payment opens nothing and there is no caution
 14. **Close the prompt on purpose.** On the review press Confirm and close the device prompt. The page says nothing was sent and gets ready again. Confirm once more and let it through
@@ -61,9 +64,9 @@ The tests and the type check also run on GitHub for every push and pull request 
 18. **Your own address and a secret key.** Paste the address of the wallet you are signed in to: the page says so and Continue stays off. Paste any text starting with `S` that is a secret key of a throwaway test account: the field is emptied and a warning appears
 19. **The whole balance.** On the amount step press "Use the whole balance" and Review. The review shows a caution that nothing will be left. You do not need to confirm it
 20. **On a phone-sized window.** Make the browser window narrow or use a phone. Nothing should need sideways scrolling
-21. **Receive.** On Home press Receive. A QR code and your address appear. Press "Copy address" and paste it somewhere: it is the same address
+21. **Receive.** In the wallet panel press Receive. A QR code and your address appear. Press "Copy address" and paste it somewhere: it is the same address
 22. **Scan the code.** Point a phone camera or any QR reader at the code. It should read the same address, 56 characters starting with `C`
-23. **Pay the scanned address.** If you have a second wallet or the Stellar CLI at hand, send test XLM to the address you scanned and check that the balance on Home goes up
+23. **Pay the scanned address.** If you have a second wallet or the Stellar CLI at hand, send test XLM to the address you scanned and check that the balance on the first screen goes up
 
 ### Fee sponsor
 
@@ -103,7 +106,7 @@ If the app cannot reach the sponsor, open the sponsor's address once in a browse
 
 JTEST is the project's own test token, from [contracts/test-token/](../../contracts/test-token/). Anyone can get 1,000 of it with one request, as often as they like, so it has no value. These checks work with either fee payer.
 
-28. **Get test JTEST.** On Home press "Get test JTEST". No device prompt. After a few seconds the second balance reads 1,000.00 JTEST and a note next to the button says "1,000 JTEST arrived". The XLM balance does not change
+28. **Get test JTEST.** In the wallet panel press **Funds**, then "Get test JTEST". No device prompt. After a few seconds the second balance reads 1,000.00 JTEST and a note next to the button says "1,000 JTEST arrived". The XLM balance does not change
 29. **Send JTEST.** Press Send and enter a recipient. On the amount step choose JTEST under "Token", type an amount and press Review. The review shows the amount in JTEST. Open Details: the fee figure is in XLM, because network fees are always counted in XLM. Confirm. The JTEST balance is lower by exactly what you sent and the XLM balance is unchanged
 30. **Switch the token.** On the amount step type an amount, then choose the other token. The field is emptied and "Available" shows the other balance
 31. **JTEST to an account that does not exist.** Send any amount of JTEST to a `G` address nobody has used. There is no minimum. The review shows a caution that says the payment will not open the account
@@ -128,7 +131,7 @@ The app now reads the wallet's own rules from the network before every payment. 
 
 ### Spending limit
 
-The wallet card on the first screen has a **Settings** button. Settings shows one line per token: its spending limit, or "No limit". A limit is a rule in the wallet's own contract on the network. The app shows it and asks for your passkey to change it. The contract is what enforces it.
+The wallet panel has a **Settings** link. Settings shows one line per token: its spending limit, or "No limit". A limit is a rule in the wallet's own contract on the network. The app shows it and asks for your passkey to change it. The contract is what enforces it.
 
 With the fee sponsor, the sponsor must run the code of this version. Restart `pnpm sponsor`, or deploy again on the host, before these checks.
 
@@ -144,7 +147,7 @@ With the fee sponsor, the sponsor must run the code of this version. Restart `pn
 
 ### Transactions from outside
 
-The first screen has a **Paste a transaction** button. It is for a transaction that another site or tool made and asks this wallet to sign. The wallet takes the one contract call out of it, lets the network preview that call and explains it. A call that a rule stops never reaches the device prompt.
+The wallet panel has a **Paste** button, "Paste a transaction" in its full form. It is for a transaction that another site or tool made and asks this wallet to sign. The wallet takes the one contract call out of it, lets the network preview that call and explains it. A call that a rule stops never reaches the device prompt.
 
 With the fee sponsor, the sponsor must run the code of this version. Restart `pnpm sponsor`, or deploy again on the host, before these checks.
 
@@ -235,9 +238,32 @@ The fee sponsor needs no new version for these checks.
 
 If a step fails, press **Details** in the message if there is one, and say which screen it was.
 
+### The wallet panel
+
+The first screen is now a calm page: the balances, a way to hide them, and a short list of what would make the wallet safer. Every action lives in the wallet panel, which slides in from an edge of the screen. Where it docks and how much it shows are settings inside the panel. They are kept in this browser.
+
+The fee sponsor needs no new version for these checks.
+
+91. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
+92. **Open and close.** On a narrow window press the bar at the bottom. The panel slides up and the page behind it dims. It lists both balances and the buttons Send, Receive, Paste and Funds. Press the bar again, or the dimmed page: it closes
+93. **Every action.** From the panel open Send, Receive, Paste, Funds and Settings in turn and come back from each. Each opens the screen it names, and the panel is closed again on return
+94. **A payment from the panel.** Open the panel, press Send and make a small payment as in checks 11 and 12. After **Done** the first screen shows the lower balance
+95. **Hide the balances.** Press **Hide the balances** on the first screen. Both amounts become dots, on the page and on the bar. Reload the page: they are still hidden. Press **Show the balances**
+96. **More detail.** Open the panel, press **Panel settings** and choose **Full**. The buttons carry their full names, a line says when the balances were read, and a token with a spending limit shows what is left of it
+97. **Another edge.** Under **Dock to** choose Top, then Left, then Right. The panel moves to that edge each time and stays open. Close it: the page leaves room for the closed bar and nothing is covered. Reload the page: the panel is where you left it. Choose Bottom and Condensed again
+98. **A wide window.** Make the window wider than about 900 points and choose **Right**. The panel stands open beside the page, the page is not dimmed and stays in use
+99. **Make it safer.** With funds in the wallet the first screen shows "Make this wallet safer" with three lines. A line for something the wallet has carries a tick. A line for something it lacks is a link that opens Settings. Add a recovery code or set a limit, come back: that line now has its tick
+100. **An empty wallet.** Sign out and create a new wallet. The first screen shows "This wallet is empty" with the two buttons for test funds. In the panel Send is off and Funds is the main button. Press "Get test XLM": the note that it arrived stays on the first screen until you dismiss it
+101. **With the keyboard.** Press Tab on the first screen with the panel closed. Focus goes to the links on the page and to the bar, and never to a button inside the closed panel
+102. **Less movement.** Only if the device has a "reduce motion" setting: turn it on and open the panel. It appears at once without sliding
+
+If a step fails, say which edge and which window width it was.
+
 Good to know:
 
-- `src/WalletSheet.tsx` is the wallet panel of the next step. No screen uses it yet
+- The panel cannot be dragged yet. It opens and closes by a press
+- While the panel lies open over the page, the keyboard can still reach the links on the dimmed page
+- "About" is not in the panel yet. It comes with the next step
 
 - A recovery code is as strong as the passkey. Whoever has it can do everything with the wallet, with no device and no fingerprint. Enter it only in the wallet itself
 - The code alone does not say which wallet it opens. Keep the wallet's address with it

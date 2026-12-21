@@ -9,6 +9,7 @@ import { Receive } from './src/screens/Receive';
 import { Recover } from './src/screens/Recover';
 import { Send } from './src/screens/Send';
 import { Settings } from './src/screens/Settings';
+import { TestFunds } from './src/screens/TestFunds';
 import { Welcome } from './src/screens/Welcome';
 import { Progress, Screen, Title } from './src/ui';
 import { setPageHead } from './src/pageHead';
@@ -22,6 +23,7 @@ export default function App() {
   const [showSend, setShowSend] = useState(false);
   const [showReceive, setShowReceive] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showFunds, setShowFunds] = useState(false);
   const [showPaste, setShowPaste] = useState(false);
   const [showRecover, setShowRecover] = useState(false);
   // A pasted transaction that is a plain payment is reviewed by Send, like any other payment.
@@ -53,11 +55,12 @@ export default function App() {
     if (showSend) return <Send wallet={state.wallet} onClose={() => setShowSend(false)} />;
     if (showReceive) return <Receive wallet={state.wallet} onClose={() => setShowReceive(false)} />;
     if (showSettings) return <Settings wallet={state.wallet} onClose={() => setShowSettings(false)} />;
+    if (showFunds) return <TestFunds wallet={state.wallet} onClose={() => setShowFunds(false)} />;
     return (
       <Home
         state={state} wallet={state.wallet}
         onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onPaste={() => setShowPaste(true)}
-        onSettings={() => setShowSettings(true)}
+        onFunds={() => setShowFunds(true)} onSettings={() => setShowSettings(true)}
       />
     );
   }

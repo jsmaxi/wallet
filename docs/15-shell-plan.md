@@ -1,6 +1,6 @@
 # 15 — Shell plan (work-order step 4)
 
-Written 2026-12-21 after slices 13 and 14a. **Status: all five choices were taken as recommended the same day ("Build as recommended"): 1A, 2A, 3A, 4A, 5A. Slice 15 is written and waits for its checks. The wallet sheet of slice 16 exists as a mock and is not wired. See "Progress".** Scope source: step 4 in `09-hackathon-plan.md` ("brand, wallet sheet, About, disclaimers; UI/UX top picks"), the brand notes in `10-brand.md`, the checklist in `11-ui-ux.md`, the shell section of `06-architecture.md`.
+Written 2026-12-21 after slices 13 and 14a. **Status: all five choices were taken as recommended the same day ("Build as recommended"): 1A, 2A, 3A, 4A, 5A. Slice 15 is written and committed. Slice 16 (canvas and wallet sheet) was wired on 2026-12-21 after the user's "Wire it" and waits for its checks. See "Progress".** Scope source: step 4 in `09-hackathon-plan.md` ("brand, wallet sheet, About, disclaimers; UI/UX top picks"), the brand notes in `10-brand.md`, the checklist in `11-ui-ux.md`, the shell section of `06-architecture.md`.
 
 The step changes how the app looks and how its first screen is laid out. It changes nothing about keys, signing, rules or the sponsor.
 
@@ -175,13 +175,53 @@ Choice 4A says the files are named before anything is fetched. These two, both v
 - "Latin only" covers English and Western European text. Signs such as ✓ and ⚠ come from the device's own face, as now
 - Open until the cloud run: whether the web export copies `public/`. If it does not, the device's face keeps showing and nothing breaks
 
-### Slice 16, canvas and wallet sheet: mock only
+### Slice 16, canvas and wallet sheet: mock first
 
-- `apps/mobile/src/WalletSheet.tsx` is written as a part that is given everything it shows. **No screen uses it yet.** The mock page that fills it with made-up figures is not in the repository
+- `apps/mobile/src/WalletSheet.tsx` is written as a part that is given everything it shows. At that point no screen used it. The mock page that fills it with made-up figures is not in the repository
 - What the mock shows: the bar with handle, address and balance · open in both densities · docked to all four edges, one layout · on a wide window a side dock is a side panel and the page beside it stays in use · balances hidden · the panel's own settings (dock, density) inside the panel · the canvas with the balance, the "make it safer" list and one line for what is not built
 - Behaviour run in the mock: opens and closes by the bar and by pressing the dimmed page · an action closes the panel · while closed, nothing inside can be reached by the keyboard or read out · nothing below 44 px · 280 ms, none with reduced motion (the setting is read, the still path was not watched)
 - Not in the mock: dragging, the wallet behind it, remembering the settings
 - Decided while drawing, to confirm with the pictures: the dock and density settings live inside the panel, not in Settings · "Test funds" becomes a screen of its own, and stays a card on the canvas only while the wallet is empty · condensed uses short labels ("Paste", "Funds") with the full label for screen readers
+
+### Slice 16, wired: written 2026-12-21
+
+The pictures of the mock were accepted ("Wire it"). What was built on top of the mock:
+
+- New: `apps/mobile/src/prefs.ts` (dock edge, density, hidden balances, kept in the browser, only known values are read back), `src/screens/TestFunds.tsx` (the test funds card and a screen around it)
+- `src/screens/Home.tsx` is the canvas now: balances with **Hide the balances** and **Refresh**, the recovery notice, the test funds card while the wallet is empty and until its result has been read, "Make this wallet safer" read from the wallet's keys and limits, one card for what is not built. Over it the wallet panel with Send, Receive, Paste, Funds, Settings, Sign out and the explorer link
+- `WalletSheet.tsx`: helpers for whether the open panel lies over the page and how much room it takes. The explorer link shows in both densities, which differs from the plan: without it the default density had no way to the explorer
+- `Screen`: room above or below is added inside the content, room at a side is taken from the whole page
+- No engine change, no new dependency, the lockfile is untouched. The 330 unit tests pass. **Not type-checked**
+- Checks 91 to 102 in `apps/mobile/README.md`, "The wallet panel". Checks 7, 8, 10, 11, 21 and 28 and two section intros were reworded, and "What to check" starts with where things are now
+
+Run in the test page on the test network, phone size and wide, in-page sponsor:
+
+| What | Result |
+|---|---|
+| Every action from the panel and back | Each opens its screen. The panel is closed again on return |
+| A payment started from the panel | Confirmed. The first screen shows the lower balance |
+| Test funds screen | A request arrives, the line under "You have" changes, the first screen agrees |
+| Hide the balances | Dots on the page and the bar. Kept over a reload and a sign-out |
+| Density and dock | Kept over a reload. Moving the panel from its own settings keeps it open |
+| A limit set from the "safer" list | The line gets its tick. Full density shows what is left of the limit |
+| Wide window, docked right | Stands open beside the page, the page is centred in what is left and is not dimmed |
+| A new, empty wallet | The test funds card on the first screen, Send off, Funds as the main button. The arrival note stays until dismissed |
+| Closed panel | Nothing inside is reachable. The dimmed page's close control exists only while the panel is open |
+
+Found and fixed during the run:
+
+- Room for a side panel was taken from inside the page's centre column and squeezed it. It is taken from the whole page now
+- Moving the panel to another edge closed it when it had only been open by default. It stays as it is now
+- The arrival note vanished with the card as soon as the wallet was no longer empty. The card stays until the note has been read
+
+Known, not done:
+
+- No dragging. The panel opens and closes by a press
+- While the panel lies open over the page, the keyboard can still reach the links on the dimmed page
+- The slide itself could not be watched: the test page draws frames only when a picture is taken. Start and end states were checked, the movement and the reduced-motion path were not
+- Once a dock edge has been chosen there is no way back to "pick by window width"
+- The first screen now reads the wallet's keys and limits as well as its balances, so it asks the network more than before
+- "About" is not in the panel. It comes with slice 17
 
 ### Seen on the way, not changed
 

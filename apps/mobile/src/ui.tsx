@@ -19,11 +19,18 @@ const heroUri = drawingUri(LOGO_STACKED);
 type Edge = 'top' | 'right' | 'bottom' | 'left';
 const EDGE_SPACE: Record<Edge, number> = { top: space.xl, right: space.xl, bottom: 48, left: space.xl };
 
-function roomAt(edge: Edge, size: number): ViewStyle {
-  const room = safe(edge, EDGE_SPACE[edge] + size);
-  if (edge === 'top') return { paddingTop: room };
-  if (edge === 'bottom') return { paddingBottom: room };
-  return edge === 'left' ? { paddingLeft: room } : { paddingRight: room };
+/** Room above or below is added to the content's own, so that the last line can be scrolled clear of it. */
+function roomInside(edge: Edge, size: number): ViewStyle | null {
+  if (edge === 'top') return { paddingTop: safe('top', EDGE_SPACE.top + size) };
+  if (edge === 'bottom') return { paddingBottom: safe('bottom', EDGE_SPACE.bottom + size) };
+  return null;
+}
+
+/** Room at a side is taken from the whole page, so that the content stays centred in what is left. */
+function roomBeside(edge: Edge, size: number): ViewStyle | null {
+  if (edge === 'left') return { paddingLeft: size };
+  if (edge === 'right') return { paddingRight: size };
+  return null;
 }
 
 /**
@@ -37,7 +44,11 @@ export function Screen({ children, hero = false, clear }: {
   clear?: { edge: Edge; size: number };
 }) {
   return (
-    <ScrollView style={styles.page} contentContainerStyle={clear ? [styles.content, roomAt(clear.edge, clear.size)] : styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={clear ? [styles.page, roomBeside(clear.edge, clear.size)] : styles.page}
+      contentContainerStyle={clear ? [styles.content, roomInside(clear.edge, clear.size)] : styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.topLine}>
         {hero ? <View /> : <Image source={{ uri: logoUri }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.logo} />}
         <Text style={styles.marker} accessibilityLabel="Test network">TESTNET</Text>
