@@ -1,6 +1,6 @@
 # Core — plan for work-order step 2
 
-Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-21: slices 0 to 7 done. Slice 7 (fee sponsor) is deployed on the host (Vercel) together with the app, and a real payment went through it. Slice 8 (test token): contract deployed on testnet; the wallet shows, claims and sends the token, checked locally against the real token; the run with a real passkey is pending** (see "Progress").
+Written 2026-12-20, after the three spikes passed (`09-hackathon-plan.md`, steps A–C). Testnet only. **Status 2026-12-21: all slices, 0 to 8, done. All 34 checks in `apps/mobile/README.md` passed. Slice 7 (fee sponsor) is deployed on the host (Vercel) together with the app, and a real payment went through it. Slice 8 (test token): contract deployed on testnet; the wallet shows, claims and sends the token. Step 2 of the work order (Core) is complete; next is step 3, Edge** (see "Progress").
 
 ## Goal
 
@@ -215,7 +215,8 @@ Each ends in something that runs and a check that can fail.
 - **Slice 7 — done 2026-12-21: deployed on the host with the app, the deployment checks passed.** Written 2026-12-20
   - **First deployment, run by the user 2026-12-21, both checks passed:** the status at `/api/sponsor` answers with `"network": "testnet"`; the app opens at the project's address, a wallet can be created there, and a payment's review shows "The sponsor" under "FEE PAID BY"
     - This is the first run of: the install step on the host with the pinned pnpm version, the build of the service to plain JavaScript, the function finding that build, the app export on the host, the sponsor address `/api` reaching the app through the bundler, and the origin rule with the project's own address
-    - Not checked on the host: the refusals (checked locally only), the request limit across several running copies, a phone, the development sponsor in the cloud environment (checks 24 to 27 in `apps/mobile/README.md`)
+    - Not checked on the host: the refusals (checked locally only), the request limit across several running copies, a phone, ~~the development sponsor in the cloud environment~~ (checks 24 to 27 passed 2026-12-21, see slice 8)
+    - **Check 26 passed (2026-12-21):** with a very low fee limit the app says "The fee sponsor does not pay for this request. Nothing was sent.", and the details carry the sponsor's reason, that the request costs more than it pays for one request
   - New package `services/api` (`@jayx/api`): the fee sponsor. Its one dependency is the Stellar SDK at the version the app already pins, so no new package enters the lockfile
   - Written against the web's standard request and response → the same code runs on a host and under Node's own web server for development
   - **Decision taken while building: the paying account is our own funded testnet account**, its key in the host's secret store. No third-party account or API key is needed. A hosted relayer service ([OpenZeppelin Relayer](https://docs.openzeppelin.com/relayer)) stays the option for many users at once
@@ -243,7 +244,7 @@ Each ends in something that runs and a check that can fail.
   - **Not checked:** the development server under Node (it needs the SDK installed), calls between two forwarded ports of the cloud environment. The build setting reaching the app and a real host: passed with the first deployment
   - Limits of this version: one paying account, so one transaction at a time; the request counter lives in memory, per running copy; no check of the device or the app build (listed for later in `03-accounts-passkeys-sponsorship.md`, "Abuse controls")
 
-- **Slice 8 — written 2026-12-21. Contract deployed on testnet. Wallet side written and checked locally against the real token. The run with a real passkey is pending.** Research and plan in `13-test-token.md`
+- **Slice 8 — done 2026-12-21. Contract deployed on testnet. Wallet side written, checked locally against the real token, then all 34 checks in `apps/mobile/README.md` were run and passed.** Research and plan in `13-test-token.md`
   - Decided: test tokens come from an open `claim(to)` function in the contract, 1,000 per call, with no key and no server route. This replaces the `/faucet` route and the admin key in the section "Test token" below
   - Written: `contracts/test-token/` (the contract, nine tests, exact dependency versions, a pinned Rust version, a deploy script for the test network, a README with the cloud steps). Name and symbol are given at deployment
   - Checked locally without building: the Rust files parse and are formatted
@@ -264,7 +265,8 @@ Each ends in something that runs and a check that can fail.
     - Refused by the sponsor, each without any charge: a claim for an account, for the token's own address, for the XLM contract, for an address with nothing at it, a claim on the XLM contract or on an unknown contract, with two arguments, with none, with a number in place of the address, with an authorization by the sending account, `burn`, a transfer without authorization, and a claim from another origin
     - On a phone-sized window the token choice sits in one row and nothing scrolls sideways
   - **Seen on the way, in code from an earlier slice:** right after a wallet was created, opening it failed once with "No wallet was found for this passkey". The wallet existed, and "Sign in" opened it. The network had confirmed the creation, and the read that followed was answered from an older state. **Fixed the same day:** after the creation is confirmed, opening the wallet is tried up to five times, 1.5 seconds apart, and only for that one answer. Checked in the test page by answering the first two reads with "nothing there": the wallet opened. With every read answered that way the old message appears after about six seconds, and "Sign in" then opens the wallet. A creation with no forced answers is as fast as before
-  - **Not checked:** the type check of the new code (no compiler here), a real passkey, the deployed sponsor, a phone
+  - **The run of all 34 checks (2026-12-21): all passed.** That includes the test token checks 28 to 34 and the development sponsor checks 24 to 27. Seen in the run: the caution for JTEST sent to an account that does not exist ("The JTEST will wait at this address…"), the STOP for the token's own address ("This address is a token, not a wallet."), and the sponsor's answer to a claim for the token's own address, `wallet-code-not-covered`
+  - **Not reported yet:** the type check of the new code, the deployed sponsor with the token, a phone
 
 ## Where things run
 
