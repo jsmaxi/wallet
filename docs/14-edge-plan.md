@@ -1,6 +1,6 @@
 # 14 — Edge plan (work-order step 3)
 
-Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slices 10 (engine) and 11 (spending limit) are done: the user ran all 47 checks of the app README on 2026-12-21 and reported them as passed (section "Progress"). Slice 12 (transactions from outside) was written on 2026-12-21 after the user chose all four recommended options, and passed in the test page on the real test network. The user's own run (checks 48 to 56) is pending.**
+Written 2026-12-21, after step 2 (Core) was completed (`12-core-plan.md`). Testnet only. **Status: the six decisions were taken on 2026-12-21, all as recommended (section "Decisions"). Slice 9, the spike, passed the same day (section "Slice 9 results"). Slices 10 (engine) and 11 (spending limit) are done: the user ran all 47 checks of the app README on 2026-12-21 and reported them as passed (section "Progress"). Slice 12 (transactions from outside) was written on 2026-12-21 after the user chose all four recommended options, and passed in the test page on the real test network. The user ran the checks of the app README up to 56 the same day and reported no failure (section "Progress"). Slice 13 (recovery code and guard) is planned (section "Slice 13 plan") and waits for five choices.**
 
 - Scope source: "Should" in `09-hackathon-plan.md`: transactions from outside with risk flags, a spending limit, a second way in with a lock-out guard
 - Not in this step: the wallet sheet, brand, About (step 4); approvals list, contacts, price (Stretch)
@@ -215,8 +215,8 @@ Numbering continues from `12-core-plan.md`. Each slice ends with checks in the a
 | 9 | **Spike, no screens. Done 2026-12-21** | On testnet from the test page: a limit rule set through `signAdmin` and the fee payer, a payment over it refused with #3221, the engine naming the rule, a recovery-code rule added, a rule change signed by the code with our own routine, a passkey made outside wallet creation signing in, the address-in-user-ID idea. Fees measured. Every "unverified" below is settled here | nothing |
 | 10 | **Engine: rules, guard, one-call pipeline. Done 2026-12-21** | `rules`, wider `decode` and `risk`, the pipeline for any call, the creation search fixed. Payments keep working unchanged (all 34 checks) | 9 |
 | 11 | **Spending limit (L1). Done 2026-12-21** | Settings: set and remove a daily limit per token. Send shows what is left. Over the limit is refused by the contract and explained. Sponsor pays for the two rule functions | 10 |
-| 12 | **Transactions from outside. Written 2026-12-21, the user's checks pending** | Paste screen, examples, risk table, STOP cases. Sponsor pays for `approve` on listed tokens | 10 |
-| 13 | **Recovery code and guard** | Add a code, recover with it on a clean browser, put the new passkey on the limit rules, remove a lost passkey. Guard checks on every path | 10, 11 for the sponsor rules |
+| 12 | **Transactions from outside. Done 2026-12-21** | Paste screen, examples, risk table, STOP cases. Sponsor pays for `approve` on listed tokens | 10 |
+| 13 | **Recovery code and guard. Planned 2026-12-21** | Add a code, recover with it on a clean browser, put the new passkey on the limit rules, remove a lost passkey. Guard checks on every path | 10, 11 for the sponsor rules |
 | 14 | **If time is left** | A second passkey (R2), then "Lock the limit" (L2) | 13 |
 
 - Cut order if time runs short, last first: 14 → the recover-on-a-clean-browser polish in 13 → the examples in 12. Slices 11 and 12 are independent of each other after 10
@@ -412,10 +412,141 @@ Written 2026-12-21 after slice 11. **Built the same day: the user chose 1A, 2A, 
    - A, recommended: a caution that says the permission is not counted by the limit: the spender can take the amount on top of it
    - B: STOP while the token has a limit
 
+## Slice 13 plan: recovery code and guard
+
+Written 2026-12-21 after slice 12. **Not started. Needs the five choices at the end.** Design: sections C and D. Spike facts: "Slice 9 results", "Recovery code" and "A passkey added later".
+
+### Done when
+
+- Settings lists every key that can use the wallet and what each can do
+- A recovery code can be added: made in the page, shown once, part of it typed back, then put on the wallet with the passkey
+- On a browser that has never seen the wallet, the wallet address and the code are enough to make a new passkey and open the wallet with it. One device prompt, the one that makes the passkey
+- A lost passkey can be taken off the wallet completely, including the spending limits that were set for it
+- No path builds a change that would lock the wallet, and every change is reviewed, previewed and compared afterwards as in slice 11
+- The demo gains a step: lose the passkey (clear the browser's data) → recover with the code → remove the lost passkey
+
+### What is already there
+
+- Engine: the guard (`checkRuleChange` with the keys "at hand"), ways in, `describeWaysIn`, key kinds (passkey, code, other), `compareRules`, the rule-change flow with its exact-preview check and its second look
+- App: rules read from the network, the rule builder (it already builds a rule for every call with one key and no policy), the wallet-change signature behind the held prompt, Settings with its change review
+- Fee sponsor: pays `add_context_rule` without a policy and `remove_context_rule`, approved once by the wallet for exactly the call. Which key made the approval is the wallet's business
+  - → **No change to the sponsor is expected**, unless choice 2 goes to B
+- Spike: the signing routine for the code, a passkey made outside wallet creation, the record the library needs for such a passkey
+
+### Facts that shape the design
+
+- A second way in is a second rule for every call with its own single key. Never a second key on rule 0 (the both-keys trap)
+- **A key keeps every rule it is on.** A spending limit is a rule of its own, for one key. Removing a lost passkey's way in leaves its limit rules in place, and the lost passkey could still pay under them, up to the limit, every day
+  - → "Remove this key" means: remove every rule the key is on. One transaction per rule
+- **A passkey made in recovery has no limits.** The old limits belong to the old key
+- The wallet's address is derived from the first passkey. A later passkey cannot lead to the address by itself, so the address must be typed at recovery, and it travels inside the new passkey after that
+- **Removing rule 0 removes the app's best clue to when the wallet was created** (the creation search of slice 10 reads that rule's own record). The library checks the creation facts whenever a passkey signs in on a browser that has no record of it
+  - → The new passkey carries the creation ledger next to the address (choice 5). Without that, such a sign-in depends on the public lookup service
+- The code is a full key with no device protecting it. Whoever reads it owns the wallet
+
+### Adding a code (Settings)
+
+- New card **Ways into this wallet**: one line per key. "This passkey: can open the wallet (rule 0), spending limit on XLM (rule 4)" · "A recovery code: can open the wallet (rule 3)" · "Another passkey: …"
+- **Add a recovery code** → three steps before anything is signed
+  1. What it is: a second key for when the passkey is lost. As powerful as the passkey. Keep it offline
+  2. The code, shown once: the standard secret-key form in groups of four, with the wallet's address, which is needed together with it. A line that it is not stored anywhere and cannot be shown again
+  3. Two of the groups are typed back
+- Then the usual change review: "Adds a recovery code. After this the wallet can be opened by: the passkey you are using now · a recovery code". Confirm with passkey, second look
+- The code becomes a way in only after it was shown and checked. If the change fails, that code is void and the page says so
+- One code at a time. To replace it: remove it, then add a new one
+- **Remove the recovery code**: allowed while the passkey is at hand, with a caution that only one way in is left
+
+### Recovering (first screen)
+
+- **Recover with a code** → wallet address and code. The code field hides what is typed and is emptied when the screen closes
+- **Check**: the page reads the wallet's rules and looks for a way in that this code holds. Nothing is signed, nothing is created. If there is none: "This code does not open this wallet", with the three likely reasons (address, code, the code was removed)
+- A review: the wallet's address, who can open it now, and what will be added: a new passkey on a rule of its own
+- **Create a new passkey**: the one device prompt, first thing after the press. Then, with no further prompt:
+  - the guard is asked, with the code and the new passkey as the keys at hand
+  - the rule is built and previewed. The preview must be exactly that call on that wallet, approved once, nothing beneath it
+  - the code signs in the page, the fee payer submits
+  - the rules are read again and compared
+  - the passkey's record is written for the library and the wallet opens
+- If something fails after the passkey was made: the passkey is kept for as long as the screen is open and **Try again** reuses it. An unused passkey left on the device is harmless
+- After it: Home with a notice. "The old passkey can still use this wallet. If it is lost, remove it in Settings"
+
+### Removing a key
+
+- In **Ways into this wallet**, a key that is not the one in use has **Remove this key**. It walks through the rules the key is on, the limit rules first, each with its review and one device prompt
+- The review of a limit rule says what goes: "This removes the limit of 5 XLM a day that was set for the other passkey. Your passkey has no limit on XLM. Set one under Spending limits"
+- The guard refuses to remove the key in use, also when a code exists: a code cannot prove here that it still works
+
+### Guard, on every path
+
+| Path | Keys at hand | What the guard adds |
+|---|---|---|
+| Settings: limits (slice 11) | the passkey | unchanged |
+| Settings: add a code | the passkey | one code at a time |
+| Settings: remove a rule or a key | the passkey | never the last way in, never the way in of the key in use |
+| Recovery | the code, the new passkey | the new rule must be a way in for the new passkey alone |
+| Pasted from outside (slice 12) | none | every wallet change is STOP |
+
+- A caution, not a refusal: removing the code or the other passkey leaves one way in
+- The guard lives in the app. The contract has none (section D)
+
+### Handling the code
+
+- Made in the page with the SDK the app ships. Kept in the screen's memory only: no storage, no network, no log
+- Error texts are scrubbed of anything shaped like a secret key before they are shown or copied
+- Tracked files and tests never hold a code. Tests make a throwaway key when they run
+
+### Engine additions
+
+- `rules`: the rules of one key, all keys of a wallet with what each can do, the two new rule shapes (a code, a later passkey)
+- `changes`: requests "add a way in" and "remove a rule", their sentences and cautions
+- `recovery` (new): the input checks, the port (key of a code, make a passkey, build and preview, sign with the code), the flow from "check" to "opened"
+- `errors`: "this code does not open this wallet". The scrub above
+- `session`: one more way to become signed in
+
+### App and sponsor
+
+- Adapters: the code (make, read, sign an approval with it), a passkey made outside wallet creation with the address inside it, the record for the library, a rule change built without an open wallet (choice 4)
+- Screens: the card in Settings, Add a recovery code, Recover with a code, the notice on Home
+- Sponsor: nothing new expected. To prove: it pays a rule change that the code approved (0.22 XLM in the spike, under its 0.5)
+
+### Order of work
+
+1. Prove in the test page, on a throwaway wallet made for this: a code rule added through the app's own change flow · the passkey rule built by hand, approved by the code and paid by the sponsor · the wallet opened on an emptied browser · rule 0 removed, then a sign-in on an emptied browser again (choice 5)
+2. Engine with unit tests
+3. Adapters, screens
+4. The whole path in the test page with both fee payers, then checks 57 onwards in the app README, a demo line in `09`
+
+### Risks
+
+- A real passkey is not covered until the user's run: whether the device hands back the address stored in the passkey, and whether it accepts a passkey made outside the library's own routine **(unverified)**
+- Whether the library opens a wallet whose rule 0 is gone **(unverified)**. If not, the old way in is replaced, not removed: its rule stays until that is solved, and the page says so
+- The code is typed into a web page. A look-alike site could ask for it. The app can only say: this address, nowhere else
+- Until the lost passkey's rules are removed, it works. The notice after recovery is the only thing that says so
+- Recovery makes several requests in a row. The sponsor's request limit must allow them
+- Decision 5 makes the code readable by any Stellar tool. Signing a wallet approval with it still needs a tool that knows this wallet's signature format
+
+### Choices
+
+1. **The old passkey after a recovery**
+   - A, recommended: the wallet opens, a notice points to Settings, and the old key is removed there, rule by rule, each with a review and a device prompt
+   - B: a tick box on the recovery screen, "the old passkey is lost", and the code removes it in the same go with no further prompt. Faster. More is signed by the code without a review of its own
+2. **Spending limits of the old key**
+   - A, recommended: they go with the old key, and limits are set again for the new passkey. Counting starts again. Built from what exists, and the sponsor stays as it is
+   - B: move them: put the new passkey on the limit rules and take the old one off. Keeps the count. Needs two more wallet functions built, guarded and paid by the sponsor
+3. **Copying the code**
+   - A, recommended: a Copy button, with a line that other apps can read the clipboard, plus the typed-back check
+   - B: no button. The code is shown and can be written down
+4. **Building the rule change in recovery, where no wallet is open**
+   - A, recommended: the call's arguments are put together in the app with the SDK it already has. No change to the dependency lists
+   - B: use the library's contract client. It is in the lockfile already through the library, but the app would have to name it as its own dependency
+5. **Signing in with a recovered passkey on a browser that has no record of it**
+   - A, recommended: included as the last part, and the first to be cut. The new passkey carries the wallet's address and creation ledger
+   - B: left out. Such a browser needs the recovery code again, which makes another passkey
+
 ## Progress
 
 - **Slice 9 — done 2026-12-21.** Results above
-- **Slice 12 — written 2026-12-21, passed in the test page on the real test network. The user's run (checks 48 to 56 of `apps/mobile/README.md`, the type check, a new deploy of the sponsor) is pending.**
+- **Slice 12 — done 2026-12-21.** Written and passed in the test page on the real test network. The user then ran the checks of `apps/mobile/README.md` up to 56 and reported no failure. Not stated: the result of the type check, where the checks ran, and whether the hosted sponsor was deployed again
   - Choices taken by the user: 1A, 2A, 3A, 4A
   - The open points of the plan, proven first
     - **The SDK's reader is strict.** A whole transaction reads only as a transaction, a bare call only as a call, and data with bytes left over is refused. So the three forms cannot be mistaken for one another. A bare call may come as a whole host function or as just contract, function and arguments: both are taken
