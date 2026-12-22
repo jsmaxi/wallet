@@ -249,7 +249,7 @@ The fee sponsor needs no new version for these checks.
 93. **Every action.** On the first screen press Send, Receive and Paste in turn and come back from each. From the panel open Test funds, Security and About in turn and come back from each. Each opens the screen it names, and the panel is closed again on return. In the panel Test funds, Security, About and View on the explorer stand one under the other, each with its own sign. Below a line follow the line for the wallet's name, then Display settings, and last, below a line of its own, Sign out
 94. **A payment from the first screen.** Press Send and make a small payment as in checks 11 and 12. After **Done** the first screen shows the lower balance
 95. **Hide the balances.** Press the eye at the top right of the first screen. Resting the pointer on it shows its title, "Hide the balances". All amounts become dots, on the page and on the bar, and the eye is crossed out. Reload the page: they are still hidden. Press the crossed-out eye, titled "Show the balances"
-96. **More detail.** Open the panel, press **Display settings** and choose **Full**. A line says when the balances were read, and a token with a spending limit shows what is left of it
+96. **More detail.** Open the panel, press **Display settings** and choose **Full**. A line says when the balances were read, a token with a spending limit shows what is left of it, a token with a price shows what it is worth, and the choices under Display settings carry small signs
 97. **Another edge.** Under **Dock to** choose Top, then Left, then Right. The panel moves to that edge each time and stays open. Close it: the page leaves room for the closed bar and nothing is covered. Reload the page: the panel is where you left it. Choose Bottom and Condensed again
 98. **A wide window.** Make the window wider than about 900 points and choose **Right**. The panel stands open beside the page, the page is not dimmed and stays in use
 99. **Make it safer.** With funds in the wallet the first screen shows "Make this wallet safer" with three lines. Each line is a tile with a sign of its own, a name and a reason. Above them a row of three short bars shows how many are done. A line for something the wallet lacks has an arrow and opens Security when pressed. Add a recovery code or set a limit, come back: that line now has a blue tile with a tick and says "Done", and one more bar is filled
@@ -322,7 +322,7 @@ The fee sponsor needs no new version for these checks.
 114. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 346 passed. The type check prints no error. Earlier sections name the count of their time
 115. **Light and dark.** Open the panel, press **Display settings** and under **Colours** choose **Light**. The ground turns white, the text black, and the logo shows its darker red and blue. Choose **Dark**: black ground, white text. The main button is a deep blue in both, deeper than the blue bird of the logo, and links are a plainer blue. On no screen is there a colour other than red, blue, black, white and grey
 116. **It is kept.** Choose **Light** and reload the page. It is still light. Sign out: the first screen is light too
-117. **As the device.** Choose **As the device**. Change the device or the browser between its dark and its light setting. The app follows at once, without a reload
+117. **System.** Choose **System**. Change the device or the browser between its dark and its light setting. The app follows at once, without a reload
 118. **Meaning without colour.** Start a payment to an address that has never been used and go to the review. The CAUTION has a strong bar down its left side and the sign ⚠. The NOTE under it has a faint grey bar and the sign ℹ. Then enter the JTEST token's own address as the recipient: the STOP has a red bar. No card and no notice has a line around it. Blue is for what you can press, red is only for stop
 119. **The fonts.** Open the browser's developer tools on the Network tab and reload. Two files ending in `.woff2` load from `/fonts/` on the app's own address, and nothing loads from a font service. Titles and large amounts are set in a different face than the text under them. If the two files are answered with "not found", say so: the app then shows the device's own typeface and works as before
 120. **The number pad.** Open Send and go to the amount. Under the field is a pad with the digits, a point and a delete key. Press 1, 2, point, 5: the field reads 12.5. The point key is now dim. Press eight more digits: the eighth decimal does not appear, because XLM has seven. Press the delete key: the last digit goes. Hold it: the field is empty
@@ -438,6 +438,26 @@ Good to know:
 - The name is not what identifies a wallet. The address is. Two wallets can carry the same name
 - A coin is not a button. The keyboard skips it and a screen reader does not read it
 - Not seen: how smooth the movement is. The test browser showed that an icon starts to turn and comes back to rest, not every frame in between
+
+### The panel's scrollbar and signs, and what the balances are worth
+
+162. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 378 passed. The type check prints no error
+163. **The panel scrolls.** Open the panel and press **Display settings**. The open panel has a thin scrollbar at its right side, and it is there also when everything fits. Scroll down: the last line is **Sign out**. On a phone the browser may draw its scrollbar only while you scroll. That is the phone's own way and is fine
+164. **At the side, in a short window.** On a wide window choose **Dock to: Right**, then make the window low, about a third of the screen. The panel is as tall as the window and no taller, it scrolls, and **Sign out** can be reached. Do the same with **Left**
+165. **System, and signs beside the choices.** Under **Colours** the first choice reads **System**. Choose **Full** under **Show**: every choice now carries a small sign at its end, a screen, a moon and a sun for the colours, a screen with a bar at one edge for each dock side, arrows pointing in for Condensed and out for Full. Choose **Condensed**: the signs are gone and the words stand alone
+166. **Worth.** With some test XLM in the wallet, the first screen shows a small line under the XLM balance, like "About 114.18 USDC, at 0.1141 USDC each". Under the balances a line reads **WORTH IN ALL** with the sum. The note below says whose prices these are and of what time, and that a token without a price, such as JTEST, is not counted. USDC has no line of its own, because its amount already is its worth
+167. **Worth follows the eye.** Press the eye. The amounts and every worth turn into dots. The price of one XLM stays, since it says nothing about this wallet
+168. **Worth in the panel.** Open the panel. It lists **Worth in all** under the tokens. With **Full** chosen, a token with a price also shows what it is worth
+169. **Prices are read seldom.** Open the browser's network tools and press Refresh on the first screen a few times within a minute. The balances are read each time, and the prices are not read again. They are read again after about five minutes
+170. **No prices, nothing breaks.** Only if you can do this easily: in the network tools block the requests of the wallet for a minute, or go offline and back, then reload. If the prices cannot be read, the worth lines and the sum are simply not there, no message appears about them, and everything else works
+
+Good to know:
+
+- Prices come from Reflector's public feed of exchange prices on the test network. They are the prices of the real tokens, in US dollars, renewed every five minutes. The wallet divides by the price of USDC to count in USDC
+- Test funds have no value. The worth says what the same amounts of the real tokens would fetch. The first screen says so next to it
+- The feed is read through the same network address as the balances. No other site is contacted, and nothing about the wallet is sent to anyone for it: the question is "what does XLM cost", not "what does this wallet hold"
+- A price older than an hour is not shown. Nothing in the wallet is decided by a price: no warning, no limit and no fee depends on it
+- A worth is cut off after two decimals and never rounded up, like every amount in the wallet
 
 ## If the dev server page stays blank or will not load
 

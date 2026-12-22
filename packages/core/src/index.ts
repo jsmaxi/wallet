@@ -12,11 +12,13 @@ export { parseAmount, formatUnits, maxSendable, shareBps, pressAmountKey, MAX_UN
 export type { AmountProblem, ParsedAmount, FormatOptions, AmountKey } from './amount/index.ts';
 
 export { TESTNET, ACCOUNT_OPENING_UNITS, LEDGERS_PER_DAY, explorerLink, nativeToken } from './network/index.ts';
-export type { NetworkConfig, TokenInfo, ExplorerTarget } from './network/index.ts';
+export type { NetworkConfig, TokenInfo, PriceFeed, ExplorerTarget } from './network/index.ts';
 
 export { createSession } from './session/index.ts';
 export type { Session, SessionState, SessionStatus, SessionActivity } from './session/index.ts';
 
+export { createPrices, priceUnits, worthUnits, sumWorth, WORTH_DECIMALS } from './prices/index.ts';
+export type { Prices, PricesState, PricesOptions, PricePort, PriceReading, Rate, Worth, WorthLine } from './prices/index.ts';
 export { createBalances } from './balances/index.ts';
 export type { Balances, BalancesState, BalancesOptions, TokenBalance } from './balances/index.ts';
 

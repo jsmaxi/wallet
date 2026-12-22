@@ -33,6 +33,13 @@ const RELIED_ON: Relied[] = [
     id: token.contract,
     contract: true,
   })),
+  // Read for the worth shown beside the balances, and for nothing else.
+  ...(TESTNET.priceFeed ? [{
+    name: 'Price feed',
+    does: `${TESTNET.priceFeed.source}'s public feed of exchange prices. Only read, to show what balances would be worth. Nothing in the wallet is decided by it.`,
+    id: TESTNET.priceFeed.contract,
+    contract: true,
+  }] : []),
 ];
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });

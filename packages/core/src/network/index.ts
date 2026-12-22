@@ -17,6 +17,23 @@ export type TokenInfo = {
   issuer?: string;
   /** Where test amounts of this token are handed out, when that is a site outside this app. */
   faucetUrl?: string;
+  /**
+   * The name the price feed knows the real token by. Set only where the test token stands for a
+   * real one, so that a worth can be shown. A token without it never has a price.
+   */
+  priceTicker?: string;
+};
+
+/** A public price feed that follows the SEP-40 standard. It is read and never written to. */
+export type PriceFeed = {
+  /** The feed's contract. */
+  contract: string;
+  /** Who runs it, for the screen. */
+  source: string;
+  /** The feed's name for the token that worth is counted in. */
+  quote: string;
+  /** The symbol shown after a worth. */
+  quoteSymbol: string;
 };
 
 /**
@@ -46,6 +63,8 @@ export type NetworkConfig = {
   spendingLimitPolicy: string;
   /** Public lookup service that maps a passkey to wallets. Its answers are hints and are always checked against the network. */
   walletIndexUrl: string;
+  /** Where prices come from. Null: no worth is shown anywhere. */
+  priceFeed: PriceFeed | null;
   tokens: TokenInfo[];
 };
 
@@ -63,6 +82,14 @@ export const TESTNET: NetworkConfig = {
   ed25519Verifier: 'CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4',
   spendingLimitPolicy: 'CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5',
   walletIndexUrl: 'https://testnet.mercurydata.app/rest/smart-account-indexer',
+  // Reflector's free feed of exchange prices on the test network, as listed in Reflector's own public
+  // configuration for it. It holds the prices of the real tokens, in US dollars, renewed every five minutes.
+  priceFeed: {
+    contract: 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63',
+    source: 'Reflector',
+    quote: 'USDC',
+    quoteSymbol: 'USDC',
+  },
   tokens: [
     {
       contract: 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC',
@@ -70,6 +97,7 @@ export const TESTNET: NetworkConfig = {
       name: 'Stellar Lumens',
       decimals: 7,
       native: true,
+      priceTicker: 'XLM',
     },
     // Our own test token (contracts/test-token in this repository). Anyone can mint it: it has no value.
     {
@@ -90,6 +118,7 @@ export const TESTNET: NetworkConfig = {
       native: false,
       issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
       faucetUrl: 'https://faucet.circle.com/',
+      priceTicker: 'USDC',
     },
   ],
 };

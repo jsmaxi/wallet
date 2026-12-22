@@ -9,6 +9,12 @@ import type { Scheme } from './theme';
 
 const PAGE_TITLE = 'JAYX Wallet';
 const SCHEME_ATTRIBUTE = 'data-jayx-scheme';
+/**
+ * Put on a scrolling part of the page to keep its upright scrollbar in view, also while there is
+ * nothing to scroll. A phone that draws its scrollbars over the content decides for itself when
+ * to show them. A native build has its own setting for this.
+ */
+export const ALWAYS_SCROLLBAR = 'data-jayx-scrollbar';
 
 /**
  * Font files the app serves itself from its own address: they lie in this app's public/fonts folder,
@@ -58,6 +64,13 @@ export function setPageHead(): void {
     `html,body{background-color:${colors.ink}}`,
     // A clear ring on whatever the keyboard has reached. A press with a finger or the mouse shows none.
     `:focus-visible{outline:2px solid ${colors.link};outline-offset:2px}`,
+    // A scrollbar that stays: thin, in the scheme's own greys, with room kept for it.
+    `[${ALWAYS_SCROLLBAR}]{overflow-y:scroll !important;overflow-x:hidden !important;scrollbar-gutter:stable}`,
+    `[${ALWAYS_SCROLLBAR}]::-webkit-scrollbar{width:10px}`,
+    `[${ALWAYS_SCROLLBAR}]::-webkit-scrollbar-track{background:${colors.raised}}`,
+    `[${ALWAYS_SCROLLBAR}]::-webkit-scrollbar-thumb{background:${colors.edge};border-radius:5px;border:2px solid ${colors.raised}}`,
+    // For a browser without those parts.
+    `@supports not selector(::-webkit-scrollbar){[${ALWAYS_SCROLLBAR}]{scrollbar-width:thin;scrollbar-color:${colors.edge} ${colors.raised}}}`,
   ].join('\n');
 }
 

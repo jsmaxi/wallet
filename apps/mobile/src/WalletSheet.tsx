@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WALLET_NAME_MAX, typeWalletName } from '@jayx/core';
 import { useScheme } from './appearance';
+import { ALWAYS_SCROLLBAR } from './pageHead';
 import { SYMBOL_ON_DARK, SYMBOL_ON_LIGHT, drawingUri } from './brand';
 import { WIDE_WINDOW } from './prefs';
 import type { Density, DockEdge, ThemeChoice } from './prefs';
@@ -18,8 +19,11 @@ import type { TokenArtName } from './tokenArt';
 import { useReducedMotion } from './useReducedMotion';
 import { Button, Choice, Field, Hint } from './ui';
 
-/** One token as the sheet shows it. `limitLeft` is what is left of its spending limit, if it has one. */
-export type SheetToken = { symbol: string; art: TokenArtName; amount: string; limitLeft: string | null };
+/**
+ * One token as the sheet shows it. `limitLeft` is what is left of its spending limit, if it has one.
+ * `worth` is what the amount is worth, when there is a price for it.
+ */
+export type SheetToken = { symbol: string; art: TokenArtName; amount: string; limitLeft: string | null; worth?: string | null };
 /** One line of the panel's list: a sign and what it opens or does. */
 export type SheetLink = { label: string; icon: IconName; onPress: () => void; disabled?: boolean };
 
@@ -47,17 +51,19 @@ export function sheetRoom(edge: DockEdge, open: boolean, windowWidth: number): n
   if (upright(edge)) return SHEET_BAR;
   return open && !sheetCovers(edge, windowWidth) ? SHEET_RAIL + panelWidthFor(windowWidth) : SHEET_RAIL;
 }
-const THEMES: { value: ThemeChoice; label: string }[] = [
-  { value: 'system', label: 'As the device' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'light', label: 'Light' },
+// "System" follows the device's own dark or light setting.
+const THEMES: { value: ThemeChoice; label: string; icon: IconName }[] = [
+  { value: 'system', label: 'System', icon: 'monitor' },
+  { value: 'dark', label: 'Dark', icon: 'moon' },
+  { value: 'light', label: 'Light', icon: 'sun' },
 ];
-const EDGES: { value: DockEdge; label: string }[] = [
-  { value: 'bottom', label: 'Bottom' }, { value: 'top', label: 'Top' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' },
+const EDGES: { value: DockEdge; label: string; icon: IconName }[] = [
+  { value: 'bottom', label: 'Bottom', icon: 'dock-bottom' }, { value: 'top', label: 'Top', icon: 'dock-top' },
+  { value: 'left', label: 'Left', icon: 'dock-left' }, { value: 'right', label: 'Right', icon: 'dock-right' },
 ];
-const DENSITIES: { value: Density; label: string; note: string }[] = [
-  { value: 'condensed', label: 'Condensed', note: 'Balances and the list' },
-  { value: 'full', label: 'Full', note: 'With limits and details' },
+const DENSITIES: { value: Density; label: string; note: string; icon: IconName }[] = [
+  { value: 'condensed', label: 'Condensed', note: 'Balances and the list', icon: 'shrink' },
+  { value: 'full', label: 'Full', note: 'With limits, details and signs', icon: 'expand' },
 ];
 // The symbol on the closed side rail, in the colours for the scheme in use.
 const railIcon = { dark: drawingUri(SYMBOL_ON_DARK), light: drawingUri(SYMBOL_ON_LIGHT) };
@@ -79,6 +85,8 @@ export function WalletSheet(props: {
   tokens: SheetToken[] | null;
   /** When the balances were read, as text. */
   updated: string | null;
+  /** What everything with a price is worth together. Null or left out: no prices, nothing is shown. */
+  total?: string | null;
   links: SheetLink[];
   onExplorer: (() => void) | null;
   /** Shown after everything else, under a line of their own. Signing out belongs here. */
@@ -165,12 +173,21 @@ export function WalletSheet(props: {
           </View>
           <View style={styles.tokenSide}>
             <Text style={styles.tokenAmount} accessibilityLabel={hidden ? 'Hidden' : token.amount}>{hidden ? HIDDEN : token.amount}</Text>
+            {full && !hidden && token.worth ? <Text style={styles.tokenNote}>About {token.worth}</Text> : null}
             {full && token.limitLeft !== null ? (
               <Text style={styles.tokenNote}>{hidden ? 'A spending limit is set' : `${token.limitLeft} left of the spending limit`}</Text>
             ) : null}
           </View>
         </View>
       ))}
+      {tokens !== null && props.total ? (
+        <View style={styles.token}>
+          <Text style={[styles.tokenSymbol, styles.tokenTotal]}>Worth in all</Text>
+          <View style={styles.tokenSide}>
+            <Text style={styles.tokenAmount} accessibilityLabel={hidden ? 'Hidden' : `About ${props.total}`}>{hidden ? HIDDEN : `≈ ${props.total}`}</Text>
+          </View>
+        </View>
+      ) : null}
       {full && props.updated ? <Hint>Read from the test network at {props.updated}.</Hint> : null}
 
       <View style={styles.links}>
@@ -200,9 +217,10 @@ export function WalletSheet(props: {
         <SheetRow icon="sliders" label={tuning ? 'Hide the display settings' : 'Display settings'} expanded={tuning} onPress={() => setTuning(!tuning)} />
         {tuning ? (
           <>
-            <Choice label="Colours" value={props.theme} onChange={props.onTheme} options={THEMES} />
-            <Choice label="Dock to" value={edge} onChange={props.onEdge} options={EDGES} />
-            <Choice label="Show" value={density} onChange={props.onDensity} options={DENSITIES} />
+            {/* The signs beside the choices belong to the full panel. Condensed shows the words alone. */}
+            <Choice label="Colours" value={props.theme} onChange={props.onTheme} options={THEMES} signs={full} />
+            <Choice label="Dock to" value={edge} onChange={props.onEdge} options={EDGES} signs={full} />
+            <Choice label="Show" value={density} onChange={props.onDensity} options={DENSITIES} signs={full} />
           </>
         ) : null}
       </View>
@@ -223,6 +241,12 @@ export function WalletSheet(props: {
         : [styles.clip, styles.clipRow, edge === 'left' && styles.clipEnd, { width: extent }]}
     >
       <ScrollView
+        // Its scrollbar always shows, so that it is plain the panel can be longer than the screen.
+        ref={(node: any) => {
+          const scroller = node && typeof node.getScrollableNode === 'function' ? node.getScrollableNode() : node;
+          if (scroller && typeof scroller.setAttribute === 'function') scroller.setAttribute(ALWAYS_SCROLLBAR, '');
+        }}
+        showsVerticalScrollIndicator persistentScrollbar
         style={vertical ? [styles.scroll, { maxHeight: panelHeight }] : [styles.scroll, { width: panelWidth }]}
         onLayout={(event) => { if (vertical) setMeasured(Math.round(event.nativeEvent.layout.height)); }}
         keyboardShouldPersistTaps="handled"
@@ -318,7 +342,8 @@ const styles = StyleSheet.create({
   unseen: { opacity: 0 },
   sheet: { flexGrow: 1 },
   sheetUpright: { width: '100%', maxWidth: 560 },
-  sheetSideways: { flexDirection: 'row' },
+  // As tall as the window and no taller, however long the content: the part inside scrolls.
+  sheetSideways: { flexDirection: 'row', flexShrink: 1, flexBasis: 0, minHeight: 0 },
 
   bar: { minHeight: SHEET_BAR, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl, paddingTop: space.m, paddingBottom: space.xs },
   barTop: { paddingTop: space.xs, paddingBottom: space.m },
@@ -353,6 +378,7 @@ const styles = StyleSheet.create({
   tokenSymbol: { ...text, color: colors.soft, fontSize: sizes.body, fontWeight: weights.strong, lineHeight: 24 },
   tokenSide: { alignItems: 'flex-end', flexShrink: 1, marginLeft: space.m },
   tokenAmount: { ...text, ...figures, color: colors.text, fontSize: sizes.heading, fontWeight: weights.strong, lineHeight: 24 },
+  tokenTotal: { color: colors.faint },
   tokenNote: { ...text, color: colors.faint, fontSize: sizes.small, lineHeight: 17 },
 
   off: { opacity: 0.5 },

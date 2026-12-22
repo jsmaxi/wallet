@@ -5,6 +5,8 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, Text
 import type { ViewStyle } from 'react-native';
 import type { ExplainedError, Risk } from '@jayx/core';
 import { useScheme } from './appearance';
+import { Icon } from './icons';
+import type { IconName } from './icons';
 import { LOGO_HORIZONTAL, LOGO_HORIZONTAL_ON_LIGHT, LOGO_STACKED, LOGO_STACKED_ON_LIGHT, drawingUri } from './brand';
 import { TARGET, colors, figures, fonts, radius, safe, sizes, space, tones, weights } from './theme';
 
@@ -138,11 +140,17 @@ export function Amount({ value, unit, small = false }: { value: string; unit: st
   );
 }
 
-/** One choice out of a few, all of them visible. The chosen one is marked by a filled dot, not by colour alone. */
+/**
+ * One choice out of a few, all of them visible. The chosen one is marked by a filled dot, not by colour alone.
+ * An option may carry a sign at its end. The sign is decoration: the label says what the option is.
+ */
 export function Choice<T extends string>(props: {
   label: string; value: T; onChange: (value: T) => void; disabled?: boolean;
-  options: { value: T; label: string; note?: string }[];
+  options: { value: T; label: string; note?: string; icon?: IconName }[];
+  /** Whether the options' signs are shown. Without them the words stand alone. */
+  signs?: boolean;
 }) {
+  const signs = props.signs !== false;
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={props.label}>
       <Text style={styles.fieldLabel}>{props.label}</Text>
@@ -155,8 +163,13 @@ export function Choice<T extends string>(props: {
               accessibilityState={{ checked: on, disabled: props.disabled }} aria-checked={on} disabled={props.disabled}
               onPress={() => props.onChange(option.value)} style={[styles.choice, on && styles.choiceOn]}
             >
-              <Text style={[styles.choiceText, on && styles.choiceTextOn]}>{on ? '\u25CF' : '\u25CB'} {option.label}</Text>
-              {option.note ? <Text style={styles.choiceNote}>{option.note}</Text> : null}
+              <View style={styles.choiceLine}>
+                <View style={styles.choiceWords}>
+                  <Text style={[styles.choiceText, on && styles.choiceTextOn]}>{on ? '\u25CF' : '\u25CB'} {option.label}</Text>
+                  {option.note ? <Text style={styles.choiceNote}>{option.note}</Text> : null}
+                </View>
+                {signs && option.icon ? <Icon name={option.icon} size={20} tone={on ? 'text' : 'faint'} /> : null}
+              </View>
             </Pressable>
           );
         })}
@@ -393,6 +406,8 @@ const styles = StyleSheet.create({
   choiceRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6, marginRight: -space.s },
   choice: { flexGrow: 1, flexBasis: 140, minHeight: 48, justifyContent: 'center', borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: 10, paddingHorizontal: space.m, marginRight: space.s, marginBottom: space.s },
   choiceOn: { borderColor: colors.link, borderWidth: 2, backgroundColor: colors.raised, paddingVertical: 9, paddingHorizontal: 11 },
+  choiceLine: { flexDirection: 'row', alignItems: 'center' },
+  choiceWords: { flex: 1, marginRight: space.xs },
   choiceText: { ...body, color: colors.soft, fontSize: sizes.input, fontWeight: weights.strong },
   choiceTextOn: { color: colors.text },
   choiceNote: { ...body, color: colors.faint, fontSize: sizes.hint, marginTop: 2 },

@@ -19,6 +19,7 @@ Researched 2026-12-20 (live registries, public APIs, DefiLlama, official docs). 
   - Read precision from `decimals()`; check timestamps for staleness
   - **Risk:** thin-market DEX prices are manipulable (Feb 2026 a Blend pool lost ~$10M after one trade moved Reflector's DEX VWAP) → use the **CEX/DEX feed for majors**, DEX feed only for Stellar-native assets, label low-liquidity prices
   - No public REST price API from Reflector → read on-chain, cache in our backend
+  - **Built 2026-12-22 (testnet):** the wallet reads Reflector's free exchange-price feed on the test network by simulating `lastprice` from the app, no backend, display only. Details in `docs/15-shell-plan.md`, "Panel and worth, fourth pass"
 - Alternatives: RedStone (free push feeds incl. RWAs), Soroswap price endpoint (API key), Stellar Expert `/asset/price` (paid), Horizon trade aggregations (deprecation path), Chainlink/Pyth (not needed for balances)
 
 ## Swap

@@ -1,15 +1,15 @@
 // Wires the engine to the outside world. Screens import from here.
 import {
-  TESTNET, createActivity, createBalances, createKeys, createLimits, createOutsideCalls, createPipeline, createRecovery, createRuleChanges, createSession,
+  TESTNET, createActivity, createBalances, createKeys, createLimits, createOutsideCalls, createPipeline, createPrices, createRecovery, createRuleChanges, createSession,
   sponsorPaysFor,
 } from '@jayx/core';
 import type {
-  Activity, Balances, FaucetPort, Keys, LedgerPort, Limits, OutsideCalls, Pipeline, Recovery, RuleChanges, RulesPort, Wallet,
+  Activity, Balances, FaucetPort, Keys, LedgerPort, Limits, OutsideCalls, Pipeline, Prices, Recovery, RuleChanges, RulesPort, Wallet,
 } from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
-import { EVENT_SPAN, claimCall, readEventRange, readLimit, readRules, readTokenEvents, sendTestFunds, tokenBalance } from './adapters/stellar';
+import { EVENT_SPAN, claimCall, lastPrice, readEventRange, readLimit, readRules, readTokenEvents, sendTestFunds, tokenBalance } from './adapters/stellar';
 import { createOutsideCallPort } from './adapters/outsideCalls';
 import { createRecoveryPort } from './adapters/recovery';
 import { createRuleChangePort } from './adapters/ruleChanges';
@@ -46,6 +46,13 @@ const faucet: FaucetPort = {
     else await feePayer.submit(claimCall(token.contract, address));
   },
 };
+
+// Prices are the same whichever wallet is open, so there is one store for the app. They are read
+// from the price feed through the same network address as everything else, and only ever shown.
+const priceFeed = TESTNET.priceFeed;
+export const prices: Prices | null = priceFeed
+  ? createPrices({ port: { last: (ticker) => lastPrice(priceFeed.contract, ticker) }, tokens: TESTNET.tokens, quote: priceFeed.quote })
+  : null;
 
 /** A balances store for one wallet. Whoever makes it disposes of it when the wallet is closed. */
 export function balancesOf(address: string): Balances {

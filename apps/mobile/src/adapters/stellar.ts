@@ -277,6 +277,29 @@ export async function tokenBalance(tokenContract: string, owner: string): Promis
   return BigInt(scValToNative(value));
 }
 
+/**
+ * The latest price a public price feed (SEP-40) holds under a name such as "XLM". Read like a
+ * balance, by simulating a call: nothing is signed, sent or paid. Null when the feed has no price
+ * under that name.
+ */
+export async function lastPrice(feed: string, ticker: string): Promise<{ price: bigint; timestamp: number } | null> {
+  // The feed's own way to name something that is not a token on this network: Other(name).
+  const asked = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Other'), xdr.ScVal.scvSymbol(ticker)]);
+  const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+    .addOperation(new Contract(feed).call('lastprice', asked))
+    .setTimeout(30)
+    .build();
+  const simulation = await retryWhenBusy(() => rpcServer().simulateTransaction(transaction));
+  if (rpc.Api.isSimulationError(simulation)) throw new Error(`The price could not be read: ${simulation.error}`);
+  const value = simulation.result?.retval;
+  if (!value) return null;
+  const answer: unknown = scValToNative(value);
+  if (answer === null || typeof answer !== 'object') return null;
+  const { price, timestamp } = answer as { price?: unknown; timestamp?: unknown };
+  if (typeof price !== 'bigint' || (typeof timestamp !== 'bigint' && typeof timestamp !== 'number')) return null;
+  return { price, timestamp: Number(timestamp) };
+}
+
 /** Whole XLM that one "Get test funds" request adds. */
 export const TEST_FUNDS_XLM = 1000;
 

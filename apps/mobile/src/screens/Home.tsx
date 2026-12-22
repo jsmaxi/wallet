@@ -3,19 +3,20 @@
 // lies the wallet panel, which slides in from an edge and holds everything else.
 import { useState } from 'react';
 import { Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { TESTNET, explorerLink, formatUnits, truncateMiddle } from '@jayx/core';
+import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, sumWorth, truncateMiddle } from '@jayx/core';
 import type { SessionState, Wallet } from '@jayx/core';
-import { forgetRecoveredHere, session, wasRecoveredHere } from '../wallet';
+import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
 import { useBackCloses } from '../back';
 import { Icon, IconButton, useTurn } from '../icons';
 import type { IconName } from '../icons';
 import { dockFor, prefs, usePrefs } from '../prefs';
-import { colors, fonts, radius, sizes, space, weights } from '../theme';
+import { colors, figures, fonts, radius, sizes, space, weights } from '../theme';
 import { ActivityCard } from '../ActivityList';
 import { useActivity } from '../useActivity';
 import { useBalances } from '../useBalances';
 import { useKeys } from '../useKeys';
 import { useLimits } from '../useLimits';
+import { usePrices } from '../usePrices';
 import { useWalletName, walletNames } from '../walletName';
 import { HIDDEN_AMOUNT, WalletSheet, sheetCovers, sheetRoom } from '../WalletSheet';
 import type { SheetToken } from '../WalletSheet';
@@ -24,6 +25,11 @@ import { TokenIcon, tokenArtFor } from '../TokenIcon';
 import { TestFundsCard } from './TestFunds';
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const minute = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+// What worth is counted in, and how it is written: a worth with two decimals, the price of one with up to four.
+const QUOTE = TESTNET.priceFeed;
+const worthText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 2 });
+const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 4 });
 
 export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSettings, onAbout }: {
   state: SessionState; wallet: Wallet;
@@ -34,6 +40,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
   const keys = useKeys(wallet.address).state;
   const limits = useLimits(wallet.address).state;
   const name = useWalletName(wallet.address);
+  const priced = usePrices();
   const { edge: chosenEdge, density, hidden, theme } = usePrefs();
   // After a recovery on this browser, until the person has seen it or opened Settings.
   const [recovered, setRecovered] = useState(() => wasRecoveredHere(wallet.address));
@@ -53,12 +60,21 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
   // An empty wallet offers test funds right here. The card then stays until what the request did has been read.
   const fundsCard = empty || funds.funding !== 'idle' || funds.arrived !== null || funds.fundingError !== null;
 
+  // What the balances are worth. Without prices every worth is null and nothing about it is shown.
+  const worth = sumWorth(funds.items, priced.rates);
+  const worthOf = (contract: string) => worth.lines.find((line) => line.token.contract === contract) ?? null;
+  const total = QUOTE !== null && ready && worth.total !== null ? `${worthText(worth.total)} ${QUOTE.quoteSymbol}` : null;
+
   const tokens: SheetToken[] | null = funds.items.length === 0 ? null : funds.items.map((item) => {
     const limit = limits.items.find((entry) => entry.token.contract === item.token.contract)?.limit ?? null;
+    const line = worthOf(item.token.contract);
     return {
       symbol: item.token.symbol,
       art: tokenArtFor(item.token),
       amount: formatUnits(item.units, item.token.decimals, { minFraction: 2 }),
+      // The token that worth is counted in needs no worth of its own: its amount says it.
+      worth: QUOTE !== null && line !== null && line.worth !== null && item.token.priceTicker !== QUOTE.quote
+        ? `${worthText(line.worth)} ${QUOTE.quoteSymbol}` : null,
       limitLeft: limit ? `${formatUnits(limit.left, item.token.decimals)} ${item.token.symbol}` : null,
     };
   });
@@ -80,28 +96,50 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
           <IconButton icon={hidden ? 'eye-off' : 'eye'} label={hidden ? 'Show the balances' : 'Hide the balances'} onPress={() => prefs.set({ hidden: !hidden })} />
           <IconButton
             icon="refresh" label="Refresh" turn="full" disabled={funds.refreshing || funds.funding !== 'idle'}
-            onPress={() => { void balances?.refresh(); void activity?.read(); }}
+            onPress={() => { void balances?.refresh(); void activity?.read(); void prices?.refresh(); }}
           />
         </View>
         {funds.items.length > 0 ? (
-          funds.items.map((item, index) => (
-            // Each balance with its coin in front. The first is the large one.
-            <View key={item.token.contract} style={styles.balance}>
-              <View style={index > 0 ? styles.coinSmall : styles.coin}><TokenIcon art={tokenArtFor(item.token)} size={index > 0 ? 28 : 40} /></View>
-              <View style={styles.balanceAmount}>
-                <Amount
-                  small={index > 0}
-                  value={hidden ? HIDDEN_AMOUNT : formatUnits(item.units, item.token.decimals, { minFraction: 2 })} unit={item.token.symbol}
-                />
+          funds.items.map((item, index) => {
+            const line = worthOf(item.token.contract);
+            // The token that worth is counted in gets no line of its own: its amount already says it.
+            const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null && item.token.priceTicker !== QUOTE.quote;
+            return (
+              // Each balance with its coin in front. The first is the large one.
+              <View key={item.token.contract} style={styles.balance}>
+                <View style={index > 0 ? styles.coinSmall : styles.coin}><TokenIcon art={tokenArtFor(item.token)} size={index > 0 ? 28 : 40} /></View>
+                <View style={styles.balanceAmount}>
+                  <Amount
+                    small={index > 0}
+                    value={hidden ? HIDDEN_AMOUNT : formatUnits(item.units, item.token.decimals, { minFraction: 2 })} unit={item.token.symbol}
+                  />
+                  {shown ? (
+                    <Text style={styles.worth}>
+                      {hidden ? null : `About ${worthText(line.worth as bigint)} ${QUOTE.quoteSymbol}, at `}
+                      {`${priceText(line.price as bigint)} ${QUOTE.quoteSymbol} each`}
+                    </Text>
+                  ) : null}
+                </View>
               </View>
-            </View>
-          ))
+            );
+          })
         ) : (
           <Placeholder label="Reading the balances" />
         )}
+        {/* All of it together, like the sum under a column of figures. Only there when there are prices. */}
+        {total !== null ? (
+          <View style={styles.total}>
+            <Text style={styles.totalLabel}>WORTH IN ALL</Text>
+            <Text style={styles.totalValue} accessibilityLabel={hidden ? 'Hidden' : `About ${total}`}>{hidden ? HIDDEN_AMOUNT : `≈ ${total}`}</Text>
+          </View>
+        ) : null}
         <Hint>
           {funds.status === 'loading' && !funds.error ? 'Reading the balances from the test network.' : null}
           {funds.updatedAt ? `Test funds, no real value. Updated ${clock(funds.updatedAt)}.` : null}
+          {total !== null && QUOTE !== null && priced.pricedAt !== null
+            ? ` Worth is what the same amounts of the real tokens would fetch, at ${QUOTE.source}'s prices of ${minute(priced.pricedAt)}.`
+              + (worth.leftOut.length > 0 ? ` ${worth.leftOut.join(' and ')} ${worth.leftOut.length > 1 ? 'have' : 'has'} no price and ${worth.leftOut.length > 1 ? 'are' : 'is'} not counted.` : '')
+            : null}
         </Hint>
 
         {/* What the wallet is for, right under what it holds. You review every payment before your passkey confirms it. */}
@@ -185,7 +223,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
         theme={theme} onTheme={(next) => prefs.set({ theme: next })}
         address={truncateMiddle(wallet.address)} hidden={hidden}
         name={name} onName={(next) => { walletNames.set(wallet.address, next); }}
-        tokens={tokens} updated={funds.updatedAt ? clock(funds.updatedAt) : null}
+        tokens={tokens} total={total} updated={funds.updatedAt ? clock(funds.updatedAt) : null}
         links={[
           { label: 'Test funds', icon: 'drop', onPress: onFunds },
           // The wallet's keys and limits. "Settings" would say too little, and the panel's own display settings sit right below.
@@ -229,6 +267,13 @@ const styles = StyleSheet.create({
   coin: { width: 40, alignItems: 'center', marginRight: space.m, marginTop: space.s },
   coinSmall: { width: 40, alignItems: 'center', marginRight: space.m, marginTop: space.xs },
   balanceAmount: { flex: 1 },
+  worth: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, lineHeight: 18, ...figures, marginTop: -2, marginBottom: space.xs },
+  total: {
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap',
+    marginTop: space.s, paddingTop: space.s, borderTopWidth: 1, borderTopColor: colors.line,
+  },
+  totalLabel: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8, marginRight: space.m },
+  totalValue: { fontFamily: fonts.display, color: colors.text, fontSize: sizes.heading, fontWeight: weights.strong, ...figures },
 
   // The main actions, side by side and equally wide.
   actions: { flexDirection: 'row', marginTop: space.l, marginRight: -space.s },

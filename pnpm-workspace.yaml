@@ -15,9 +15,13 @@ saveExact: true
 # Unreviewed scripts are skipped with a notice instead of stopping the install.
 strictDepBuilds: false
 
-# One copy of the Stellar SDK for the app and the smart-account kit.
 overrides:
+  # One copy of the Stellar SDK for the app and the smart-account kit.
   '@stellar/stellar-sdk': 17.5.0
+  # The SDK asks for axios 1.20.0 exactly, which has the advisory GHSA-6746-99mh-37fc.
+  # 1.21.0 is the first release with the fix and asks for the same packages as 1.20.0.
+  # Remove this line once the SDK itself asks for 1.21.0 or later.
+  axios: 1.21.0
 
 # Advisories the audit leaves out. Each entry says why it does not apply here.
 # Remove an entry when its package is updated or gone from pnpm-lock.yaml.
