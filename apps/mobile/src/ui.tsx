@@ -1,6 +1,6 @@
 // Shared building blocks for the screens. Their look comes from theme.ts and the brand drawings.
 import { useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ViewStyle } from 'react-native';
 import type { ExplainedError, Risk } from '@jayx/core';
@@ -63,7 +63,8 @@ export function Screen({ children, hero = false, clear, foot }: {
   const [network, setNetwork] = useState<'closed' | 'open' | 'asked'>('closed');
   // How far the page has been scrolled, how much of it shows and how long it is: together they say
   // whether there is more below. Only kept for a screen with a foot.
-  const scroller = useRef<ScrollView>(null);
+  // The type of what a ScrollView hands to its ref: the component itself is a function here, not that object.
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const seen = useRef({ offset: 0, view: 0, content: 0 });
   const [more, setMore] = useState(false);
   const measure = (patch: { offset?: number; view?: number; content?: number }) => {
