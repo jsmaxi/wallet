@@ -239,7 +239,9 @@ async function send(what, operation) {
       said = `${what}: the wallet approved it and it is on the network.`;
       note(said, { good: true, link: { href: `${EXPLORER}/tx/${outcome.txHash}`, text: 'View the transaction' } });
     } else if (outcome.status === 'pending') {
-      said = `${what}: the wallet sent it, and the network has not confirmed it yet.`;
+      // A wallet also says this when the network turned the transaction down but the signed
+      // approval could still be used. Asking again at once could make the call happen twice.
+      said = `${what}: the wallet sent it, and the outcome is not known yet. Wait a few minutes and look at the wallet's activity before asking again.`;
       note(said);
     } else {
       said = `${what}: the wallet sent it and the network turned it down.`;

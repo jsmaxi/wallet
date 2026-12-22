@@ -10,6 +10,7 @@ import { Linking } from 'react-native';
 import { SITE_CODES, TESTNET, checkAsked, explorerLink, inGroups, truncateMiddle, worstLevel } from '@jayx/core';
 import type { OutsideCalls, OutsideCallsState, Site, Wallet } from '@jayx/core';
 import type { DecidedRequest, SiteWindow, SiteWindowState } from '../adapters/siteWindow';
+import { SIGNATURE_LEDGERS } from '../adapters/transfers';
 import { outsideCallsOf, readPasted } from '../wallet';
 import { useBackLock } from '../back';
 import { CallCard, WhatItDoes } from '../CallReview';
@@ -79,6 +80,9 @@ function AddressRequest({ ask, asked, answered, wallet }: { ask: SiteWindow; ask
   );
 }
 
+/** How long a signed approval stays usable, in minutes. A ledger closes about every five seconds. */
+const APPROVAL_MINUTES = Math.ceil((SIGNATURE_LEDGERS * 5) / 60);
+
 /** A name for the request, when the site gave none. It only has to tell requests apart. */
 const newRequestId = (): string => `w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -132,7 +136,13 @@ function OperationsRequest({ ask, asked, answered, wallet }: {
   // from how a request fails.
   // After the person has confirmed, the outcome is told the moment it is known. An error answer
   // always means that nothing was sent, so when that is not certain the answer is "not known yet".
-  const [told, setTold] = useState<'success' | 'failed' | 'pending' | 'not-sent' | 'stopped' | null>(null);
+  //
+  // "Failed" is never answered from here. The passkey signs the call, not the transaction. When
+  // the network turns the transaction down, the signed approval is still good until it runs out,
+  // and it is public by then, so anyone may send it again. A site that hears "failed" would ask
+  // again, and the call could then happen twice. This window answers once and closes, so it
+  // cannot wait for the approval to run out: the honest answer is "not known yet".
+  const [told, setTold] = useState<'success' | 'turned-down' | 'pending' | 'not-sent' | 'stopped' | null>(null);
   useEffect(() => {
     if (told !== null) return;
     if (state.phase === 'done' && state.result) {
@@ -144,8 +154,8 @@ function OperationsRequest({ ask, asked, answered, wallet }: {
       if (!handedOver.current) {
         setTold('stopped');
       } else if (kind === 'failed-on-network') {
-        setTold('failed');
-        ask.answer({ requestId, status: 'failed' });
+        setTold('turned-down');
+        ask.answer({ requestId, status: 'pending' });
       } else if (!aboutTheCall && kind !== 'sponsor-refused') {
         setTold('pending');
         ask.answer({ requestId, status: 'pending' });
@@ -216,19 +226,21 @@ function OperationsRequest({ ask, asked, answered, wallet }: {
 
   if (state.phase === 'failed') {
     const unsure = told === 'pending';
+    const turnedDown = told === 'turned-down';
     return (
-      <Closing ask={ask} title={unsure ? 'Not known yet' : told === 'failed' ? 'Turned down by the network' : 'Not sent'} wait>
-        {state.error ? <ErrorNotice error={state.error} /> : null}
+      <Closing ask={ask} title={unsure ? 'Not known yet' : turnedDown ? 'Turned down by the network' : 'Not sent'} wait>
+        {/* The usual notice for this error says "you can try again", which is wrong here for a few minutes. */}
+        {state.error && !turnedDown ? <ErrorNotice error={state.error} /> : null}
         <Card>
           <Row label="ASKED BY">{asked.site.origin}</Row>
           <Hint>
             {unsure
               ? 'The site was told that the outcome is not known yet. Look at the wallet\'s latest activity before you ask again.'
-              : told === 'failed'
-                ? 'The call was sent and the network turned it down. The site was told. Nothing changed in the wallet.'
+              : turnedDown
+                ? `The call was sent and the network turned it down. Nothing changed in the wallet. The approval you signed stays usable for about ${APPROVAL_MINUTES} more minutes, so the site was told that the outcome is not known yet. Do not approve the same request again before then.`
                 : 'The site was told that the request was not carried out and that nothing was sent. To try again, start from the site.'}
           </Hint>
-          {unsure ? <Button label="View the wallet on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))} /> : null}
+          {unsure || turnedDown ? <Button label="View the wallet on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))} /> : null}
         </Card>
       </Closing>
     );
