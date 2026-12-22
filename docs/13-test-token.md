@@ -242,6 +242,20 @@ Taken as defaults unless told otherwise: 7 decimals, 1,000 tokens per claim, Rus
 - Way round while fees are high: receive at a classic account that has added USDC, then move it to the wallet with the contract's `transfer`, paid by that account
 - The same price applies to this wallet's own first payment of USDC to any smart wallet that has none yet, which is above the fee sponsor's default cap
 
+## A fourth token: Circle's test EURC (added 2026-12-23)
+
+- Asked for by the owner as a default token, next to the test USDC
+- Checked before adding:
+  - Circle's page of EURC addresses names the Stellar testnet asset as `EURC-GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO` ([Circle, EURC contract addresses](https://developers.circle.com/stablecoins/eurc-contract-addresses), read 2026-12-23)
+  - The network derives `CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ` from that asset (`stellar contract id asset`), and the contract answers `name` with `EURC:GB3Q…ZTVO`, `symbol` with `EURC`, `decimals` with 7
+  - The price feed in use knows `EURC`: about 1.07 US dollars that day
+- Wired in exactly as USDC: fourth entry of the engine's token list (issuer, faucet address, price name), on the sponsor's list of tokens, a coin of its own (`brand/tokens/eurc.svg`), one shared sentence and button for Circle's faucet on the test funds card
+- About now says "not backed by real money" for both Circle tokens, where it said "dollars"
+- With four tokens the first screen's balance list scrolls from the start (three lines high, as decided for long lists)
+- Seen in the test browser at phone size: the fourth balance with its coin and its worth line, the sponsor's list holding the contract, the test funds card, About, the Security line, the token choice in Send
+- **Not tried, because the wallet holds no EURC:** receiving from the faucet, a real EURC payment, an EURC spending limit. What the section above says about the first payment to a smart wallet while fees are high applies here too
+- The hosted sponsor needs a new deployment
+
 ## Seen on the way
 
 - Library 0.7.3 (2026-10-20) was a security release for the account contracts: a delegated signer could approve without a signature in some arrangements. 0.8.0 carries the fix. The wallet creates accounts with one passkey signer and no delegated signer ([advisory](https://github.com/OpenZeppelin/stellar-contracts/security/advisories/GHSA-jpg9-m7w4-c7wc)) **(that the pinned account code hash is the fixed build is taken from the kit's configuration, not checked by us)**

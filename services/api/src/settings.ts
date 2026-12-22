@@ -23,6 +23,8 @@ const TESTNET = {
   testToken: 'CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG',
   /** Circle's test USDC, as the asset contract of USDC from the issuer Circle publishes for this network. No value. */
   usdcToken: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
+  /** Circle's test EURC, in the same way. No value. */
+  eurcToken: 'CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ',
   /** Policy contract that holds a wallet's spending limits. */
   spendingLimitPolicy: 'CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5',
 };
@@ -72,7 +74,7 @@ export function configFromSettings(
       accountCodes: [TESTNET.accountCode],
       deployer: sharedDeployer(),
       verifier: TESTNET.verifier,
-      tokens: [TESTNET.nativeToken, TESTNET.testToken, TESTNET.usdcToken, ...listSetting(settings.EXTRA_TOKENS)],
+      tokens: [TESTNET.nativeToken, TESTNET.testToken, TESTNET.usdcToken, TESTNET.eurcToken, ...listSetting(settings.EXTRA_TOKENS)],
       claimTokens: [TESTNET.testToken],
       limitPolicies: [TESTNET.spendingLimitPolicy],
       maxFeeStroops: stroopsSetting(settings.MAX_FEE_STROOPS, DEFAULT_MAX_FEE_STROOPS, 'MAX_FEE_STROOPS'),

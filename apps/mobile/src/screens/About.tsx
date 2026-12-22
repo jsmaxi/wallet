@@ -28,7 +28,7 @@ const RELIED_ON: Relied[] = [
     does: token.native
       ? 'The network\'s own token, as a contract.'
       : token.issuer
-        ? `${token.name}: the test asset ${token.symbol} of the issuer ${truncateMiddle(token.issuer, 4, 4)}, as a contract. It has no value and is not backed by dollars.`
+        ? `${token.name}: the test asset ${token.symbol} of the issuer ${truncateMiddle(token.issuer, 4, 4)}, as a contract. It has no value and is not backed by real money.`
         : `${token.name}: this project's own test token. Anyone can get it, and it has no value.`,
     id: token.contract,
     contract: true,

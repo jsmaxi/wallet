@@ -19,7 +19,11 @@ export function TestFundsCard({ balances, funds, empty }: { balances: Balances |
   const fundingToken = TESTNET.tokens.find((token) => token.contract === funds.fundingToken) ?? null;
   // The app can ask for XLM and for the project's own token. Any other token comes from its own faucet.
   const asked = TESTNET.tokens.filter((token) => !token.faucetUrl);
-  const elsewhere = TESTNET.tokens.filter((token) => token.faucetUrl);
+  // One line and one button per outside faucet, however many of its tokens are listed here.
+  const elsewhere = Array.from(new Set(TESTNET.tokens.map((token) => token.faucetUrl ?? '').filter((url) => url !== ''))).map((url) => ({
+    url, symbols: TESTNET.tokens.filter((token) => token.faucetUrl === url).map((token) => token.symbol).join(' and '),
+    several: TESTNET.tokens.filter((token) => token.faucetUrl === url).length > 1,
+  }));
 
   return (
     <Card>
@@ -49,12 +53,12 @@ export function TestFundsCard({ balances, funds, empty }: { balances: Balances |
         </Progress>
       ) : null}
       {funds.funding === 'confirming' ? <Progress spinner={false}>The request went through. Reading the new balance.</Progress> : null}
-      {elsewhere.map((token) => (
-        <View key={token.contract}>
+      {elsewhere.map((faucet) => (
+        <View key={faucet.url}>
           <Hint>
-            {token.symbol} comes from its issuer's faucet. Choose Stellar testnet there and paste this wallet's address.
+            {faucet.symbols} {faucet.several ? 'come from their' : 'comes from its'} issuer's faucet. Choose Stellar testnet there and paste this wallet's address.
           </Hint>
-          <Button label={`Open the ${token.symbol} faucet`} kind="quiet" onPress={() => void Linking.openURL(token.faucetUrl ?? '')} />
+          <Button label={`Open the ${faucet.symbols} faucet`} kind="quiet" onPress={() => void Linking.openURL(faucet.url)} />
         </View>
       ))}
     </Card>

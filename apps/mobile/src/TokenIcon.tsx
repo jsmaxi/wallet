@@ -26,6 +26,7 @@ function artUri(name: TokenArtName): string {
 export function tokenArtFor(token: Pick<TokenInfo, 'native' | 'symbol' | 'issuer'>): TokenArtName {
   if (token.native) return 'xlm';
   if (token.symbol === 'USDC' && token.issuer !== undefined) return 'usdc';
+  if (token.symbol === 'EURC' && token.issuer !== undefined) return 'eurc';
   return 'token';
 }
 

@@ -120,6 +120,18 @@ export const TESTNET: NetworkConfig = {
       faucetUrl: 'https://faucet.circle.com/',
       priceTicker: 'USDC',
     },
+    // Circle's test EURC, in the same way: the classic asset EURC of the issuer Circle publishes for
+    // the Stellar testnet, used through its asset contract. It has no value and is not backed by euros.
+    {
+      contract: 'CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ',
+      symbol: 'EURC',
+      name: 'Circle test EURC',
+      decimals: 7,
+      native: false,
+      issuer: 'GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO',
+      faucetUrl: 'https://faucet.circle.com/',
+      priceTicker: 'EURC',
+    },
   ],
 };
 

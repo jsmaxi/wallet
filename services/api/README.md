@@ -22,7 +22,7 @@ The app follows the transaction by its hash. The service keeps no user data.
 
 Five things, and nothing else:
 
-- **A token transfer out of a wallet.** The token must be on the list: XLM, the project's test token, Circle's test USDC, and any token named in `EXTRA_TOKENS`. The paying wallet must run the approved wallet code. The request must carry exactly one authorization, by that wallet, for exactly that transfer.
+- **A token transfer out of a wallet.** The token must be on the list: XLM, the project's test token, Circle's test USDC and EURC, and any token named in `EXTRA_TOKENS`. The paying wallet must run the approved wallet code. The request must carry exactly one authorization, by that wallet, for exactly that transfer.
 - **A claim of test tokens.** A call to `claim` on the project's test token, [contracts/test-token/](../../contracts/test-token/), with one argument. The receiving address must be a wallet that runs the approved wallet code. The request must carry no authorization at all, because a claim asks nobody's approval. Only that one token: a `claim` function on any other contract is never paid for.
 - **A wallet changing its own rules.** A call to `add_context_rule` or `remove_context_rule` on a wallet, authorized once by that same wallet for exactly that call. The wallet must run the approved wallet code. A new rule may attach the spending-limit policy and no other policy, because attaching a policy runs that policy's code in the paid transaction. This is how the app sets and removes a spending limit.
 - **A permission to spend a token.** A call to `approve` on a token of the list, with its four arguments, given by a wallet that runs the approved wallet code and authorized once by that same wallet for exactly that call. Whether the permission is wise is not the sponsor's question. The wallet app reviews that before the passkey is asked, and stops an unlimited one.
@@ -52,7 +52,7 @@ Errors look like `{ "error": { "code": "...", "message": "..." } }`. Codes: `not
 | `SPONSOR_SECRET` | Secret key of the paying account. Required | none |
 | `ALLOWED_ORIGINS` | Origins of the app that may call, separated by commas. Required | none, so nothing may call |
 | `MAX_FEE_STROOPS` | The most one request may cost. 10,000,000 stroops are 1 XLM | `5000000` |
-| `EXTRA_TOKENS` | More token contracts to pay transfers for, besides XLM, the test token and Circle's test USDC. Claims on them are not paid for | none |
+| `EXTRA_TOKENS` | More token contracts to pay transfers for, besides XLM, the test token and Circle's test USDC and EURC. Claims on them are not paid for | none |
 | `RATE_PER_CLIENT` | Requests one caller may make in a window | `30` |
 | `RATE_OVERALL` | Requests all callers together may make in a window | `600` |
 | `RATE_WINDOW_SECONDS` | Length of a window | `600` |

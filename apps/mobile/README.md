@@ -44,7 +44,7 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 Where things are: the first screen shows the wallet's full address with its name in brackets, then the balances, and right under them the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It holds no balances, since the first screen shows them. It lists, one line each with a sign in front: **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **About**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name this wallet**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
 
-1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC
+1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC, and 0.00 EURC one line further down the list
 2. **Reload the page.** The same wallet opens again without a prompt
 3. **Sign out, then Sign in.** One prompt, the same wallet
 4. **A browser that has never seen the wallet.** Sign out, clear the site's data in the browser or open the address in a second browser, then Sign in. One prompt, the same wallet
@@ -348,13 +348,13 @@ Good to know:
 
 ### USDC
 
-The wallet now lists a third token: Circle's test USDC on the Stellar test network. It is the classic asset USDC of the issuer Circle publishes for this network, used through its asset contract. It has no value and is not backed by dollars. The wallet can hold it, send it, show it in Activity and put a spending limit on it, the same as the other two tokens.
+The wallet now lists a third token: Circle's test USDC on the Stellar test network. It is the classic asset USDC of the issuer Circle publishes for this network, used through its asset contract. It has no value and is not backed by dollars. The wallet can hold it, send it, show it in Activity and put a spending limit on it, the same as the other two tokens. Circle's test EURC came later as a fourth token, see "EURC" further down.
 
 The fee sponsor needs a new version for these checks: it has to know the USDC contract before it pays for a USDC payment.
 
 130. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 346 passed. The type check prints no error
-131. **Three balances.** The first screen, the wallet panel and the Funds screen each list XLM, JTEST and USDC. A new wallet shows 0.00 USDC
-132. **Where USDC comes from.** In the panel press **Test funds**. There are buttons for test XLM and test JTEST, and under them a sentence about USDC with **Open the USDC faucet**. The button opens Circle's faucet in the browser. There is no "Get test USDC" button, because the app cannot hand it out
+131. **USDC among the balances.** The first screen lists XLM, JTEST, USDC and EURC. A new wallet shows 0.00 USDC
+132. **Where USDC comes from.** In the panel press **Test funds**. There are buttons for test XLM and test JTEST, and under them a sentence about USDC and EURC with **Open the USDC and EURC faucet**. The button opens Circle's faucet in the browser. There is no "Get test USDC" button, because the app cannot hand it out
 133. **Get some.** At Circle's faucet choose USDC and the Stellar test network, and give this wallet's address from **Receive**. Come back and press the round arrow. The USDC balance shows what arrived and Activity has a line "Received" in USDC. On 2026-12-22 the faucet took a smart wallet's address (it starts with C), but its transfer failed on the network, because the fees for storing data were high that day. What worked: a classic account with a trust line for USDC received the faucet's payment and passed it on with the token's `transfer`. The wallet then showed the balance
 134. **Send USDC to a smart wallet.** With USDC in the wallet, open Send, enter the address of another wallet made by this app, choose USDC and send a little. It is confirmed, and the review said the fee is free for you
 135. **An account that cannot hold it.** Send a little USDC to a classic account (it starts with G) that has never added USDC, for example GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF. The screen says "This account cannot receive this token yet" and that nothing was sent
@@ -412,13 +412,13 @@ Good to know:
 
 ### Coins, the network marker and the waiting line
 
-152. **Coins in front of the balances.** On the first screen each balance has a small coin in front of it: a light one with a dark sign for XLM, a grey one with a six-sided sign for JTEST, a blue one with a dollar sign for USDC. The amounts start at the same place on every line. Open the wallet panel: its list has the same coins, smaller. Switch between dark and light in **Display settings**: every coin stays clear on both
+152. **Coins in front of the balances.** On the first screen each balance has a small coin in front of it: a light one with a dark sign for XLM, a grey one with a six-sided sign for JTEST, a blue one with a dollar sign for USDC, a deeper blue one with a euro sign for EURC. The amounts start at the same place on every line. Open the wallet panel: its list has the same coins, smaller. Switch between dark and light in **Display settings**: every coin stays clear on both
 153. **The network marker.** Press TESTNET at the top right of any screen. A card opens with two choices, **Testnet** (in use) and **Mainnet** (coming later). Press **Mainnet**. A note says that mainnet is coming later and that the wallet stays on testnet. **Testnet** is still the chosen one. Press the cross in the card's corner, or press TESTNET again: the card goes
 154. **One waiting sign.** Sign out and press **Sign in**. While the wallet is being found, the button shows a turning sign, and the line under it, "Finding your wallet and checking it against the network.", has none. The same holds for **Create wallet** and for **Check** on the recovery screen
 
 Good to know:
 
-- The coins are drawings made for this app and are part of it. Nothing is loaded from another site. The ones for XLM and USDC are drawn after those assets' signs so that they are recognised. They are not the official artwork
+- The coins are drawings made for this app and are part of it. Nothing is loaded from another site. The ones for XLM, USDC and EURC are drawn after those assets' signs so that they are recognised. They are not the official artwork
 - A token without a drawing of its own gets the grey coin
 - The network choice changes nothing. There is one network in this build
 
@@ -463,7 +463,7 @@ Good to know:
 
 171. **Back stays.** Open the panel and press **About**. The **Back** button is at the bottom of the screen at once, without scrolling, and it stays there while the page scrolls
 172. **More below.** While the end of the About page is not in view, a small sign with a down arrow reads **More below**, just above the Back button. Press it: the page moves down by most of a screen. Scroll to the end: the sign is gone. Scroll up again: it is back
-173. **Shorter texts.** Open the panel and press **Test funds**. The card reads "Free test funds, with no real value. Each request adds 1,000 XLM or 1,000 JTEST." and, above the USDC button, "USDC comes from its issuer's faucet. Choose Stellar testnet there and paste this wallet's address."
+173. **Shorter texts.** Open the panel and press **Test funds**. The card reads "Free test funds, with no real value. Each request adds 1,000 XLM or 1,000 JTEST." and, above the faucet button, "USDC and EURC come from their issuer's faucet. Choose Stellar testnet there and paste this wallet's address."
 174. **The cross.** Press TESTNET. The card has a cross in its top right corner and no "Close" link. The cross closes the card
 175. **Sign out, apart.** Open the panel and scroll to its end. There is clear space between the last line above and **Sign out**, more than between any other two lines
 
@@ -473,7 +473,7 @@ Good to know:
 177. **The opening line.** Signed out, the first screen reads "Your wallet. Move freely. Stay sovereign." Right under the text about the passkey stands **About** with a round sign in front. There is no About link at the end of the page any more
 178. **The name on the passkey.** Under "New here" type `Trip` into **Wallet name (optional)** and press **Create wallet**. The device prompt, and later the device's list of passkeys, names the passkey "JAYX Trip (test)" with the date. Create a wallet with the field left empty: its passkey is named "JAYX testnet wallet" as before
 179. **The balance list.** On the first screen every token has one line: its coin and its symbol at the left, the amount at the right, and a thin line between two tokens. The worth of a priced token stands under its amount, at the right
-180. **What you hold comes first.** In a new wallet press **Get test JTEST** and wait. JTEST moves to the top of the list, above XLM and USDC with nothing in them. Then get test XLM: XLM is now on top, because it is held and has a price, then JTEST, then USDC.
+180. **What you hold comes first.** In a new wallet press **Get test JTEST** and wait. JTEST moves to the top of the list, above XLM, USDC and EURC with nothing in them. Then get test XLM: XLM is now on top, because it is held and has a price, then JTEST, then USDC and EURC.
 181. **The eye hides the address.** Press the eye. The amounts turn into dots, and so does the address, both above the balances and on the bar of the wallet panel. The wallet's name stays. Press the eye again: all of it is back
 182. **Coming later.** Under the three main buttons a row titled COMING LATER holds five small tiles with a broken outline: Swap, Bridge, Perps, Stocks and NFTs. Press Swap: a line under the row says that Swap is not built yet. Press it again: the line is gone. Nothing else happens
 183. **Support, language and no logo in the panel.** Open the panel. If the build names a support address, the list has a line **Support**, which opens that address in the browser. The address comes from the build setting `EXPO_PUBLIC_SUPPORT_URL`. In a run without that setting the line is not there, which is right. Press **Display settings**: the last choice is **Language** with **EN** alone, chosen. On a wide window choose **Dock to: Left**: the narrow strip at the side shows its grip and no logo
@@ -485,6 +485,24 @@ Good to know:
 189. **Pick a contact in Send.** With a contact saved, press Send. A card **Contacts** lists the names. Press one: its address fills the field, shown in full, and a line reads "In your contacts as" with the name. Go on to the review: under the address a row reads IN YOUR CONTACTS AS with the name
 190. **Names in the activity list.** Save the sender or the recipient of a listed payment as a contact. On the first screen that line now reads the name in front of the short address
 191. **The full address on the first screen.** Above the balances the wallet's address stands in full, all 56 characters, with the wallet's name in brackets after it. Without a name there are no brackets. On a narrow window it takes two lines and nothing runs off the side. The text can be selected and copied
+
+### EURC
+
+The wallet lists a fourth token: Circle's test EURC on the Stellar test network. Like the test USDC it is a classic asset of the issuer Circle publishes for this network, used through its asset contract. It has no value and is not backed by euros.
+
+The fee sponsor needs a new version for these checks: it has to know the EURC contract before it pays for an EURC payment.
+
+192. **Four balances.** The first screen lists XLM, JTEST, USDC and EURC. The list stays three lines high, so EURC is reached by scrolling inside it, and the scrollbar is always shown. EURC has a deeper blue coin with a euro sign
+193. **Worth of EURC.** Under the EURC balance a small line reads like "≈ 0.00 USDC @ 1.0703": one EURC counted in USDC. With EURC in the wallet it counts towards **Worth in all**
+194. **Where EURC comes from.** In the panel press **Test funds**. One sentence names USDC and EURC, and one button, **Open the USDC and EURC faucet**, opens Circle's faucet. Choose EURC and the Stellar test network there
+195. **Send and limit.** In Send, the token choice lists EURC with what you have. In Security, EURC has its own line and can get a spending limit
+196. **About.** The list of what the wallet relies on has a line "EURC token" that names Circle test EURC and the start and end of its issuer
+
+Good to know about EURC:
+
+- The contract address was not taken on trust. The issuer is the one on Circle's own page of EURC addresses, the network derives the contract address from the asset EURC and that issuer, and the contract answers with that same asset when asked for its name
+- What the USDC section says about classic accounts and about the first payment to a wallet that holds none applies to EURC as well
+- With four tokens the balance list scrolls from the start. EURC moves up as soon as the wallet holds some
 
 Good to know:
 

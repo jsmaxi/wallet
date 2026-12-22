@@ -116,7 +116,7 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 | `jayx-app-icon.svg` | App icon (two birds on Ink) |
 | `jayx-favicon.svg` | Favicon / tiny icon (one cardinal on Ink) |
 | `jayx-favicon-clear.svg` | The page icon the app uses: the small symbol on no ground, with colours for a dark and for a light tab |
-| `tokens/xlm.svg`, `tokens/usdc.svg`, `tokens/token.svg` | The coins in front of a balance (added 2026-12-22). Flat drawings shaded to look like coins: a soft shadow, an edge under the face, a rim line, the sign pressed in, a gloss on top. 64 by 64, shown at 24 to 40 px. `token.svg` is the plain coin for any token without a drawing of its own. The app carries the same text in `apps/mobile/src/tokenArt.ts`; change a drawing here and copy it there |
+| `tokens/xlm.svg`, `tokens/usdc.svg`, `tokens/eurc.svg`, `tokens/token.svg` | The coins in front of a balance (added 2026-12-22, the EURC coin 2026-12-23). Flat drawings shaded to look like coins: a soft shadow, an edge under the face, a rim line, the sign pressed in, a gloss on top. 64 by 64, shown at 24 to 40 px. `token.svg` is the plain coin for any token without a drawing of its own. The app carries the same text in `apps/mobile/src/tokenArt.ts`; change a drawing here and copy it there |
 | `preview.html` | Working sheet from drawing v1 at several sizes, on light and dark, plus lockups, wordmark, icons and mono. Self-contained; opens in any browser; not used by the app |
 
 ## Usage rules
@@ -126,7 +126,7 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 - Order is fixed: cardinal left, jay right, both pointing right. No mirroring, rotating, outlines, shadows or gradients
 - On photos or busy backgrounds use the one-colour version
 - Third-party marks (Stellar, protocols in Discover): names and links only, no logos that could imply endorsement
-- One exception since 2026-12-22, asked for by the owner: a coin in front of a balance says which asset the amount is in. The coins for XLM and USDC are this project's own drawings, made after those assets' signs so that they are recognised. They are not the official artwork, they always stand beside the asset's symbol, and they are used nowhere else: not in the logo, not on a first page, not in anything that presents the project. Official artwork would come with its owner's rules of use, to be read first **(not read)**
+- One exception since 2026-12-22, asked for by the owner: a coin in front of a balance says which asset the amount is in. The coins for XLM, USDC and EURC are this project's own drawings, made after those assets' signs so that they are recognised. They are not the official artwork, they always stand beside the asset's symbol, and they are used nowhere else: not in the logo, not on a first page, not in anything that presents the project. Official artwork would come with its owner's rules of use, to be read first **(not read)**
 
 ## Next
 
