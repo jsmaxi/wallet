@@ -257,6 +257,14 @@ Known, not done:
 - The phone's own Back button and gesture have not been tried. A native Android build would need its own Back handling
 - The explorer has no page for a code hash that this was checked against, so the wallet code has no link
 
+### First-screen polish, second pass (2026-12-22)
+
+- **Coins in front of the balances.** Three drawings in `brand/tokens/`, the same text in `apps/mobile/src/tokenArt.ts`, shown by `TokenIcon`. Which coin a token gets is decided from the app's own token list (the native token, the listed USDC, else the plain coin), never from a name a contract reports about itself. On the first screen the coins share one column so that the amounts line up, 40 px for the first balance and 28 px for the rest. The wallet panel's list has them at 24 px. Seen at phone size in both schemes
+- **The network marker is a button.** It looks as before. A press opens a card under the top line with the choice Testnet (in use) and Mainnet (coming later). Choosing Mainnet shows a note and changes nothing: there is one network in this build. The press area is 44 pt high, the top line keeps its height. It lives in `Screen`, so every screen has it
+- **One waiting sign.** `Progress` takes `spinner={false}`. Used for the three lines that sit under a button which already turns: sign in, create wallet, and Check on the recovery screen
+- Not type-checked. No engine change, 362 tests
+- Not done: coins on the Send amount step, in Activity and on the Funds screen. The official artwork of the two assets is not used, see `10-brand.md`
+
 ### After slice 17: colours, fonts, number pad, activity (written 2026-12-22)
 
 Asked for in one go after step 4 was built: the brand fonts, an own number pad, an activity list, a dark / light / system switch that is kept, and a scheme of five colours (the logo's red and blue, black, white, grey). This replaces choices 2A (dark Ink surface) and 3A (Cardinal only in the logo), and takes up 5C (own number pad) and the fonts of 4A.

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="face" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#E4E7EC"/><stop offset="1" stop-color="#B4BAC4"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9097A3"/><stop offset="1" stop-color="#666D79"/></linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+  </defs>
+  <ellipse cx="32" cy="59.5" rx="19" ry="2.5" fill="#000000" opacity="0.2"/>
+  <circle cx="32" cy="34" r="27" fill="url(#edge)"/>
+  <circle cx="32" cy="30" r="27" fill="url(#face)"/>
+  <circle cx="32" cy="30" r="26.6" fill="none" stroke="#000000" stroke-opacity="0.12" stroke-width="0.8"/>
+  <circle cx="32" cy="30" r="23" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.2"/>
+  <g transform="translate(0 1.2)" fill="none" stroke="#FFFFFF" stroke-opacity="0.75" stroke-linecap="round" stroke-linejoin="round">
+    <mask id="cut0"><rect width="64" height="64" fill="#FFFFFF"/><path d="M12.4 34.8L48.4 18.4M15.6 41.6L51.6 25.2" stroke="#000000" stroke-width="7.4" stroke-linecap="butt"/></mask>
+    <circle cx="32" cy="30" r="10.5" stroke-width="3.4" mask="url(#cut0)"/>
+    <path d="M12.4 34.8L48.4 18.4M15.6 41.6L51.6 25.2" stroke-width="3.4"/></g>
+  <g fill="none" stroke="#14161B" stroke-linecap="round" stroke-linejoin="round">
+    <mask id="cut1"><rect width="64" height="64" fill="#FFFFFF"/><path d="M12.4 34.8L48.4 18.4M15.6 41.6L51.6 25.2" stroke="#000000" stroke-width="7.4" stroke-linecap="butt"/></mask>
+    <circle cx="32" cy="30" r="10.5" stroke-width="3.4" mask="url(#cut1)"/>
+    <path d="M12.4 34.8L48.4 18.4M15.6 41.6L51.6 25.2" stroke-width="3.4"/></g>
+  <ellipse cx="32" cy="16.5" rx="19" ry="10.5" fill="url(#gloss)"/>
+</svg>

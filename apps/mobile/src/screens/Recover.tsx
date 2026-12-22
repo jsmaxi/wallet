@@ -92,7 +92,7 @@ export function Recover({ onClose }: { onClose: () => void }) {
             </>
           ) : null}
           <Button label="Check" kind="primary" disabled={!recovery || payer !== 'ready' || checking} busy={checking} onPress={check} />
-          {checking ? <Progress>Reading the wallet's rules from the test network. Nothing is created or signed yet.</Progress> : null}
+          {checking ? <Progress spinner={false}>Reading the wallet's rules from the test network. Nothing is created or signed yet.</Progress> : null}
           {payer === 'preparing' ? <Progress>Getting the test network ready.</Progress> : null}
           <Button label="Back" kind="quiet" disabled={checking} onPress={onClose} />
         </Card>

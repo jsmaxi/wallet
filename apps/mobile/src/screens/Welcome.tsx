@@ -52,8 +52,9 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
           disabled={readiness !== 'ready' || busy} busy={state.busy === 'creating'}
           onPress={() => void session.create(PASSKEY_LABEL)}
         />
+        {/* The button above already shows that it is working, so these lines carry words only. */}
         {state.busy === 'creating' ? (
-          <Progress>Creating your wallet on the test network. This takes about ten seconds.</Progress>
+          <Progress spinner={false}>Creating your wallet on the test network. This takes about ten seconds.</Progress>
         ) : readiness === 'preparing' ? (
           <Progress>Getting the test network ready.</Progress>
         ) : null}
@@ -69,7 +70,7 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
         <Heading>Already have a wallet</Heading>
         <Hint>Pick the passkey you created before. It works on this site address only.</Hint>
         <Button label="Sign in" disabled={busy} busy={state.busy === 'signing-in'} onPress={() => void session.signIn()} />
-        {state.busy === 'signing-in' ? <Progress>Finding your wallet and checking it against the network.</Progress> : null}
+        {state.busy === 'signing-in' ? <Progress spinner={false}>Finding your wallet and checking it against the network.</Progress> : null}
       </Card>
 
       <Card>

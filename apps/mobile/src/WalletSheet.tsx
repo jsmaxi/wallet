@@ -10,10 +10,12 @@ import type { Density, DockEdge, ThemeChoice } from './prefs';
 import { TARGET, colors, figures, fonts, motion, radius, safe, sizes, space, weights } from './theme';
 import { Icon } from './icons';
 import type { IconName } from './icons';
+import { TokenIcon } from './TokenIcon';
+import type { TokenArtName } from './tokenArt';
 import { Choice, Hint } from './ui';
 
 /** One token as the sheet shows it. `limitLeft` is what is left of its spending limit, if it has one. */
-export type SheetToken = { symbol: string; amount: string; limitLeft: string | null };
+export type SheetToken = { symbol: string; art: TokenArtName; amount: string; limitLeft: string | null };
 /** `short` is the label where space is tight. The full label is always what a screen reader hears. */
 export type SheetAction = { label: string; short?: string; onPress: () => void; primary?: boolean; disabled?: boolean };
 /** One line of the list under the actions: a sign and what it opens or does. */
@@ -150,7 +152,10 @@ export function WalletSheet(props: {
       )}
       {tokens === null ? <Hint>Reading the balances.</Hint> : tokens.map((token) => (
         <View key={token.symbol} style={styles.token}>
-          <Text style={styles.tokenSymbol}>{token.symbol}</Text>
+          <View style={styles.tokenName}>
+            <TokenIcon art={token.art} size={24} />
+            <Text style={[styles.tokenSymbol, styles.tokenSymbolBeside]}>{token.symbol}</Text>
+          </View>
           <View style={styles.tokenSide}>
             <Text style={styles.tokenAmount} accessibilityLabel={hidden ? 'Hidden' : token.amount}>{hidden ? HIDDEN : token.amount}</Text>
             {full && token.limitLeft !== null ? (
@@ -325,6 +330,8 @@ const styles = StyleSheet.create({
   owner: { marginBottom: space.s },
 
   token: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', minHeight: 36, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.line },
+  tokenName: { flexDirection: 'row', alignItems: 'center' },
+  tokenSymbolBeside: { marginLeft: space.s },
   tokenSymbol: { ...text, color: colors.soft, fontSize: sizes.body, fontWeight: weights.strong, lineHeight: 24 },
   tokenSide: { alignItems: 'flex-end', flexShrink: 1, marginLeft: space.m },
   tokenAmount: { ...text, ...figures, color: colors.text, fontSize: sizes.heading, fontWeight: weights.strong, lineHeight: 24 },

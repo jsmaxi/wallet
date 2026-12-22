@@ -18,6 +18,7 @@ import { useLimits } from '../useLimits';
 import { HIDDEN_AMOUNT, WalletSheet, sheetCovers, sheetRoom } from '../WalletSheet';
 import type { SheetToken } from '../WalletSheet';
 import { Amount, Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, Title } from '../ui';
+import { TokenIcon, tokenArtFor } from '../TokenIcon';
 import { TestFundsCard } from './TestFunds';
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -53,6 +54,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
     const limit = limits.items.find((entry) => entry.token.contract === item.token.contract)?.limit ?? null;
     return {
       symbol: item.token.symbol,
+      art: tokenArtFor(item.token),
       amount: formatUnits(item.units, item.token.decimals, { minFraction: 2 }),
       limitLeft: limit ? `${formatUnits(limit.left, item.token.decimals)} ${item.token.symbol}` : null,
     };
@@ -80,10 +82,16 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
         </View>
         {funds.items.length > 0 ? (
           funds.items.map((item, index) => (
-            <Amount
-              key={item.token.contract} small={index > 0}
-              value={hidden ? HIDDEN_AMOUNT : formatUnits(item.units, item.token.decimals, { minFraction: 2 })} unit={item.token.symbol}
-            />
+            // Each balance with its coin in front. The first is the large one.
+            <View key={item.token.contract} style={styles.balance}>
+              <View style={index > 0 ? styles.coinSmall : styles.coin}><TokenIcon art={tokenArtFor(item.token)} size={index > 0 ? 28 : 40} /></View>
+              <View style={styles.balanceAmount}>
+                <Amount
+                  small={index > 0}
+                  value={hidden ? HIDDEN_AMOUNT : formatUnits(item.units, item.token.decimals, { minFraction: 2 })} unit={item.token.symbol}
+                />
+              </View>
+            </View>
           ))
         ) : (
           <Placeholder label="Reading the balances" />
@@ -191,6 +199,13 @@ const styles = StyleSheet.create({
   // The title with the two icon buttons at its end. They sit on the title's line, a little out to the edge.
   head: { flexDirection: 'row', alignItems: 'flex-end', marginRight: -space.s },
   headTitle: { flex: 1 },
+
+  // A balance line. The coins share one column, so the amounts start at the same place. The space
+  // above a coin is the space the amount beside it keeps above itself.
+  balance: { flexDirection: 'row', alignItems: 'center' },
+  coin: { width: 40, alignItems: 'center', marginRight: space.m, marginTop: space.s },
+  coinSmall: { width: 40, alignItems: 'center', marginRight: space.m, marginTop: space.xs },
+  balanceAmount: { flex: 1 },
 
   // How far along: one short bar for each step, filled for those that are done.
   meter: { flexDirection: 'row', alignItems: 'center', marginTop: space.m, marginBottom: space.xs },

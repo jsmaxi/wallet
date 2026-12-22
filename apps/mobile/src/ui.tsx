@@ -46,6 +46,8 @@ export function Screen({ children, hero = false, clear }: {
   clear?: { edge: Edge; size: number };
 }) {
   const scheme = useScheme();
+  // The network chooser under the marker: closed, open, or open after the main network was asked for.
+  const [network, setNetwork] = useState<'closed' | 'open' | 'asked'>('closed');
   return (
     <ScrollView
       style={clear ? [styles.page, roomBeside(clear.edge, clear.size)] : styles.page}
@@ -54,8 +56,33 @@ export function Screen({ children, hero = false, clear }: {
     >
       <View style={styles.topLine}>
         {hero ? <View /> : <Image source={{ uri: logoUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.logo} />}
-        <Text style={styles.marker} accessibilityLabel="Test network">TESTNET</Text>
+        <Pressable
+          accessibilityRole="button" accessibilityLabel="Test network. Choose the network" aria-expanded={network !== 'closed'}
+          onPress={() => setNetwork(network === 'closed' ? 'open' : 'closed')} style={styles.markerPress}
+        >
+          <Text style={styles.marker}>TESTNET</Text>
+        </Pressable>
       </View>
+      {network !== 'closed' ? (
+        <View style={styles.card}>
+          {/* The test network stays chosen whatever is pressed: there is no other network in this build. */}
+          <Choice
+            label="Network" value={'testnet' as 'testnet' | 'mainnet'}
+            onChange={(next) => setNetwork(next === 'mainnet' ? 'asked' : 'open')}
+            options={[{ value: 'testnet', label: 'Testnet', note: 'In use' }, { value: 'mainnet', label: 'Mainnet', note: 'Coming later' }]}
+          />
+          {network === 'asked' ? (
+            <View style={[styles.notice, styles.noticeCalm, styles.noticeClose]} accessibilityLiveRegion="polite">
+              <View style={[styles.noticeBar, styles.barCalm]} />
+              <Text style={styles.noticeTitle}>Mainnet is coming later</Text>
+              <Text style={styles.noticeAction}>This build works on the Stellar test network only. The wallet stays on testnet, where funds have no real value.</Text>
+            </View>
+          ) : (
+            <Hint>This wallet runs on the Stellar test network. Funds here have no real value.</Hint>
+          )}
+          <TextButton label="Close" onPress={() => setNetwork('closed')} />
+        </View>
+      ) : null}
       {hero ? <Image source={{ uri: heroUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.hero} /> : null}
       {children}
       <Text style={styles.foot}>{SHORT_DISCLAIMER}</Text>
@@ -158,10 +185,14 @@ export function Notice({ children, onDismiss }: { children: ReactNode; onDismiss
   );
 }
 
-export function Progress({ children }: { children: ReactNode }) {
+/**
+ * Says what is being waited for. `spinner={false}` leaves the turning sign out, for a line that
+ * sits under a button which already shows one.
+ */
+export function Progress({ children, spinner = true }: { children: ReactNode; spinner?: boolean }) {
   return (
     <View style={styles.progress} accessibilityLiveRegion="polite">
-      <ActivityIndicator color={colors.soft} style={styles.spinner} />
+      {spinner ? <ActivityIndicator color={colors.soft} style={styles.spinner} /> : null}
       <Text style={styles.progressText}>{children}</Text>
     </View>
   );
@@ -300,6 +331,8 @@ const styles = StyleSheet.create({
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   logo: { width: Math.round(LOGO_HEIGHT * LOGO_HORIZONTAL.ratio), height: LOGO_HEIGHT },
   hero: { width: Math.round(HERO_HEIGHT * LOGO_STACKED.ratio), height: HERO_HEIGHT, alignSelf: 'center', marginTop: space.l, marginBottom: space.s },
+  // The marker looks as it did. The press area around it is as large as any other control's.
+  markerPress: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignItems: 'flex-end', marginVertical: -6 },
   marker: { ...body, color: tones.caution.mark, backgroundColor: tones.caution.ground, fontSize: sizes.tiny, fontWeight: weights.bold, letterSpacing: 1, paddingVertical: 3, paddingHorizontal: space.s, borderRadius: radius.s, overflow: 'hidden' },
   h1: { ...display, color: colors.text, fontSize: sizes.title, fontWeight: weights.bold, letterSpacing: -0.3, marginTop: space.m },
   h2: { ...body, color: colors.text, fontSize: sizes.heading, fontWeight: weights.bold },
@@ -321,6 +354,7 @@ const styles = StyleSheet.create({
   // No outline. A bar down the side says what kind of notice it is, together with its word and sign.
   notice: { borderRadius: radius.l, overflow: 'hidden', paddingVertical: 14, paddingRight: 14, paddingLeft: 14 + NOTICE_BAR, marginTop: space.l },
   noticeBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: NOTICE_BAR },
+  noticeClose: { marginTop: space.s },
   noticeGood: { backgroundColor: tones.done.ground },
   noticeCalm: { backgroundColor: tones.info.ground },
   noticeWarn: { backgroundColor: tones.caution.ground },

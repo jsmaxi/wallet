@@ -228,7 +228,7 @@ Every screen now takes its colours, type sizes and distances from one file, `src
 The fee sponsor needs no new version for these checks.
 
 83. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
-84. **The logo.** Signed out, the first screen shows the large logo above "Your wallet, opened by you alone". Every other screen shows the small logo at the top left and TESTNET at the top right
+84. **The logo.** Signed out, the first screen shows the large logo above "Your wallet, opened by you alone". Every other screen shows the small logo at the top left and TESTNET at the top right. TESTNET can be pressed, see check 153
 85. **The browser tab.** The tab reads "JAYX Wallet" and shows the two birds of the logo as its icon, with no tile behind them. On a dark tab they are the lighter red and blue, on a light tab the darker pair
 86. **Everything as before.** Sign in and walk through Send up to the review, Receive, Paste a transaction with an example, and Security. Each reads as it did. On a narrow window nothing needs sideways scrolling
 87. **The keyboard.** Press the Tab key a few times. The control it reaches gets a blue ring. A button pressed with the mouse or a finger shows no ring
@@ -409,6 +409,18 @@ Good to know:
 - A site cannot show the wallet inside its own page. There the app draws one sentence and a button to open itself in a tab, and nothing else
 - The methods follow a proposal for the Stellar wallet interface that is still a draft. The window and its messages are this project's own
 - Not tried yet: a real second window. The checks above were run with a stand-in for it, with both sites on different addresses and a simulated passkey. Checks 138 to 145 with a real browser window and a real passkey are the first real run
+
+### Coins, the network marker and the waiting line
+
+152. **Coins in front of the balances.** On the first screen each balance has a small coin in front of it: a light one with a dark sign for XLM, a grey one with a six-sided sign for JTEST, a blue one with a dollar sign for USDC. The amounts start at the same place on every line. Open the wallet panel: its list has the same coins, smaller. Switch between dark and light in **Display settings**: every coin stays clear on both
+153. **The network marker.** Press TESTNET at the top right of any screen. A card opens with two choices, **Testnet** (in use) and **Mainnet** (coming later). Press **Mainnet**. A note says that mainnet is coming later and that the wallet stays on testnet. **Testnet** is still the chosen one. Press **Close**, or press TESTNET again: the card goes
+154. **One waiting sign.** Sign out and press **Sign in**. While the wallet is being found, the button shows a turning sign, and the line under it, "Finding your wallet and checking it against the network.", has none. The same holds for **Create wallet** and for **Check** on the recovery screen
+
+Good to know:
+
+- The coins are drawings made for this app and are part of it. Nothing is loaded from another site. The ones for XLM and USDC are drawn after those assets' signs so that they are recognised. They are not the official artwork
+- A token without a drawing of its own gets the grey coin
+- The network choice changes nothing. There is one network in this build
 
 ## If the dev server page stays blank or will not load
 
