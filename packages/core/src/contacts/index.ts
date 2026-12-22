@@ -1,4 +1,4 @@
-// A person's own list of addresses with names: "Anna" instead of 56 characters.
+// A person's own list of addresses with names: "Alice" instead of 56 characters.
 //
 // A name here is a label the person typed, and nothing more. It is not looked up anywhere, it is not
 // stored on the network, and it proves nothing about who holds the address. The wallet cannot tell

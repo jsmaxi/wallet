@@ -2,14 +2,15 @@
 // transaction made elsewhere. Then what happened lately and what would make the wallet safer. Over it
 // lies the wallet panel, which slides in from an edge and holds everything else.
 import { useState } from 'react';
-import { Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, sumWorth, truncateMiddle } from '@jayx/core';
+import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, sumWorth, truncateMiddle } from '@jayx/core';
 import type { SessionState, Wallet } from '@jayx/core';
 import { SUPPORT_URL } from '../config';
 import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
 import { useBackCloses } from '../back';
 import { Icon, IconButton, useTurn } from '../icons';
 import type { IconName } from '../icons';
+import { ALWAYS_SCROLLBAR } from '../pageHead';
 import { dockFor, prefs, usePrefs } from '../prefs';
 import { colors, figures, fonts, radius, sizes, space, weights } from '../theme';
 import { ActivityCard } from '../ActivityList';
@@ -21,7 +22,7 @@ import { usePrices } from '../usePrices';
 import { useWalletName, walletNames } from '../walletName';
 import { HIDDEN_AMOUNT, WalletSheet, sheetCovers, sheetRoom } from '../WalletSheet';
 import type { SheetToken } from '../WalletSheet';
-import { Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, Title } from '../ui';
+import { Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, TextButton, Title } from '../ui';
 import { TokenIcon, tokenArtFor } from '../TokenIcon';
 import { TestFundsCard } from './TestFunds';
 
@@ -34,6 +35,20 @@ const LATER: { icon: IconName; label: string }[] = [
   { icon: 'swap', label: 'Swap' }, { icon: 'bridge', label: 'Bridge' }, { icon: 'chart', label: 'Perps' },
   { icon: 'bars', label: 'Stocks' }, { icon: 'image', label: 'NFTs' },
 ];
+// The balance list: every line is this high, this many lines are in view, and this many are put on the
+// page at a time. More tokens than fit are reached by scrolling inside the list, which keeps its height.
+const BALANCE_LINE = 64;
+const LINES_IN_VIEW = 3;
+const LINES_AT_A_TIME = 20;
+/** Marks the list's own scroller, so that its scrollbar is always there and says that there is more. */
+const showScrollbar = (node: any): void => {
+  const scroller = node && typeof node.getScrollableNode === 'function' ? node.getScrollableNode() : node;
+  if (scroller && typeof scroller.setAttribute === 'function') scroller.setAttribute(ALWAYS_SCROLLBAR, '');
+};
+// Which held tokens have no price: by name while they are few, as a count when they are many.
+const unpricedWords = (symbols: string[]): string => (symbols.length > 3
+  ? `${symbols.length} tokens have`
+  : `${symbols.join(' and ')} ${symbols.length > 1 ? 'have' : 'has'}`);
 const worthText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 2 });
 const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 4 });
 
@@ -56,6 +71,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   const [pressed, setPressed] = useState<boolean | null>(null);
   // Which of the things that are not built yet was pressed last, to say so right under it.
   const [later, setLater] = useState<string | null>(null);
+  // How many balance lines are on the page. More are added at the end of the list, on request.
+  const [lines, setLines] = useState(LINES_AT_A_TIME);
 
   const edge = dockFor(chosenEdge, width);
   // A panel that stands beside the page starts open. One that would lie over the page starts closed.
@@ -73,7 +90,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   const worthOf = (contract: string) => worth.lines.find((line) => line.token.contract === contract) ?? null;
   const total = QUOTE !== null && ready && worth.total !== null ? `${worthText(worth.total)} ${QUOTE.quoteSymbol}` : null;
 
-  const tokens: SheetToken[] | null = funds.items.length === 0 ? null : funds.items.map((item) => {
+  // What the wallet holds comes first, the largest worth on top. Tokens with nothing in them come last.
+  const holdings = orderHoldings(funds.items, priced.rates);
+  const listed = holdings.slice(0, lines);
+  const notListed = holdings.length - listed.length;
+
+  const tokens: SheetToken[] | null = holdings.length === 0 ? null : holdings.map((item) => {
     const limit = limits.items.find((entry) => entry.token.contract === item.token.contract)?.limit ?? null;
     const line = worthOf(item.token.contract);
     return {
@@ -107,8 +129,10 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
             onPress={() => { void balances?.refresh(); void activity?.read(); void prices?.refresh(); }}
           />
         </View>
-        {funds.items.length > 0 ? (
-          funds.items.map((item, index) => {
+        {listed.length === 0 ? <Placeholder label="Reading the balances" /> : null}
+        {(() => {
+          if (listed.length === 0) return null;
+          const rows = listed.map((item, index) => {
             const line = worthOf(item.token.contract);
             // The token that worth is counted in gets no line of its own: its amount already says it.
             const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null && item.token.priceTicker !== QUOTE.quote;
@@ -136,10 +160,23 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
                 </View>
               </View>
             );
-          })
-        ) : (
-          <Placeholder label="Reading the balances" />
-        )}
+          });
+          // Up to three tokens stand on the page as they are. More than that scroll inside a list of the same height.
+          if (holdings.length <= LINES_IN_VIEW) return rows;
+          return (
+            <ScrollView
+              ref={showScrollbar} style={styles.balances} contentContainerStyle={styles.balancesInside}
+              nestedScrollEnabled showsVerticalScrollIndicator persistentScrollbar accessibilityLabel={`Balances, ${holdings.length} tokens. Scroll for more`}
+            >
+              {rows}
+              {notListed > 0 ? (
+                <View style={styles.balanceMore}>
+                  <TextButton label={`Load more (${notListed} left)`} onPress={() => setLines(lines + LINES_AT_A_TIME)} />
+                </View>
+              ) : null}
+            </ScrollView>
+          );
+        })()}
         {/* All of it together, like the sum under a column of figures. Only there when there are prices. */}
         {total !== null ? (
           <View style={styles.total}>
@@ -152,7 +189,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
           {funds.updatedAt ? `Test funds, no real value. Updated ${clock(funds.updatedAt)}.` : null}
           {total !== null && QUOTE !== null && priced.pricedAt !== null
             ? ` Worth is what the same amounts of the real tokens would fetch, at ${QUOTE.source}'s prices of ${minute(priced.pricedAt)}.`
-              + (worth.leftOut.length > 0 ? ` ${worth.leftOut.join(' and ')} ${worth.leftOut.length > 1 ? 'have' : 'has'} no price and ${worth.leftOut.length > 1 ? 'are' : 'is'} not counted.` : '')
+              + (worth.leftOut.length > 0 ? ` ${unpricedWords(worth.leftOut)} no price and ${worth.leftOut.length > 1 ? 'are' : 'is'} not counted.` : '')
             : null}
         </Hint>
 
@@ -296,7 +333,11 @@ const styles = StyleSheet.create({
 
   // A balance line. The coins share one column, so the amounts start at the same place. The space
   // above a coin is the space the amount beside it keeps above itself.
-  balance: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: space.s },
+  balance: { flexDirection: 'row', alignItems: 'center', height: BALANCE_LINE },
+  // The list of more than three tokens: as high as three lines, whatever it holds.
+  balances: { height: BALANCE_LINE * LINES_IN_VIEW, flexGrow: 0 },
+  balancesInside: { paddingRight: space.s },
+  balanceMore: { borderTopWidth: 1, borderTopColor: colors.line, alignItems: 'center' },
   balanceNext: { borderTopWidth: 1, borderTopColor: colors.line },
   coin: { width: 32, alignItems: 'center', marginRight: space.m },
   symbol: { fontFamily: fonts.text, color: colors.text, fontSize: sizes.body, fontWeight: weights.strong },

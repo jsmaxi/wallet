@@ -189,3 +189,25 @@ export function sumWorth(items: { token: TokenInfo; units: bigint }[], rates: { 
   });
   return { lines, total, leftOut };
 }
+
+/**
+ * The order a list of balances is shown in: what the wallet holds comes before what it does not.
+ *
+ * First the tokens that are held and have a price, the largest worth on top. Then the tokens that
+ * are held and have no price. Last the tokens with nothing in them. Within a group, and between
+ * two equal worths, the given order stays. The list that was handed in is not changed.
+ */
+export function orderHoldings<Item extends { token: TokenInfo; units: bigint }>(items: readonly Item[], rates: { [contract: string]: Rate }): Item[] {
+  const placed = items.map((item, index) => {
+    const rate = Object.prototype.hasOwnProperty.call(rates, item.token.contract) ? rates[item.token.contract] : undefined;
+    const held = item.units > 0n;
+    const group = !held ? 2 : rate ? 0 : 1;
+    return { item, index, group, worth: held && rate ? worthUnits(item.units, item.token.decimals, rate) : 0n };
+  });
+  placed.sort((a, b) => {
+    if (a.group !== b.group) return a.group - b.group;
+    if (a.worth !== b.worth) return a.worth > b.worth ? -1 : 1;
+    return a.index - b.index;
+  });
+  return placed.map((entry) => entry.item);
+}

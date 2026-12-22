@@ -19,7 +19,7 @@ export type { NetworkConfig, TokenInfo, PriceFeed, ExplorerTarget } from './netw
 export { createSession } from './session/index.ts';
 export type { Session, SessionState, SessionStatus, SessionActivity } from './session/index.ts';
 
-export { createPrices, priceUnits, worthUnits, sumWorth, WORTH_DECIMALS } from './prices/index.ts';
+export { createPrices, priceUnits, worthUnits, sumWorth, orderHoldings, WORTH_DECIMALS } from './prices/index.ts';
 export type { Prices, PricesState, PricesOptions, PricePort, PriceReading, Rate, Worth, WorthLine } from './prices/index.ts';
 export { createBalances } from './balances/index.ts';
 export type { Balances, BalancesState, BalancesOptions, TokenBalance } from './balances/index.ts';

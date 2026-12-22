@@ -16,7 +16,10 @@ Written 2026-12-22. Two plans, **neither is built**. Each ends with the choices 
 - The same address with `public` instead of `testnet` gives the mainnet list, which also carries `domain` and `icon`
 - `https://api.soroswap.finance/api/tokens` answers with three lists: `mainnet`, `testnet`, `standalone` (contents not read)
 - The curated Soroswap list on GitHub (`soroswap/token-list`, `tokenList.json`) is mainnet only
-- **(unverified)** whether a browser page may fetch these addresses (cross-origin rules), and how "top 50" is chosen on testnet. On a test network it is most likely by activity, which says nothing about trust
+- A page of the app can fetch the StellarExpert list (tried 2026-12-23 in a test browser: 50 entries came back)
+- **One unreadable token breaks the whole balance read today.** With 22 entries of that list added by hand, the read failed for all tokens. Slice 27 must read each token on its own and show the ones that fail as "could not be read"
+- The first screen is ready for a long list: it orders by what is held, keeps the height of three lines, scrolls inside and loads 20 at a time (`docs/15`, sixth pass)
+- **(unverified)** how "top 50" is chosen on testnet. On a test network it is most likely by activity, which says nothing about trust
 
 ### What can go wrong
 

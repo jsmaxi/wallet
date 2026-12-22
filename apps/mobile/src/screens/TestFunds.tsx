@@ -40,14 +40,15 @@ export function TestFundsCard({ balances, funds, empty }: { balances: Balances |
           onPress={() => void balances?.getTestFunds(token)}
         />
       ))}
+      {/* The pressed button already shows that it is working, so these lines carry words only. */}
       {funds.funding === 'requesting' ? (
-        <Progress>
+        <Progress spinner={false}>
           {fundingToken && !fundingToken.native
             ? `Asking the ${fundingToken.symbol} contract for test tokens. This takes a few seconds.`
             : 'Asking the test faucet. This takes about fifteen seconds.'}
         </Progress>
       ) : null}
-      {funds.funding === 'confirming' ? <Progress>The request went through. Reading the new balance.</Progress> : null}
+      {funds.funding === 'confirming' ? <Progress spinner={false}>The request went through. Reading the new balance.</Progress> : null}
       {elsewhere.map((token) => (
         <View key={token.contract}>
           <Hint>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrices, priceUnits, sumWorth, worthUnits, WORTH_DECIMALS } from './index.ts';
+import { createPrices, orderHoldings, priceUnits, sumWorth, worthUnits, WORTH_DECIMALS } from './index.ts';
 import type { PriceReading } from './index.ts';
 import type { TokenInfo } from '../network/index.ts';
 
@@ -174,4 +174,42 @@ test('no token with a price name: the feed is never asked', async () => {
   const prices = createPrices({ tokens: [TEST], quote: 'USDC', port: { async last(ticker) { asked.push(ticker); return null; } } });
   await prices.refresh();
   assert.deepEqual(asked, []);
+});
+
+test('order of balances: held and priced by worth, then held without a price, then empty ones', () => {
+  const BTC: TokenInfo = { contract: 'CBTC', symbol: 'BTC', name: 'Bitcoin', decimals: 8, native: false, priceTicker: 'BTC' };
+  const OTHER: TokenInfo = { contract: 'COTHER', symbol: 'OTH', name: 'Other', decimals: 2, native: false };
+  const EMPTY: TokenInfo = { contract: 'CEMPTY', symbol: 'EMP', name: 'Empty', decimals: 7, native: false, priceTicker: 'EMP' };
+  const rates = {
+    CXLM: { num: 1n, den: 10n },       // 0.1 each
+    CUSDC: { num: 1n, den: 1n },
+    CBTC: { num: 90_000n, den: 1n },
+    CEMPTY: { num: 5n, den: 1n },
+  };
+  const items = [
+    { token: XLM, units: 1_000n * 10n ** 7n },   // worth 100
+    { token: TEST, units: 5n },                  // held, no price
+    { token: USDC, units: 250n * 10n ** 7n },    // worth 250
+    { token: EMPTY, units: 0n },                 // priced, but nothing held
+    { token: OTHER, units: 1n },                 // held, no price
+    { token: BTC, units: 10n ** 6n },            // 0.01 BTC, worth 900
+  ];
+  const before = items.map((item) => item.token.symbol);
+  assert.deepEqual(orderHoldings(items, rates).map((item) => item.token.symbol), ['BTC', 'USDC', 'XLM', 'JTEST', 'OTH', 'EMP']);
+  assert.deepEqual(items.map((item) => item.token.symbol), before);
+  // The items come back as they were handed in, whatever else they carry.
+  const marked = orderHoldings([{ token: TEST, units: 0n, mark: 'a' }, { token: XLM, units: 1n, mark: 'b' }], rates);
+  assert.deepEqual(marked.map((item) => item.mark), ['b', 'a']);
+});
+
+test('order of balances: without prices, and between equal worths, the given order stays', () => {
+  const items = [{ token: USDC, units: 0n }, { token: XLM, units: 3n }, { token: TEST, units: 0n }, { token: TEST, units: 9n }];
+  assert.deepEqual(orderHoldings(items, {}).map((item) => [item.token.symbol, item.units]), [['XLM', 3n], ['JTEST', 9n], ['USDC', 0n], ['JTEST', 0n]]);
+  assert.deepEqual(orderHoldings([], {}), []);
+  const same = { CXLM: { num: 1n, den: 1n }, CUSDC: { num: 1n, den: 1n } };
+  assert.deepEqual(orderHoldings([{ token: USDC, units: 7n }, { token: XLM, units: 7n }], same).map((item) => item.token.symbol), ['USDC', 'XLM']);
+  assert.deepEqual(orderHoldings([{ token: XLM, units: 7n }, { token: USDC, units: 7n }], same).map((item) => item.token.symbol), ['XLM', 'USDC']);
+  // A rate that is not a real price orders nothing: the token counts as held, with a worth of nothing.
+  const broken = { CXLM: { num: 0n, den: 0n }, CUSDC: { num: 1n, den: 1n } };
+  assert.deepEqual(orderHoldings([{ token: XLM, units: 7n }, { token: USDC, units: 1n }], broken).map((item) => item.token.symbol), ['USDC', 'XLM']);
 });

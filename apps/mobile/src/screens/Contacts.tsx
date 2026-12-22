@@ -75,7 +75,7 @@ export function Contacts({ onClose }: { onClose: () => void }) {
 
       <Card>
         <Heading>{changing === null ? 'Add a contact' : 'Change the contact'}</Heading>
-        <Field label="Name" value={name} onChangeText={(text) => { setName(typeContactName(text)); setProblem(''); }} placeholder="Anna" exact disabled={full} />
+        <Field label="Name" value={name} onChangeText={(text) => { setName(typeContactName(text)); setProblem(''); }} placeholder="Alice" exact disabled={full} />
         <Hint>Up to {CONTACT_NAME_MAX} letters, digits and spaces.</Hint>
         <Field label="Address" value={address} onChangeText={onAddress} placeholder="G… or C…" tall disabled={full} />
         {problem ? <Problem>{problem}</Problem> : null}
