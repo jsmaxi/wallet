@@ -34,6 +34,24 @@ export async function retryWhenBusy<T>(run: () => Promise<T>): Promise<T> {
 let server: rpc.Server | undefined;
 const rpcServer = (): rpc.Server => (server ??= new rpc.Server(TESTNET.rpcUrl));
 
+export type NetworkFacts = {
+  /** The name the network signs with, as it gives it itself. */
+  passphrase: string;
+  /** The protocol version of the latest ledger. */
+  protocol: number;
+  /** The number of that ledger. */
+  ledger: number;
+};
+
+/** What the network says about itself at this moment. Nothing here comes from the build. */
+export async function readNetwork(): Promise<NetworkFacts> {
+  const [network, latest] = await Promise.all([
+    retryWhenBusy(() => rpcServer().getNetwork()),
+    retryWhenBusy(() => rpcServer().getLatestLedger()),
+  ]);
+  return { passphrase: String(network.passphrase), protocol: Number(latest.protocolVersion), ledger: Number(latest.sequence) };
+}
+
 /** A new random account key. Used only for throwaway test accounts. */
 export function newSecret(): string {
   return Keypair.random().secret();

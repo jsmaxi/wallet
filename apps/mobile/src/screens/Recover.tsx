@@ -9,6 +9,7 @@ import { explainError, inGroups, parseAddress, readCode } from '@jayx/core';
 import type { ExplainedError, Recovery, RecoveryState, RecoveryStep } from '@jayx/core';
 import { feePayer, recoveryOf } from '../wallet';
 import { Body, Button, Card, ErrorNotice, Field, Heading, Hint, Problem, Progress, Row, Screen, TextButton, Title } from '../ui';
+import { useBackLock } from '../back';
 
 const IDLE: RecoveryState = {
   phase: 'idle', step: null, review: null, passkeyMade: false, result: null, outcome: null, wallet: null, error: null,
@@ -50,6 +51,7 @@ export function Recover({ onClose }: { onClose: () => void }) {
   // Once the code passed the check, the engine holds it. The field is emptied.
   const accepted = state.phase === 'ready' || state.phase === 'working' || state.phase === 'done';
   useEffect(() => { if (accepted) { setCode(''); setShown(false); } }, [accepted]);
+  useBackLock(state.phase === 'checking' || state.phase === 'working');
 
   const parsed = parseAddress(address);
   const addressProblem = parsed.ok

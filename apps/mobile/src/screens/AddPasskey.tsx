@@ -10,6 +10,7 @@ import { explainError } from '@jayx/core';
 import type { ExplainedError, NewPasskey, RuleSigner, Wallet } from '@jayx/core';
 import { anotherPasskeyFor } from '../wallet';
 import { Body, Button, Card, ErrorNotice, Heading, Hint, Progress, Screen, Title } from '../ui';
+import { useBackLock } from '../back';
 
 export function AddPasskey(props: {
   wallet: Wallet;
@@ -24,6 +25,7 @@ export function AddPasskey(props: {
   const [make, setMake] = useState<(() => Promise<NewPasskey>) | null>(null);
   const [error, setError] = useState<ExplainedError | null>(null);
   const [waiting, setWaiting] = useState(false);
+  useBackLock(waiting);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {

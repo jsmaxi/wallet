@@ -17,5 +17,8 @@ function sponsorUrl(): string | null {
   return /^https?:\/\/[^\s/]+/.test(trimmed) || /^\/[\w\-/]+$/.test(trimmed) ? trimmed : null;
 }
 
+/** The wallet app's version, as in this folder's package.json. Changed by hand, together with it. */
+export const APP_VERSION = '0.1.0';
+
 /** Address of the fee sponsor service. Null when none is set: then a test account in this browser pays. */
 export const SPONSOR_URL: string | null = sponsorUrl();

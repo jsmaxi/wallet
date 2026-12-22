@@ -10,6 +10,7 @@ import {
 } from '@jayx/core';
 import type { OutsideCalls, OutsideCallsState, OutsideReview, TokenInfo, Wallet } from '@jayx/core';
 import { exampleTransaction, outsideCallsOf, readPasted } from '../wallet';
+import { useBackLock } from '../back';
 import type { ExampleKind } from '../wallet';
 import {
   Body, Button, Card, Check, ErrorNotice, Field, Heading, Hint, Mono, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
@@ -123,6 +124,7 @@ export function Paste({ wallet, onClose, onPayment }: {
 
   const prepared = state.prepared;
   const busy = state.phase === 'signing' || state.phase === 'submitting';
+  useBackLock(busy || state.phase === 'preparing');
   const worst = prepared ? worstLevel(prepared.risks) : null;
 
   // A secret key must never stay on the screen or in memory: the field is emptied at once.

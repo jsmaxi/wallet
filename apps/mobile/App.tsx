@@ -2,6 +2,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { TokenInfo } from '@jayx/core';
 import { session } from './src/wallet';
+import { useBackCloses } from './src/back';
+import { About } from './src/screens/About';
 import { BuildCheck } from './src/screens/BuildCheck';
 import { Home } from './src/screens/Home';
 import { Paste } from './src/screens/Paste';
@@ -19,6 +21,7 @@ setPageHead();
 
 export default function App() {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
+  const [showAbout, setShowAbout] = useState(false);
   const [showBuildCheck, setShowBuildCheck] = useState(false);
   const [showSend, setShowSend] = useState(false);
   const [showReceive, setShowReceive] = useState(false);
@@ -32,8 +35,27 @@ export default function App() {
   useEffect(() => { void session.start(); }, []);
   // A recovery ends with the wallet open. Its screen must not come back after a later sign-out.
   useEffect(() => { if (state.status === 'signed-in') setShowRecover(false); }, [state.status]);
+  // The screens of an open wallet go with it.
+  const signedIn = state.status === 'signed-in';
+  useEffect(() => {
+    if (signedIn) return;
+    setShowSend(false); setShowReceive(false); setShowSettings(false); setShowFunds(false); setShowPaste(false); setPastedPayment(null);
+  }, [signedIn]);
 
+  // Each full screen is one step for the browser's Back button, which closes the top one.
+  useBackCloses(showAbout, () => setShowAbout(false));
+  useBackCloses(showBuildCheck, () => setShowBuildCheck(false));
+  useBackCloses(showSend, () => setShowSend(false));
+  useBackCloses(showReceive, () => setShowReceive(false));
+  useBackCloses(showSettings, () => setShowSettings(false));
+  useBackCloses(showFunds, () => setShowFunds(false));
+  useBackCloses(showPaste, () => setShowPaste(false));
+  useBackCloses(pastedPayment !== null, () => setPastedPayment(null));
+  useBackCloses(showRecover, () => setShowRecover(false));
+
+  // About lies over whatever was open, and the build check over About.
   if (showBuildCheck) return <BuildCheck onClose={() => setShowBuildCheck(false)} />;
+  if (showAbout) return <About onClose={() => setShowAbout(false)} onBuildCheck={() => setShowBuildCheck(true)} />;
   if (state.status === 'starting') {
     return (
       <Screen>
@@ -60,10 +82,10 @@ export default function App() {
       <Home
         state={state} wallet={state.wallet}
         onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onPaste={() => setShowPaste(true)}
-        onFunds={() => setShowFunds(true)} onSettings={() => setShowSettings(true)}
+        onFunds={() => setShowFunds(true)} onSettings={() => setShowSettings(true)} onAbout={() => setShowAbout(true)}
       />
     );
   }
   if (showRecover) return <Recover onClose={() => setShowRecover(false)} />;
-  return <Welcome state={state} onBuildCheck={() => setShowBuildCheck(true)} onRecover={() => setShowRecover(true)} />;
+  return <Welcome state={state} onAbout={() => setShowAbout(true)} onRecover={() => setShowRecover(true)} />;
 }

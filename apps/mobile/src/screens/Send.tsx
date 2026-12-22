@@ -8,6 +8,7 @@ import {
 } from '@jayx/core';
 import type { Pipeline, PipelineState, RecipientKind, TokenInfo, Wallet } from '@jayx/core';
 import { lastPasskeyRequestAt, paidAddresses, pipelineOf } from '../wallet';
+import { useBackLock } from '../back';
 import { useBalances } from '../useBalances';
 import { useLimits } from '../useLimits';
 import {
@@ -92,6 +93,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
   const amountCheck = checkAmount(amount, token, held);
   const prepared = state.prepared;
   const busy = state.phase === 'signing' || state.phase === 'submitting';
+  useBackLock(busy || state.phase === 'preparing');
   const worst = prepared ? worstLevel(prepared.risks) : null;
 
   // A payment that went through, or one the contract refused, changes what the limit leaves. Read it again.

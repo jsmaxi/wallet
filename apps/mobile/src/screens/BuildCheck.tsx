@@ -111,7 +111,7 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
       <Title>Build check</Title>
       <Body>Checks that this build is put together correctly. Nothing is sent and no wallet is created here.</Body>
       <Pressable accessibilityRole="button" onPress={onClose} style={styles.button}>
-        <Text style={styles.buttonText}>Back to the wallet</Text>
+        <Text style={styles.buttonText}>Back</Text>
       </Pressable>
 
       <View style={styles.card}>

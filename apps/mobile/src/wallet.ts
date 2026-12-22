@@ -16,12 +16,14 @@ import { createRuleChangePort } from './adapters/ruleChanges';
 import { createTransfers } from './adapters/transfers';
 import { SPONSOR_URL } from './config';
 
-export { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM, exampleTransaction, newRecoveryCode, readPasted } from './adapters/stellar';
-export type { ExampleKind } from './adapters/stellar';
+export { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM, exampleTransaction, newRecoveryCode, readNetwork, readPasted } from './adapters/stellar';
+export type { ExampleKind, NetworkFacts } from './adapters/stellar';
 
 // Who pays the network fees: the sponsor service when the build names one, otherwise a
 // throwaway test account kept in this browser.
 export const feePayer = SPONSOR_URL ? createSponsorFeePayer(SPONSOR_URL) : createDevFeePayer();
+/** The same choice in words, for the About screen. */
+export const feesPaidBy: 'sponsor' | 'test-account' = SPONSOR_URL ? 'sponsor' : 'test-account';
 const kitWallet = createKitWallet(feePayer);
 export const session = createSession(kitWallet.account);
 const transfers = createTransfers(kitWallet.signer);

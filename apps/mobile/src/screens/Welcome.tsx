@@ -10,7 +10,7 @@ type Readiness = 'preparing' | 'ready' | ExplainedError;
 // Shown in the device prompt and in the device's passkey list. The date and time are added for us.
 const PASSKEY_LABEL = 'JAYX testnet wallet';
 
-export function Welcome({ state, onBuildCheck, onRecover }: { state: SessionState; onBuildCheck: () => void; onRecover: () => void }) {
+export function Welcome({ state, onAbout, onRecover }: { state: SessionState; onAbout: () => void; onRecover: () => void }) {
   // The account that pays the network fees is made ready before "Create wallet" can be pressed,
   // so that the passkey prompt opens at once and nothing can fail between prompt and wallet.
   const [readiness, setReadiness] = useState<Readiness>('preparing');
@@ -65,7 +65,7 @@ export function Welcome({ state, onBuildCheck, onRecover }: { state: SessionStat
         <Button label="Recover with a code" disabled={busy} onPress={onRecover} />
       </Card>
 
-      <TextButton label="Build check" onPress={onBuildCheck} />
+      <TextButton label="About" onPress={onAbout} />
     </Screen>
   );
 }

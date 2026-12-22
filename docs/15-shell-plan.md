@@ -1,6 +1,6 @@
 # 15 — Shell plan (work-order step 4)
 
-Written 2026-12-21 after slices 13 and 14a. **Status: all five choices were taken as recommended the same day ("Build as recommended"): 1A, 2A, 3A, 4A, 5A. Slice 15 is written and committed. Slice 16 (canvas and wallet sheet) was wired on 2026-12-21 after the user's "Wire it" and waits for its checks. See "Progress".** Scope source: step 4 in `09-hackathon-plan.md` ("brand, wallet sheet, About, disclaimers; UI/UX top picks"), the brand notes in `10-brand.md`, the checklist in `11-ui-ux.md`, the shell section of `06-architecture.md`.
+Written 2026-12-21 after slices 13 and 14a. **Status: all five choices were taken as recommended the same day ("Build as recommended"): 1A, 2A, 3A, 4A, 5A. Slice 15 is written and committed. Slice 16 (canvas and wallet sheet) was wired on 2026-12-21 after the user's "Wire it" and is committed. Slice 17 (About and Back) was written on 2026-12-22 after "start slice 17" and waits for its checks. See "Progress".** Scope source: step 4 in `09-hackathon-plan.md` ("brand, wallet sheet, About, disclaimers; UI/UX top picks"), the brand notes in `10-brand.md`, the checklist in `11-ui-ux.md`, the shell section of `06-architecture.md`.
 
 The step changes how the app looks and how its first screen is laid out. It changes nothing about keys, signing, rules or the sponsor.
 
@@ -221,8 +221,45 @@ Known, not done:
 - The slide itself could not be watched: the test page draws frames only when a picture is taken. Start and end states were checked, the movement and the reduced-motion path were not
 - Once a dock edge has been chosen there is no way back to "pick by window width"
 - The first screen now reads the wallet's keys and limits as well as its balances, so it asks the network more than before
-- "About" is not in the panel. It comes with slice 17
+- "About" was not in the panel at this point. It came with slice 17
+
+### Slice 17, About and Back: written 2026-12-22
+
+- New: `apps/mobile/src/back.ts` (`useBackCloses(active, close)`, `useBackLock(active)`), `src/screens/About.tsx`
+- **Back.** Every layer that is open holds one step in the browser's history. Back closes the top layer. A layer closed on the screen takes its step out again. Layers are: About, the build check, Send, Receive, Paste, Test funds, Settings, Recover, and the wallet panel while it lies open over the page. A panel that stands beside the page is no layer
+- **Lock.** While a payment, a rule change or a pasted call is prepared, signed or sent, while a recovery is checked or worked on, while test funds are on their way and while a new passkey is being made, Back closes nothing. The step it took is put back
+- **About** shows the four disclaimers, the network's name and passphrase, the protocol version and latest ledger **read from the network at that moment** (`getNetwork` and `getLatestLedger`), the app and engine versions, who pays the fees, and what the wallet relies on (wallet code hash, both verifiers, the limit policy, both tokens) with explorer links for the contracts. If the network gives another passphrase than the build expects, the screen says so
+- The build check moved behind About. The first screen, signed out, has an About link in its place. The panel has an About link
+- The app's version is a constant in `src/config.ts`, kept equal to the package file by hand
+- No source link in About: no address has been given to print
+- No engine change, no new dependency. The 330 unit tests pass. **Not type-checked**
+- Checks 103 to 113 in `apps/mobile/README.md`, "About and Back". Check 6 was reworded
+
+Run in the test page on the test network, phone size and wide:
+
+| What | Result |
+|---|---|
+| About signed out and signed in | Opens. Protocol version 30 and a ledger number, read from the network |
+| About, then build check, then Back twice | Build check, About, the screen before |
+| Back from Send, Receive, Paste, Test funds, Settings, About, Recover | Each closes. The site is not left. The history does not grow |
+| Back with the panel open over the page | The panel closes |
+| Back while a payment is prepared, signed and sent | Nothing closes, also on a second press. The payment ends with "Sent" |
+| Back after "Sent" | The first screen |
+| A pasted transfer that becomes a payment review | One step, and Back closes it |
+| Forward after a screen was closed | The screen does not come back |
+| Reload inside Settings | The first screen, and the step left over is taken out |
+| Sign out from the open panel | The first screen for signing in, no step left over |
+
+Known, not done:
+
+- Back closes a whole screen, not one step inside it. Back on a review closes Send or Settings
+- A browser may treat a step that a page puts back without a press as one it can skip. Then a second Back during a lock could leave the site. **(unverified)**, seen in no test here
+- The phone's own Back button and gesture have not been tried. A native Android build would need its own Back handling
+- The explorer has no page for a code hash that this was checked against, so the wallet code has no link
 
 ### Seen on the way, not changed
+
+- **The test network's fees rose steeply on 2026-12-22.** Creating a wallet was charged about 18.5 XLM, where it was about 0.08 the day before. A JTEST claim reserved about 3.3 XLM. Cause, read from the network's own settings: its stored contract data (about 7.1 GB) is above its target (7 GB), and above the target the rent fee grows by a large factor. With its limit of 0.5 XLM for one request the fee sponsor refuses these requests ("would cost more than the sponsor pays"). The limit is the `MAX_FEE_STROOPS` setting. Whether and when the fees fall again is not known
+- The test token's contract stays alive for about seven days after its last use. After that the next call has to pay to bring it back, at the fees of that moment
 
 - A pasted permission for 1 JTEST on a wallet that holds 0 JTEST gets the STOP titled "This is an unlimited permission". The stop is right (more than the wallet holds), the title is not

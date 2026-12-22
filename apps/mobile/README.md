@@ -11,7 +11,7 @@ The wallet app: an Expo project with the web target. Right now it can:
 - let a fee sponsor service pay the network fees, when the build names one
 - keep every action in a wallet panel that slides in from an edge of the screen, with the edge and the amount of detail as settings
 
-A build check screen is one link away.
+An About screen shows the network's protocol version as read from the network, what the wallet relies on there and the disclaimers. The build check is reached from About. The browser's Back button closes the screen on top and does not leave the site from inside the app.
 
 - Testnet only. Not audited, use at your own risk
 - Not associated with the Stellar Development Foundation
@@ -42,14 +42,14 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
-Where things are: the first screen shows the balances. Everything you can do is in the **wallet panel**, the bar at the bottom of the screen with "WALLET" and the address on it. Press the bar to open it. It holds **Send**, **Receive**, **Paste** (a transaction), **Funds** (test funds), **Settings**, **Sign out** and **View on the explorer**. On a wide window the panel stands open at the right instead. Where a check below says to press one of these, open the panel first.
+Where things are: the first screen shows the balances. Everything you can do is in the **wallet panel**, the bar at the bottom of the screen with "WALLET" and the address on it. Press the bar to open it. It holds **Send**, **Receive**, **Paste** (a transaction), **Funds** (test funds), **Settings**, **About**, **Sign out** and **View on the explorer**. On a wide window the panel stands open at the right instead. Where a check below says to press one of these, open the panel first.
 
 1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM and 0.00 JTEST
 2. **Reload the page.** The same wallet opens again without a prompt
 3. **Sign out, then Sign in.** One prompt, the same wallet
 4. **A browser that has never seen the wallet.** Sign out, clear the site's data in the browser or open the address in a second browser, then Sign in. One prompt, the same wallet
 5. **Close a prompt on purpose.** The page should say that nothing was sent
-6. **Build check** (link on the first screen). The verdict says "Workspace works" and the list says "All code came from this address"
+6. **Build check.** Press **About**, a link at the bottom of the first screen, then **Build check**. The verdict says "Workspace works" and the list says "All code came from this address"
 7. **Get test XLM.** On the first screen of the empty wallet press "Get test XLM". No device prompt. After about fifteen seconds the balance reads 1,000.00 XLM and a note next to the button says "1,000 XLM arrived"
 8. **Compare with the explorer.** In the wallet panel press "View on the explorer". The XLM balance there should be the same
 9. **Reload the page.** The balance is read again and shows the same figure
@@ -259,11 +259,34 @@ The fee sponsor needs no new version for these checks.
 
 If a step fails, say which edge and which window width it was.
 
+### About and Back
+
+About says what this build is and what the network says about itself. The browser's Back button now belongs to the app: every full screen and the open wallet panel is one step for it. Back closes the one on top.
+
+The fee sponsor needs no new version for these checks.
+
+103. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
+104. **About, signed in.** In the wallet panel press **About**. The screen starts with the four disclaimers. Under "The network" it shows the protocol version as a number and the latest ledger, with the time they were read. Press **Read again**: the ledger number is higher
+105. **About, signed out.** Sign out. The first screen has an **About** link at the bottom. It opens the same screen, and **Back** returns to the first screen
+106. **What the wallet relies on.** The list in About names the wallet code, the passkey check, the recovery code check, the spending limit and both tokens. Press "JTEST token on the explorer": the explorer opens that contract
+107. **The build check.** In About press **Build check**. The verdict says "Workspace works". Press the browser's Back button: About is back. Press it again: the screen before About is back
+108. **Back closes a screen.** Open Send from the panel and press the browser's Back button. The first screen is back and the site was not left. Do the same with Receive, Paste, Funds and Settings
+109. **Back closes the panel.** On a narrow window open the panel and press the browser's Back button. The panel closes
+110. **Back during a payment.** Make a small payment. While the review says "Sending to the network", press the browser's Back button, twice if you are quick. Nothing changes and the payment ends with "Sent". Now Back returns to the first screen
+111. **Forward does nothing.** After Back has closed a screen, press the browser's Forward button. The screen does not come back
+112. **After a reload.** Open Settings, then reload the page. The first screen shows. One press on Back leaves the site, as on any site, with no press that does nothing first
+113. **On a phone.** Only with a phone at hand: repeat checks 108 to 110 with the phone's own Back button or Back gesture
+
+If a step fails, say which button you pressed last and what the screen showed.
+
 Good to know:
+
+- Back closes a whole screen, not one step inside it. On the review of a payment, Back closes Send, as **Cancel** does
+- From the first screen with the panel closed, Back leaves the site, as it does on any site
+- If the fee sponsor answers that a request would cost more than it pays, the test network's fees for storing data may be high at that moment. They rise steeply when the network holds more data than its target. The sponsor's limit is `MAX_FEE_STROOPS`, see `services/api/README.md`
 
 - The panel cannot be dragged yet. It opens and closes by a press
 - While the panel lies open over the page, the keyboard can still reach the links on the dimmed page
-- "About" is not in the panel yet. It comes with the next step
 
 - A recovery code is as strong as the passkey. Whoever has it can do everything with the wallet, with no device and no fingerprint. Enter it only in the wallet itself
 - The code alone does not say which wallet it opens. Keep the wallet's address with it

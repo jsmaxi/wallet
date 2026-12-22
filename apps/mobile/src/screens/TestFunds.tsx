@@ -5,6 +5,7 @@ import type { Balances, BalancesState, TokenInfo, Wallet } from '@jayx/core';
 import { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM } from '../wallet';
 import { useBalances } from '../useBalances';
 import { Button, Card, ErrorNotice, Heading, Hint, Notice, Progress, Row, Screen, Title } from '../ui';
+import { useBackLock } from '../back';
 
 const xlm = nativeToken(TESTNET);
 
@@ -52,6 +53,7 @@ export function TestFundsCard({ balances, funds, empty }: { balances: Balances |
 export function TestFunds({ wallet, onClose }: { wallet: Wallet; onClose: () => void }) {
   const { balances, funds } = useBalances(wallet.address);
   const busy = funds.funding !== 'idle';
+  useBackLock(busy);
 
   return (
     <Screen>

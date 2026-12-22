@@ -5,6 +5,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { TESTNET, explorerLink, formatUnits, truncateMiddle } from '@jayx/core';
 import type { SessionState, Wallet } from '@jayx/core';
 import { forgetRecoveredHere, session, wasRecoveredHere } from '../wallet';
+import { useBackCloses } from '../back';
 import { dockFor, prefs, usePrefs } from '../prefs';
 import { colors, fonts, sizes, space, tones, weights } from '../theme';
 import { useBalances } from '../useBalances';
@@ -17,9 +18,9 @@ import { TestFundsCard } from './TestFunds';
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSettings }: {
+export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSettings, onAbout }: {
   state: SessionState; wallet: Wallet;
-  onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onSettings: () => void;
+  onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onSettings: () => void; onAbout: () => void;
 }) {
   const { balances, funds } = useBalances(wallet.address);
   const keys = useKeys(wallet.address).state;
@@ -35,6 +36,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
   const edge = dockFor(chosenEdge, width);
   // A panel that stands beside the page starts open. One that would lie over the page starts closed.
   const open = pressed ?? (width > 0 && !sheetCovers(edge, width));
+  // A panel that lies open over the page is a layer of its own: the browser's Back button closes it.
+  useBackCloses(open && width > 0 && sheetCovers(edge, width), () => setPressed(false));
 
   const ready = funds.status === 'ready';
   const empty = ready && funds.items.every((item) => item.units === 0n);
@@ -140,6 +143,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
         ]}
         links={[
           { label: 'Settings', onPress: onSettings },
+          { label: 'About', onPress: onAbout },
           { label: 'Sign out', onPress: () => void session.signOut(), disabled: state.busy !== null },
         ]}
         onExplorer={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))}

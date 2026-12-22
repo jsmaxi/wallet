@@ -10,6 +10,7 @@ import {
 } from '@jayx/core';
 import type { NewPasskey, RuleChanges, RuleChangesState, RuleSigner, TokenInfo, TokenLimit, Wallet, WalletKey } from '@jayx/core';
 import { forgetRecoveredHere, ruleChangesOf } from '../wallet';
+import { useBackLock } from '../back';
 import { useKeys } from '../useKeys';
 import { useLimits } from '../useLimits';
 import { AddCode } from './AddCode';
@@ -87,6 +88,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   const amountCheck = checkAmount(amount, token, null);
   const prepared = state.prepared;
   const busy = state.phase === 'signing' || state.phase === 'submitting';
+  useBackLock(busy || state.phase === 'preparing');
   const worst = prepared ? worstLevel(prepared.risks) : null;
 
   function start() {
