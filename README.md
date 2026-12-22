@@ -18,6 +18,62 @@ A non-custodial, mobile-first wallet for the Stellar network: passkey smart acco
 - **Testnet only.** Do not send real funds.
 - **Not associated with the Stellar Development Foundation.**
 
+## How to run
+
+Everything runs on the Stellar test network. No account, key or secret is needed to try it.
+
+You need Node.js 22 (22.13 or newer) with Corepack, and a browser with passkey support on a device that has a screen lock.
+
+### The wallet
+
+From the repository root:
+
+```sh
+corepack enable
+pnpm install
+pnpm web
+```
+
+Open `http://localhost:8081`. Press **Create wallet**, confirm with your device, then get test funds on the first screen.
+
+- Network fees are paid for you. As started here, a throwaway test account kept in the browser pays them. To run the project's fee sponsor instead, see [`services/api/`](services/api/README.md).
+- A passkey belongs to the address it was made on. A wallet created on `localhost:8081` opens there only.
+
+### The demo site
+
+A small page that asks the wallet for things, the way any site would. It needs Node only. In a second terminal:
+
+```sh
+node demo/dapp/serve.mjs
+```
+
+Open `http://localhost:4180` and press **Connect a wallet**. The wallet opens in a window of its own, explains each request and lets you approve or refuse it. If the wallet runs at another address, open `http://localhost:4180/?wallet=WALLET_ADDRESS` instead.
+
+### Tests
+
+```sh
+pnpm test
+pnpm typecheck
+```
+
+### Settings
+
+None is required. Two are optional and are read when the app is built:
+
+| Setting | What it does |
+|---|---|
+| `EXPO_PUBLIC_SPONSOR_URL` | Address of the fee sponsor. Without it the test account in the browser pays |
+| `EXPO_PUBLIC_SUPPORT_URL` | Address the **Support** line opens. Without it the line is not shown |
+
+The fee sponsor has settings of its own, listed in [`services/api/README.md`](services/api/README.md). Its secret key belongs in the host's secret store and never in this repository.
+
+### More
+
+- In a cloud development environment such as GitHub Codespaces the commands are the same. Use `sudo corepack enable`, and open the forwarded ports in place of `localhost`.
+- [DEVELOPMENT.md](DEVELOPMENT.md) lists every command.
+- [`apps/mobile/README.md`](apps/mobile/README.md) lists what to check by hand, screen by screen.
+- [`demo/dapp/README.md`](demo/dapp/README.md) explains how the demo site talks to the wallet.
+
 ## Documentation
 
 Planning notes live in [`docs/`](docs/). Start with the [product brief](docs/01-product-brief.md), the [hackathon plan](docs/09-hackathon-plan.md) and the [roadmap](docs/07-roadmap.md). Brand files are in [`brand/`](brand/) with notes in [`docs/10-brand.md`](docs/10-brand.md).
@@ -25,12 +81,15 @@ Planning notes live in [`docs/`](docs/). Start with the [product brief](docs/01-
 ## Repository
 
 - [`packages/core/`](packages/core/): the wallet engine. Its tests run with Node alone, no install needed.
-- [`apps/mobile/`](apps/mobile/): the app. It is installed and run in a cloud development environment, see its README.
+- [`apps/mobile/`](apps/mobile/): the app.
+- [`services/api/`](services/api/): the fee sponsor, which pays the network fees of the wallet's transactions.
+- [`contracts/test-token/`](contracts/test-token/): the project's own test token.
+- [`demo/dapp/`](demo/dapp/): the demo site that asks the wallet.
 - [`spikes/`](spikes/): the three feasibility tests that came first.
 
 ## Development
 
-For developers and contributors: see [DEVELOPMENT.md](DEVELOPMENT.md) for how to install, run and test the project locally.
+For developers and contributors: see [DEVELOPMENT.md](DEVELOPMENT.md) for every command, the pinned versions and the ground rules.
 
 ## Licence
 

@@ -21,7 +21,6 @@ import { useLimits } from '../useLimits';
 import { usePrices } from '../usePrices';
 import { useWalletName, walletNames } from '../walletName';
 import { HIDDEN_AMOUNT, WalletSheet, sheetCovers, sheetRoom } from '../WalletSheet';
-import type { SheetToken } from '../WalletSheet';
 import { Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, TextButton, Title } from '../ui';
 import { TokenIcon, tokenArtFor } from '../TokenIcon';
 import { TestFundsCard } from './TestFunds';
@@ -95,20 +94,6 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   const listed = holdings.slice(0, lines);
   const notListed = holdings.length - listed.length;
 
-  const tokens: SheetToken[] | null = holdings.length === 0 ? null : holdings.map((item) => {
-    const limit = limits.items.find((entry) => entry.token.contract === item.token.contract)?.limit ?? null;
-    const line = worthOf(item.token.contract);
-    return {
-      symbol: item.token.symbol,
-      art: tokenArtFor(item.token),
-      amount: formatUnits(item.units, item.token.decimals, { minFraction: 2 }),
-      // The token that worth is counted in needs no worth of its own: its amount says it.
-      worth: QUOTE !== null && line !== null && line.worth !== null && item.token.priceTicker !== QUOTE.quote
-        ? `${worthText(line.worth)} ${QUOTE.quoteSymbol}` : null,
-      limitLeft: limit ? `${formatUnits(limit.left, item.token.decimals)} ${item.token.symbol}` : null,
-    };
-  });
-
   // What would make the wallet safer, read from its own rules. Each open step leads to Settings.
   const rulesRead = keys.status === 'ready' && limits.status === 'ready';
   const steps: { done: boolean; icon: IconName; label: string; todo: string; why: string }[] = [
@@ -121,6 +106,14 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   return (
     <View style={styles.root} onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
       <Screen clear={{ edge, size: sheetRoom(edge, open, width) }}>
+        {/* Whose wallet this is, in full: the address is what identifies it, the name in brackets is the person's own label. */}
+        <Text
+          style={styles.owner} selectable
+          accessibilityLabel={hidden ? 'Wallet address hidden' : `Wallet address ${wallet.address}${name !== null ? `, named ${name}` : ''}`}
+        >
+          {hidden ? HIDDEN_AMOUNT : wallet.address}
+          {name !== null ? <Text style={styles.ownerName}> ({name})</Text> : null}
+        </Text>
         <View style={styles.head}>
           <View style={styles.headTitle}><Title>{TESTNET.tokens.length > 1 ? 'Balances' : 'Balance'}</Title></View>
           <IconButton icon={hidden ? 'eye-off' : 'eye'} label={hidden ? 'Show the balances' : 'Hide the balances'} onPress={() => prefs.set({ hidden: !hidden })} />
@@ -290,7 +283,6 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
         theme={theme} onTheme={(next) => prefs.set({ theme: next })}
         address={truncateMiddle(wallet.address)} hidden={hidden}
         name={name} onName={(next) => { walletNames.set(wallet.address, next); }}
-        tokens={tokens} total={total} updated={funds.updatedAt ? clock(funds.updatedAt) : null}
         links={[
           { label: 'Test funds', icon: 'drop', onPress: onFunds },
           { label: 'Contacts', icon: 'book', onPress: onContacts },
@@ -328,6 +320,9 @@ function ActionTile({ icon, label, spoken, onPress, primary = false, disabled = 
 const styles = StyleSheet.create({
   root: { flex: 1 },
   // The title with the two icon buttons at its end. They sit on the title's line, a little out to the edge.
+  // The full address breaks where the line ends. It is small and quiet: it is there to be checked and copied, not read.
+  owner: { fontFamily: fonts.mono, color: colors.soft, fontSize: sizes.small, lineHeight: 18, marginTop: space.s },
+  ownerName: { fontFamily: fonts.text, color: colors.text, fontWeight: weights.strong },
   head: { flexDirection: 'row', alignItems: 'flex-end', marginRight: -space.s },
   headTitle: { flex: 1 },
 

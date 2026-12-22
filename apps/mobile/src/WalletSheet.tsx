@@ -1,6 +1,7 @@
 // What belongs to the wallet but is not an everyday action, as one surface that slides in from an edge
-// of the screen, as a keyboard does: whose wallet this is, what it holds, its security, its display
-// settings and, last, signing out. Send, Receive and Paste are on the first screen itself.
+// of the screen, as a keyboard does: whose wallet this is, its contacts and security, its display
+// settings and, last, signing out. The balances, Send, Receive and Paste are on the first screen itself:
+// the panel does not repeat them.
 // It is given everything it shows: it reads nothing, signs nothing and keeps nothing itself.
 // One layout for all four edges: only the direction changes.
 import { useEffect, useRef, useState } from 'react';
@@ -9,19 +10,12 @@ import { WALLET_NAME_MAX, typeWalletName } from '@jayx/core';
 import { ALWAYS_SCROLLBAR } from './pageHead';
 import { WIDE_WINDOW } from './prefs';
 import type { Density, DockEdge, ThemeChoice } from './prefs';
-import { TARGET, colors, figures, fonts, motion, radius, safe, sizes, space, weights } from './theme';
+import { TARGET, colors, fonts, motion, radius, safe, sizes, space, weights } from './theme';
 import { Icon, useTurn } from './icons';
 import type { IconName } from './icons';
-import { TokenIcon } from './TokenIcon';
-import type { TokenArtName } from './tokenArt';
 import { useReducedMotion } from './useReducedMotion';
 import { Button, Choice, Field, Hint } from './ui';
 
-/**
- * One token as the sheet shows it. `limitLeft` is what is left of its spending limit, if it has one.
- * `worth` is what the amount is worth, when there is a price for it.
- */
-export type SheetToken = { symbol: string; art: TokenArtName; amount: string; limitLeft: string | null; worth?: string | null };
 /** One line of the panel's list: a sign and what it opens or does. */
 export type SheetLink = { label: string; icon: IconName; onPress: () => void; disabled?: boolean };
 
@@ -60,8 +54,8 @@ const EDGES: { value: DockEdge; label: string; icon: IconName }[] = [
   { value: 'left', label: 'Left', icon: 'arrow-left' }, { value: 'right', label: 'Right', icon: 'arrow-right' },
 ];
 const DENSITIES: { value: Density; label: string; note: string; icon: IconName }[] = [
-  { value: 'condensed', label: 'Condensed', note: 'Balances and the list', icon: 'shrink' },
-  { value: 'full', label: 'Full', note: 'With limits, details and signs', icon: 'expand' },
+  { value: 'condensed', label: 'Condensed', note: 'Words only', icon: 'shrink' },
+  { value: 'full', label: 'Full', note: 'With signs beside the choices', icon: 'expand' },
 ];
 const LANGUAGES: { value: 'en'; label: string; note: string; icon: IconName }[] = [
   { value: 'en', label: 'EN', note: 'English', icon: 'globe' },
@@ -78,20 +72,14 @@ export function WalletSheet(props: {
   name: string | null;
   /** Called with the new name, or with `null` to remove it. */
   onName: (name: string | null) => void;
-  /** Amounts are shown as dots. */
+  /** The balances are hidden on the first screen. Here the address is shown as dots too. */
   hidden: boolean;
-  /** The first token is the one the closed sheet shows. `null` while the balances are being read. */
-  tokens: SheetToken[] | null;
-  /** When the balances were read, as text. */
-  updated: string | null;
-  /** What everything with a price is worth together. Null or left out: no prices, nothing is shown. */
-  total?: string | null;
   links: SheetLink[];
   onExplorer: (() => void) | null;
   /** Shown after everything else, under a line of their own. Signing out belongs here. */
   ending: SheetLink[];
 }) {
-  const { open, edge, density, hidden, tokens } = props;
+  const { open, edge, density, hidden } = props;
   const vertical = upright(edge);
   const full = density === 'full';
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -132,7 +120,6 @@ export function WalletSheet(props: {
   }, [open]);
 
   const toggle = () => props.onOpenChange(!open);
-  const first = tokens && tokens.length > 0 ? tokens[0] : null;
   const toggleLabel = open ? 'Close the wallet panel' : 'Open the wallet panel';
 
   const handle = vertical ? (
@@ -142,12 +129,6 @@ export function WalletSheet(props: {
     >
       <View style={[styles.grip, edge === 'top' ? styles.gripBelow : styles.gripAbove]} />
       <View style={styles.barSide}><Owner name={props.name} address={props.address} hidden={hidden} /></View>
-      {/* Closed, the bar says how much there is. Open, the list right under it does. */}
-      {first && !open ? (
-        <Text style={styles.barAmount} numberOfLines={1} accessibilityLabel={hidden ? 'Balance hidden' : `${first.amount} ${first.symbol}`}>
-          {hidden ? HIDDEN : first.amount}<Text style={styles.barUnit}> {first.symbol}</Text>
-        </Text>
-      ) : null}
     </Pressable>
   ) : (
     <Pressable accessibilityRole="button" accessibilityLabel={toggleLabel} aria-expanded={open} onPress={toggle} style={styles.rail}>
@@ -164,31 +145,6 @@ export function WalletSheet(props: {
       {vertical ? null : (
         <View style={styles.owner}><Owner name={props.name} address={props.address} hidden={hidden} /></View>
       )}
-      {tokens === null ? <Hint>Reading the balances.</Hint> : tokens.map((token) => (
-        <View key={token.symbol} style={styles.token}>
-          <View style={styles.tokenName}>
-            <TokenIcon art={token.art} size={24} />
-            <Text style={[styles.tokenSymbol, styles.tokenSymbolBeside]}>{token.symbol}</Text>
-          </View>
-          <View style={styles.tokenSide}>
-            <Text style={styles.tokenAmount} accessibilityLabel={hidden ? 'Hidden' : token.amount}>{hidden ? HIDDEN : token.amount}</Text>
-            {full && !hidden && token.worth ? <Text style={styles.tokenNote} accessibilityLabel={`About ${token.worth}`}>≈ {token.worth}</Text> : null}
-            {full && token.limitLeft !== null ? (
-              <Text style={styles.tokenNote}>{hidden ? 'A spending limit is set' : `${token.limitLeft} left of the spending limit`}</Text>
-            ) : null}
-          </View>
-        </View>
-      ))}
-      {tokens !== null && props.total ? (
-        <View style={styles.token}>
-          <Text style={[styles.tokenSymbol, styles.tokenTotal]}>Worth in all</Text>
-          <View style={styles.tokenSide}>
-            <Text style={styles.tokenAmount} accessibilityLabel={hidden ? 'Hidden' : `About ${props.total}`}>{hidden ? HIDDEN : `≈ ${props.total}`}</Text>
-          </View>
-        </View>
-      ) : null}
-      {full && props.updated ? <Hint>Read from the test network at {props.updated}.</Hint> : null}
-
       <View style={styles.links}>
         {props.links.map((link) => <SheetRow key={link.label} icon={link.icon} label={link.label} disabled={link.disabled} onPress={link.onPress} />)}
         {props.onExplorer ? <SheetRow icon="external" label="View on the explorer" onPress={props.onExplorer} /> : null}
@@ -357,8 +313,6 @@ const styles = StyleSheet.create({
   // A name is the person's own word, so it is shown as written and in the text colour.
   barName: { ...text, color: colors.text, fontSize: sizes.label, fontWeight: weights.bold },
   barAddress: { color: colors.soft, fontSize: sizes.hint, fontFamily: fonts.mono, marginTop: 2 },
-  barAmount: { ...figures, color: colors.text, fontFamily: fonts.display, fontSize: sizes.unit, fontWeight: weights.bold },
-  barUnit: { ...text, color: colors.faint, fontSize: sizes.hint, fontWeight: weights.strong },
 
   rail: { width: SHEET_RAIL, alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.l },
   railIcon: { width: 28, height: 28 },
@@ -374,14 +328,6 @@ const styles = StyleSheet.create({
   contentSide: { paddingTop: space.l },
   owner: { marginBottom: space.s },
 
-  token: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', minHeight: 36, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.line },
-  tokenName: { flexDirection: 'row', alignItems: 'center' },
-  tokenSymbolBeside: { marginLeft: space.s },
-  tokenSymbol: { ...text, color: colors.soft, fontSize: sizes.body, fontWeight: weights.strong, lineHeight: 24 },
-  tokenSide: { alignItems: 'flex-end', flexShrink: 1, marginLeft: space.m },
-  tokenAmount: { ...text, ...figures, color: colors.text, fontSize: sizes.heading, fontWeight: weights.strong, lineHeight: 24 },
-  tokenTotal: { color: colors.faint },
-  tokenNote: { ...text, color: colors.faint, fontSize: sizes.small, lineHeight: 17 },
 
   off: { opacity: 0.5 },
 
