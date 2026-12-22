@@ -139,7 +139,7 @@ Parity features (swap, discover, earn) are needed but are not the reason someone
 
 **For the hackathon**
 
-- **Hackathon facts** — which one, deadline, rules, judging criteria, team size (sets the cut in `09-hackathon-plan.md`)
+- ~~**Hackathon facts**~~ — known since 2026-12-22: Stellar Hacks: Full Orbit, deadline 2026-12-29; rules and judging in `09-hackathon-plan.md`, "The hackathon"
 - **Go-ahead to install** the tools listed in `09-hackathon-plan.md`, and a hosting account for the demo backend
 - **Wallet sheet meaning** (item 5 below) — it is in the demo, so confirm before the UI is drawn
 

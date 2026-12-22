@@ -23,7 +23,7 @@ The project is **hackathon-first, testnet-only** (`09-hackathon-plan.md`). That 
 | Network confusion | HACKATHON | Testnet badge everywhere; no mainnet in the build |
 | UX design step | HACKATHON | Logo v1 done (`10-brand.md`); flows for onboarding, send, sign-review, wallet sheet drawn before coding |
 | Prior-art code study | HACKATHON | Read the kit's demo + `relayer-proxy` first; nido and Manatee for recovery ideas |
-| Team, budget, timeline | HACKATHON | Timeline = hackathon deadline (owner to supply); budget ≈ zero (free tiers, testnet) |
+| Team, budget, timeline | HACKATHON | Timeline = submission deadline 2026-12-29, 20:00 UTC (`09`, "The hackathon"); budget ≈ zero (free tiers, testnet) |
 | Legal entity, lawyer questions, sanctions, privacy / GDPR, ToS | DEFERRED | No real funds, no fees, no user data collected |
 | App-store compliance | DEFERRED | No store release; demo is a web link |
 | Trademark and name clearance | DEFERRED | Keep the name in one config constant so it can change |

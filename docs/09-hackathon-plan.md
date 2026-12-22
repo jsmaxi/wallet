@@ -2,7 +2,77 @@
 
 Owner direction (2026-12-20): **the wallet is built for a hackathon first**; legal and other heavy topics are settled later if the project continues. This file is the plan for that first version. Nothing is built or installed yet.
 
-**Not known yet (owner to supply):** which hackathon, submission deadline, rules, judging criteria, team size. These decide the final cut — the scope below is ordered so it can be cut from the bottom.
+**The hackathon is known since 2026-12-22: Stellar Hacks: Full Orbit, submission deadline 2026-12-29.** Its facts and rules are in the next section. The scope further down was written before that and is ordered so it can be cut from the bottom.
+
+## The hackathon: Stellar Hacks: Full Orbit
+
+Read 2026-12-22 from the hackathon's own pages: [details](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail), [official rules](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules) (last updated December 9, 2026), [ideas](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/ideas), [resources](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/resources). The rules may change; changes are posted on the hackathon page and apply once posted. Read them again before submitting.
+
+### Facts
+
+- **Who runs it:** sponsor Stellar Development Foundation (funds the prizes); organizer "the Stellar Hacks team" (judging, verification, payout); hosted on DoraHacks, which is not a sponsor. Virtual
+- **Dates:** submissions open 2026-12-14; **deadline 2026-12-29, 20:00 UTC** (converted from the time the page showed; the page shows times in the reader's zone). "The DoraHacks countdown is the official clock. Late submissions are not accepted." On 2026-12-22 it showed 7 days left
+- **Theme:** none. "No required theme, no required tech." Anything on Stellar
+- **Prizes:** 10,000 USD in total, paid in XLM, to the top ten projects: 3,000 / 2,000 / 1,250 / 1,000 / 750, then 400 each for places six to ten. Per project, not per person. One prize per project
+- **Not stated anywhere on the pages:** a limit on team size, any rule about AI tools, a length for the video, the date winners are announced, how long judging takes
+
+### What a submission must have
+
+1. **An open-source repository.** Public, on GitHub, GitLab or Bitbucket, with the full source and a clear README: what it does, who it is for, how to run it. "If something is unfinished or mocked, say so"
+2. **Something that runs on Stellar.** Testnet or mainnet. "Include your contract IDs or a few transaction hashes so judges can verify it"
+3. **Clear run instructions.** "Judges will clone and run your project": setup steps, environment variables (no secrets) and "the one command that starts your demo", in a "How to run" section of the README or in an `AGENTS.md` file. "A live link works too"
+
+- A demo video is optional
+- Entered on DoraHacks: register, then submit the project (a "BUIDL") before the deadline
+
+### How it is judged
+
+| Question | Points | In the rules' words |
+|---|---|---|
+| Working product | 30 | "Does it build, run and do what your README says?" |
+| Innovation | 25 | "Is this new for Stellar, or a real twist on a known idea?" |
+| Market fit | 25 | "Who is it for, and would they actually use it?" |
+| Code quality | 20 | "Would another developer trust it and build on it?" |
+
+- Judges "clone, build and run submissions, check on-chain references"
+- "Anything the judges can't confirm counts as not done." Ties go to the higher Working product score
+- **"Only work done during the submission period is scored. Your repository as it stood at the deadline is what gets judged."**
+- Disqualifying: any attempt to manipulate the judging, which includes "hidden or misleading content meant to influence how a submission is evaluated, fake or borrowed on-chain evidence, and using several accounts"; also plagiarism, misrepresentation, fraud, harassment
+- If fewer than ten eligible submissions meet the requirements, the remaining prizes are not awarded
+
+### Who may enter, and what a winner must do
+
+- At least 18 and of age where they live; not a citizen or resident of a country under comprehensive U.S. sanctions; not on a sanctions list; not living where receiving or holding cryptocurrency is illegal or needs a licence they lack; not an SDF employee, a member of the organizing team, a judge, or their family or household; taking part breaks no agreement with an employer. Alone or as a team
+- The submission is the entrant's own original work, or uses third-party code, assets and services under their licences. It must not expose secrets or private keys, contain malware, or be built to break the law or harm users
+- A winning project names one payee. The payee passes an identity check with the provider Didit (government photo ID, live selfie, sanctions and watchlist screening), gives a Stellar account they control, and fills in a tax form (W-9 or W-8BEN). All within 14 days of the notice, or the prize is forfeited. Taxes are the winner's
+- The entrant keeps ownership and chooses the licence. The sponsor and organizer may show, describe and link to the submission. Submissions are public and not confidential
+
+### Help
+
+- [Stellar Hacks Telegram group](https://t.me/+xbR70co9lYU1YmQx), [Stellar Dev Discord](https://discord.gg/stellardev). The pages warn: the team never sends the first direct message asking for keys, seed phrases or payment
+- [Stellar hackathon FAQ](https://github.com/briwylde08/stellar-hackathon-faq), [ecosystem database](https://github.com/lumenloop/stellar-ecosystem-db) ("find existing work before building from scratch") — neither read yet **(unverified)**
+
+### From the resources and ideas pages, where they touch this wallet
+
+- "Build against Protocol 30." The page names Stellar CLI 30.0.1, Soroban Rust SDK 30.0.0 and JavaScript SDK 17.4.0 (Node 22.12 or later). This project: JavaScript SDK 17.5.0, Node 22, test token built with Soroban SDK 28.0.0 and already deployed
+- "The smart-account client kits have not completed a public audit yet. Keep demos on testnet or at small value." Matches condition 1 below and the disclaimers
+- Listed for smart accounts: the [smart wallets guide](https://developers.stellar.org/docs/build/guides/contract-accounts/smart-wallets), [Smart Account Kit](https://github.com/stellar/smart-account-kit) (the kit this wallet uses), OpenZeppelin Relayer for sponsored fees (not used here: this project has its own small sponsor)
+- Ideas, "mild": "No seed phrase, no fees. Passkey sign-up with a smart account and sponsored transactions, wired into an app people already use." "Medium": "Agent wallet with real limits", a smart account with a daily budget. "Spicy": "Quantum-safe account" with ML-DSA signatures
+- "Already built (a lot)": shielded pools, x402 paywalls, agent registries, ZK KYC gates, proof-of-reserves demos, game clones. Passkey wallets are not on that list, but "originality is judged against what already exists"
+- "A sharp, working 'mild' project beats an unfinished moonshot"
+
+### What this means for the project
+
+- **Prior work:** the first commit is from 2026-12-20, six days after submissions opened. Planning notes, logo and code all fall inside the submission period. Nothing predates it
+- **The repository must be public before the deadline** and is judged as it stands then
+- **The judge runs it, not us.** There is no stage. The README's "How to run" and a short "what to try" path now carry what the demo script was meant to carry. The root README has no "How to run" section yet
+- **A clean clone must start with one command and no secrets.** Without a sponsor address the app pays fees from a throwaway account funded by the test network's faucet, so no secret is needed. Not yet tried from a clean clone **(unverified)**
+- **Testnet is enough.** The proof list (contract IDs, transaction hashes) is required, not optional
+- **Say what is unfinished.** The "Limits" list planned for the README is part of eligibility, and "claims the judges can't confirm count as not done" applies to every feature the README names
+- **The video is optional.** A short one still helps if the test network's fees or the sponsor fail while a judge looks
+- **The live link must keep working after the deadline, for as long as judging takes** (not stated how long): the sponsor's paying account must stay funded at the fees of those days, and the test token must stay alive (it lives about seven days after its last use)
+- **Where the points are:** working product and code quality (50 of 100) reward what exists: tests, CI, an engine with no dependencies, honest docs. Innovation and market fit (50) need the README to say in plain words what is new (every signature explained before the device is asked, a limit the wallet's own contract enforces, recovery without a seed phrase, a site can ask the wallet) and who it is for
+- What changes in the submission plan: `16-submission-plan.md`, "What the rules ask"
 
 ## Can legal and the other heavy topics wait? Yes — under five conditions
 
@@ -16,7 +86,7 @@ Under those conditions the following are **deferred until the project continues 
 
 ### What cannot wait, even for a hackathon
 
-- **The hackathon's own rules** — read before writing code: eligibility; what must be built during the event (this repo already holds planning docs and a logo — disclose if required); open-source / licence requirements; IP terms; submission format (video, live link, contract IDs)
+- **The hackathon's own rules** — read 2026-12-22, see "The hackathon" above: public open-source repository with a README that says how to run it; something running on testnet or mainnet with contract IDs or transaction hashes; only work from the submission period is scored (all of this repo is); the entrant keeps ownership; video optional
 - **Licence hygiene** — repo is Apache-2.0. No code copied from AGPL / GPL projects (xBull, Rabet, OpenZeppelin Relayer). Kits we build on: `smart-account-kit` Apache-2.0; confirm the licence of every dependency at install time
 - **Secrets hygiene** — testnet keys are still keys: sponsor / faucet secrets live only in the backend's secret store, never in the repo, the client bundle, prompts or logs
 - **Throwaway passkey domain** — passkeys bind to the demo domain forever. Treat every hackathon wallet as disposable and say so in the app; the permanent domain is chosen later, on its own (see `08-open-topics.md`)
@@ -217,15 +287,15 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 - Data: balances and simulation from Stellar RPC; activity from RPC events (short retention is fine for a demo)
 - **Testnet resets** wipe everything *(general knowledge)* → check the reset calendar against demo day; keep a redeploy / re-fund script
 
-## Work order (dates added once the deadline is known)
+## Work order (submission deadline: 2026-12-29, 20:00 UTC)
 
-0. Read the rules; owner lifts "no installs" for the listed tools; create host account
+0. Read the rules (done 2026-12-22, see "The hackathon"); owner lifts "no installs" for the listed tools; create host account
 1. **Spike (1 day):** step A, passkey check page with no third-party code → bare page → passkey → smart account → sponsored transfer on testnet, first in browser-only mode (see "The spike environment"). Expo-web vs plain web is then decided in an isolated environment
 2. **Core:** build → simulate → decode → preview pipeline; send / receive; faucet; balances → planned in `12-core-plan.md`; **started 2026-12-20, complete 2026-12-21** (slices 0 to 8 done: engine basics, workspace, account with a real passkey, balances and test funds, the signing pipeline, the Send screens with real payments, Receive with a QR code that scans, the fee sponsor service, deployed with the app on Vercel 2026-12-21 with a real sponsored payment; the test token, deployed on testnet, which the wallet shows, claims and sends; all 34 checks in `apps/mobile/README.md` passed). Next: step 3
 3. **Edge:** external XDR + risk rules; spending limit; recovery signer + lock-out guard → planned in `14-edge-plan.md` (2026-12-21; decisions taken, spike passed, slices 10 to 12 of 14 done; slice 13, recovery code and guard, written and passed in the test page, the user's run pending; slice 14: the second passkey (14a) written and passed in the test page, "Lock the limit" (14b) planned, not started)
 4. **Shell:** brand (`brand/`, `10-brand.md`), wallet sheet, About, disclaimers; UI/UX top picks from `11-ui-ux.md` → `15-shell-plan.md` (2026-12-21: all five choices as recommended; slices 15 to 17, the look, canvas and wallet sheet, About and Back, are written and wait for their checks; slice 18, extras, was not chosen; 2026-12-22 added on request: five-colour scheme with dark / light / system, the brand fonts, an own number pad, an activity list of the past 7 days)
-5. **Submission:** demo script, 2–3 minute video, README with screenshots, live link, list of testnet contract IDs and transaction hashes as proof → planned in `16-submission-plan.md` (2026-12-22; plan only, waits for five choices and for the hackathon's rules)
-6. Always: a recorded fallback in case testnet or the RPC is down during judging
+5. **Submission:** public repository, README with "How to run" and what is unfinished, live link, list of testnet contract IDs and transaction hashes as proof, entry on the hackathon's platform; video optional → planned in `16-submission-plan.md` (2026-12-22; rules read and written in, plan not started, waits for its choices)
+6. Always: a recorded fallback in case testnet or the RPC is down during judging. Judges run the project themselves, at a time we do not choose
 
 ## Installs the owner would run (nothing has been installed)
 
