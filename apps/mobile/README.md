@@ -504,6 +504,20 @@ Good to know about EURC:
 - What the USDC section says about classic accounts and about the first payment to a wallet that holds none applies to EURC as well
 - With four tokens the balance list scrolls from the start. EURC moves up as soon as the wallet holds some
 
+### Buttons that stand up and icons on coins
+
+Buttons, and the icons on the main ones, now have the look of the coins in front of the balances: a face that is lighter at the top, an edge under it and a little gloss. It is drawn by the page itself. No picture is loaded for it.
+
+197. **Raised buttons.** On the first screen **Send**, **Receive** and **Paste** stand up from the page, each with a darker edge under it. Press and hold one: it sinks onto its edge. Let go: it comes back. The same goes for every button in the app, for the keys of the number pad in Send, and for the three lines under "Make this wallet safer"
+198. **Icons on coins.** The eye and the round arrow at the top are small grey coins. Send, Receive and Paste each carry a white coin with a blue sign. The three lines under "Make this wallet safer" carry grey coins, and a white coin with a tick once a step is done. No button carries a coin in colour: a coin in colour is always an asset
+199. **Choices and plain signs.** In Send, the token choices stand up like keys and the chosen one stays down with a blue outline. The lines of the wallet panel, the small signs under **Display settings** and the five "Coming later" tiles keep plain line icons
+200. **Both colour schemes.** Switch between dark and light. Every raised button and every coin stays clear on both, and the words on the buttons read as before
+
+Good to know about the raised look:
+
+- Coins are kept to the main buttons on purpose. A column of them in the panel was heavy, and at the size of a small sign a coin cannot be read
+- Nothing moves except the button under the finger, and that movement is a few points. A person who asked the device for less movement gets the same
+
 Good to know:
 
 - The balance list is made for more tokens than the three of today. Past three it keeps the height of three lines and scrolls inside, with a scrollbar that is always there. It puts 20 tokens on the page and offers **Load more** at its end. This cannot be seen yet, because tokens cannot be added. It was tried in a test browser with 25 made-up entries

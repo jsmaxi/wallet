@@ -4,7 +4,7 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { pressAmountKey } from '@jayx/core';
 import type { AmountKey } from '@jayx/core';
-import { colors, figures, fonts, radius, sizes, space, weights } from './theme';
+import { colors, figures, fonts, radius, raised, sizes, space, weights } from './theme';
 
 type PadKey = { key: AmountKey; sign: string; label: string };
 
@@ -54,7 +54,7 @@ export function AmountField(props: {
                   onPress={() => press(item.key)}
                   // Holding the delete key empties the field.
                   onLongPress={item.key === 'delete' ? () => press('clear') : undefined}
-                  style={({ pressed }) => [styles.key, pressed && styles.keyDown, idle && styles.keyIdle]}
+                  style={({ pressed }) => [styles.key, raised.plain, pressed && raised.plainDown, idle && styles.keyIdle]}
                 >
                   <Text style={[styles.sign, item.key === 'delete' && styles.signDelete]}>{item.sign}</Text>
                 </Pressable>
@@ -80,9 +80,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   key: {
     flex: 1, height: KEY_HEIGHT, alignItems: 'center', justifyContent: 'center', margin: space.xs,
-    backgroundColor: colors.raised, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl,
+    backgroundColor: colors.button, borderRadius: radius.xl,
   },
-  keyDown: { backgroundColor: colors.button, borderColor: colors.link },
   keyIdle: { opacity: 0.35 },
   sign: { ...figures, fontFamily: fonts.display, color: colors.text, fontSize: sizes.second, fontWeight: weights.medium, lineHeight: 32 },
   signDelete: { fontFamily: fonts.text, fontSize: sizes.unit, color: colors.soft },

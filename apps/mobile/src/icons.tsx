@@ -1,5 +1,7 @@
 // The app's own small line icons: drawn here as text, shown as images, nothing loaded from anywhere
-// and no icon library. Each is a few strokes on a 24 by 24 grid. An icon never stands alone for a
+// and no icon library. Each is a few strokes on a 24 by 24 grid. On a main button an icon is shown on
+// a small coin, drawn the same way as the coins in front of the balances. Those coins are white or
+// grey: a coin in colour always means an asset. An icon never stands alone for a
 // meaning: a button made of one carries a spoken label and a title that shows on hover.
 //
 // An icon may move a little when it is pressed. That is feedback and nothing else: it says nothing
@@ -7,9 +9,9 @@
 import { useCallback, useRef } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet } from 'react-native';
 import { useScheme } from './appearance';
-import { TARGET, colors, motion, palettes, radius } from './theme';
+import { TARGET, coins, motion, palettes, radius } from './theme';
 import { useReducedMotion } from './useReducedMotion';
-import type { ColorName } from './theme';
+import type { CoinFace, ColorName } from './theme';
 
 const SHAPES = {
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -74,6 +76,39 @@ export function Icon({ name, size = 24, tone = 'text' }: { name: IconName; size?
   return <Image source={{ uri: iconUri(name, palettes[scheme][tone]) }} style={{ width: size, height: size }} />;
 }
 
+/**
+ * The icon on a coin: a shadow, an edge that shows under the face, the face, a rim line, the sign with
+ * a copy of itself just under it, and a gloss. The same parts as the token coins, so both read as one family.
+ */
+function coinUri(name: IconName, face: CoinFace, scheme: 'dark' | 'light'): string {
+  const id = `coin ${name} ${face} ${scheme}`;
+  let uri = made.get(id);
+  if (uri === undefined) {
+    const c = coins[scheme][face];
+    // The 24-grid sign, made larger and set on the middle of the face.
+    const sign = (color: string) => `<g transform="translate(14.6 12.6) scale(1.45)" fill="none" stroke="${color}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${SHAPES[name]}</g>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>`
+      + `<linearGradient id="f" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="${c.light}"/><stop offset="0.55" stop-color="${c.base}"/><stop offset="1" stop-color="${c.dark}"/></linearGradient>`
+      + `<linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.edgeTop}"/><stop offset="1" stop-color="${c.edgeLow}"/></linearGradient>`
+      + `<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient></defs>`
+      + `<ellipse cx="32" cy="59.5" rx="19" ry="2.5" fill="#000000" opacity="0.2"/>`
+      + `<circle cx="32" cy="34" r="27" fill="url(#e)"/><circle cx="32" cy="30" r="27" fill="url(#f)"/>`
+      + `<circle cx="32" cy="30" r="26.6" fill="none" stroke="#000000" stroke-opacity="0.12" stroke-width="0.8"/>`
+      + `<circle cx="32" cy="30" r="24.4" fill="none" stroke="${c.rim}" stroke-width="1"/>`
+      + `<g transform="translate(0 1.3)" opacity="${c.underOpacity}">${sign(c.under)}</g>${sign(c.sign)}`
+      + `<ellipse cx="32" cy="15.5" rx="19" ry="9.5" fill="url(#g)"/></svg>`;
+    uri = `data:image/svg+xml;base64,${(globalThis as any).btoa(svg)}`;
+    made.set(id, uri);
+  }
+  return uri;
+}
+
+/** One icon on a small coin, in the scheme in use. Decoration, as `Icon` is. Meant for 24 points and more. */
+export function CoinIcon({ name, size = 32, face = 'plain' }: { name: IconName; size?: number; face?: CoinFace }) {
+  const scheme = useScheme();
+  return <Image source={{ uri: coinUri(name, face, scheme) }} style={{ width: size, height: size }} />;
+}
+
 /** How an icon moves when pressed: a short twist and back, one whole turn, or a turn about its upright axis as a coin spins. */
 export type Turn = 'nudge' | 'full' | 'flip';
 
@@ -103,7 +138,7 @@ export function useTurn(kind: Turn = 'nudge') {
  * A button that shows only an icon. `label` is what it does, in words: read out by a screen reader
  * and shown as the title when a pointer rests on it.
  */
-export function IconButton({ icon, label, onPress, disabled = false, size = 28, turn = 'nudge' }: {
+export function IconButton({ icon, label, onPress, disabled = false, size = 36, turn = 'nudge' }: {
   icon: IconName; label: string; onPress: () => void; disabled?: boolean; size?: number;
   /** How the icon moves when the button is pressed. */
   turn?: Turn;
@@ -116,13 +151,14 @@ export function IconButton({ icon, label, onPress, disabled = false, size = 28, 
       accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={() => { moving.turn(); onPress(); }}
       style={({ pressed }) => [styles.button, pressed && styles.down, disabled && styles.off]}
     >
-      <Animated.View style={moving.style}><Icon name={icon} size={size} /></Animated.View>
+      <Animated.View style={moving.style}><CoinIcon name={icon} size={size} face="plain" /></Animated.View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   button: { width: TARGET + 4, height: TARGET + 4, alignItems: 'center', justifyContent: 'center', borderRadius: radius.l },
-  down: { backgroundColor: colors.raised },
+  // The coin has its own edge drawn under it. Held down, it sinks by about that much.
+  down: { transform: [{ translateY: 2 }] },
   off: { opacity: 0.4 },
 });

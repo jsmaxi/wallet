@@ -95,6 +95,16 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 - The page icon has no tile since 2026-12-22: it is the small symbol on no ground (`brand/jayx-favicon-clear.svg`), carrying both pairs of colours and choosing by the browser's own dark or light setting. `jayx-favicon.svg`, the cardinal on an Ink tile, stays in the folder. Ink `#0B1426` and Mist `#F3F5F9` remain brand colours for the logo, the icons and print. They are not grounds in the app any more
 - How it switches: in the browser every colour is a named style value (`--jx-…`) and the scheme is an attribute on the page, so a change needs no screen to be drawn again. A native build would get the dark values
 
+### Depth (added 2026-12-23, asked for by the owner as a try)
+
+- Buttons and icons take the look of the token coins: a face lighter at the top, an edge showing under it, a thin highlight along the top, a soft shadow
+- **Buttons** are drawn with the page's own style language (two gradients and a shadow), no image. Three looks in `theme.ts` (`raised`): the main action in Ultramarine, a plain grey, and a quiet outline that stands up a little. Held down, a button sinks by 3 of its 4 points. Colours `actionTop / actionLow / actionEdge` and `buttonTop / buttonLow / buttonEdge`, per scheme
+- **Icons on main buttons** sit on a small coin (`CoinIcon` in `icons.tsx`, colours in `theme.ts` `coins`): grey, or white with a blue sign. Same parts as the token coins. Used on Send, Receive, Paste, the two round buttons beside "Balances" and the "safer" lines, and nowhere else
+- **A coin in colour means an asset, always.** A first try put blue coins on every panel line and every small sign. It was heavy, and a blue Receive coin beside a blue USDC coin blurred what a coin says. Panel lines, small signs and the "Coming later" tiles are plain line icons
+- No new colour: every shade is a step of Ultramarine, black, white or grey
+- White words on the main button: 4.7 to 1 at the lightest part of its face and 7 to 1 at the darkest in the dark scheme, 6.3 and 9.7 in the light one (the gloss fades out above the line of text)
+- A native build has no such style language here and keeps flat faces. The coins are images and show everywhere
+
 ## Type
 
 - **Space Grotesk** (500, 700) — display, headings, large amounts

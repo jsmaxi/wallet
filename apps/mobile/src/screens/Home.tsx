@@ -8,11 +8,11 @@ import type { SessionState, Wallet } from '@jayx/core';
 import { SUPPORT_URL } from '../config';
 import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
 import { useBackCloses } from '../back';
-import { Icon, IconButton, useTurn } from '../icons';
+import { CoinIcon, Icon, IconButton, useTurn } from '../icons';
 import type { IconName } from '../icons';
 import { ALWAYS_SCROLLBAR } from '../pageHead';
 import { dockFor, prefs, usePrefs } from '../prefs';
-import { colors, figures, fonts, radius, sizes, space, weights } from '../theme';
+import { LIFT, colors, figures, fonts, radius, raised, sizes, space, weights } from '../theme';
 import { ActivityCard } from '../ActivityList';
 import { useActivity } from '../useActivity';
 import { useBalances } from '../useBalances';
@@ -240,7 +240,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
                 </View>
                 {steps.map((step) => (step.done ? (
                   <View key={step.todo} style={styles.step} accessibilityLabel={`Done: ${step.label}`}>
-                    <View style={[styles.tile, styles.tileDone]}><Icon name="check" size={20} tone="white" /></View>
+                    <View style={styles.tile}><CoinIcon name="check" size={38} face="paper" /></View>
                     <View style={styles.stepBody}>
                       <Text style={styles.stepTitle}>{step.label}</Text>
                       <Text style={styles.stepNote}>Done</Text>
@@ -249,9 +249,9 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
                 ) : (
                   <Pressable
                     key={step.todo} accessibilityRole="button" accessibilityLabel={step.todo} onPress={onSettings}
-                    style={({ pressed }) => [styles.step, pressed && styles.stepDown]}
+                    style={({ pressed }) => [styles.step, raised.plain, pressed && raised.plainDown]}
                   >
-                    <View style={styles.tile}><Icon name={step.icon} size={20} tone="link" /></View>
+                    <View style={styles.tile}><CoinIcon name={step.icon} size={38} face="plain" /></View>
                     <View style={styles.stepBody}>
                       <Text style={styles.stepTitle}>{step.todo}</Text>
                       <Text style={styles.stepNote}>{step.why}</Text>
@@ -309,9 +309,9 @@ function ActionTile({ icon, label, spoken, onPress, primary = false, disabled = 
     <Pressable
       accessibilityRole="button" accessibilityLabel={spoken ?? label} accessibilityState={{ disabled }} disabled={disabled}
       onPress={() => { moving.turn(); onPress(); }}
-      style={({ pressed }) => [styles.action, primary && styles.actionMain, pressed && !primary && styles.actionDown, disabled && styles.actionOff]}
+      style={({ pressed }) => [styles.action, primary ? raised.main : raised.plain, primary && styles.actionMain, pressed && (primary ? raised.mainDown : raised.plainDown), disabled && styles.actionOff]}
     >
-      <Animated.View style={moving.style}><Icon name={icon} size={24} tone={primary ? 'white' : 'link'} /></Animated.View>
+      <Animated.View style={moving.style}><CoinIcon name={icon} size={36} face="paper" /></Animated.View>
       <Text style={[styles.actionText, primary && styles.actionMainText]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
@@ -358,9 +358,8 @@ const styles = StyleSheet.create({
 
   // The main actions, side by side and equally wide.
   actions: { flexDirection: 'row', marginTop: space.l, marginRight: -space.s },
-  action: { flexGrow: 1, flexBasis: 0, minHeight: 72, alignItems: 'center', justifyContent: 'center', paddingVertical: space.m, paddingHorizontal: space.xs, marginRight: space.s, borderRadius: radius.xl, backgroundColor: colors.card },
+  action: { flexGrow: 1, flexBasis: 0, minHeight: 72, alignItems: 'center', justifyContent: 'center', paddingVertical: space.m, paddingHorizontal: space.xs, marginRight: space.s, marginBottom: LIFT, borderRadius: radius.xl, backgroundColor: colors.button },
   actionMain: { backgroundColor: colors.action },
-  actionDown: { backgroundColor: colors.raised },
   actionOff: { opacity: 0.5 },
   actionText: { color: colors.text, fontFamily: fonts.text, fontSize: sizes.label, fontWeight: weights.strong, marginTop: space.xs },
   actionMainText: { color: colors.white },
@@ -372,10 +371,8 @@ const styles = StyleSheet.create({
   count: { color: colors.faint, fontFamily: fonts.text, fontSize: sizes.hint, fontWeight: weights.strong, marginLeft: space.xs },
 
   // One step: a tile with its sign, what it is and why, and an arrow where there is something to do.
-  step: { flexDirection: 'row', alignItems: 'center', minHeight: 60, marginTop: space.s, paddingVertical: space.s, paddingHorizontal: space.m, borderRadius: radius.l, backgroundColor: colors.raised },
-  stepDown: { backgroundColor: colors.button },
-  tile: { width: 36, height: 36, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center', marginRight: space.m, backgroundColor: colors.card },
-  tileDone: { backgroundColor: colors.action },
+  step: { flexDirection: 'row', alignItems: 'center', minHeight: 60, marginTop: space.s, paddingVertical: space.s, paddingHorizontal: space.m, marginBottom: LIFT, borderRadius: radius.l, backgroundColor: colors.raised },
+  tile: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', marginRight: space.m },
   stepBody: { flex: 1, marginRight: space.s },
   stepTitle: { color: colors.text, fontFamily: fonts.text, fontSize: sizes.body, fontWeight: weights.strong, lineHeight: 21 },
   stepNote: { color: colors.faint, fontFamily: fonts.text, fontSize: sizes.small, lineHeight: 17 },

@@ -9,7 +9,7 @@ import { Icon, IconButton } from './icons';
 import { useReducedMotion } from './useReducedMotion';
 import type { IconName } from './icons';
 import { LOGO_HORIZONTAL, LOGO_HORIZONTAL_ON_LIGHT, LOGO_STACKED, LOGO_STACKED_ON_LIGHT, drawingUri } from './brand';
-import { TARGET, colors, figures, fonts, radius, safe, sizes, space, tones, weights } from './theme';
+import { LIFT, TARGET, colors, figures, fonts, radius, raised, safe, sizes, space, tones, weights } from './theme';
 
 /** Said in full on every screen. The long form is on the About screen. */
 export const SHORT_DISCLAIMER = 'Test build. Not audited, use at your own risk. Not associated with the Stellar Development Foundation (SDF).';
@@ -102,7 +102,7 @@ export function Screen({ children, hero = false, clear, foot }: {
         <View style={styles.card}>
           <View style={styles.cardHead}>
             <Text style={styles.cardHeadText}>Network</Text>
-            <View style={styles.cardClose}><IconButton icon="close" label="Close" size={22} onPress={() => setNetwork('closed')} /></View>
+            <View style={styles.cardClose}><IconButton icon="close" label="Close" size={30} onPress={() => setNetwork('closed')} /></View>
           </View>
           {/* The test network stays chosen whatever is pressed: there is no other network in this build. */}
           <Choice
@@ -172,10 +172,13 @@ type ButtonProps = { label: string; onPress: () => void; kind?: 'primary' | 'sec
 
 export function Button({ label, onPress, kind = 'secondary', disabled = false, busy = false }: ButtonProps) {
   const off = disabled || busy;
+  // Every button stands up from the page and sinks while it is held down.
+  const up = kind === 'primary' ? raised.main : kind === 'quiet' ? raised.quiet : raised.plain;
+  const down = kind === 'primary' ? raised.mainDown : kind === 'quiet' ? raised.quietDown : raised.plainDown;
   return (
     <Pressable
       accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off} onPress={onPress}
-      style={[styles.button, kind === 'primary' && styles.buttonPrimary, kind === 'quiet' && styles.buttonQuiet, off && styles.buttonOff]}
+      style={({ pressed }) => [styles.button, kind === 'primary' && styles.buttonPrimary, kind === 'quiet' && styles.buttonQuiet, up, pressed && down, off && styles.buttonOff]}
     >
       {busy ? <ActivityIndicator color={kind === 'primary' ? colors.white : colors.buttonText} style={styles.spinner} /> : null}
       <Text style={[styles.buttonText, kind === 'primary' && styles.buttonPrimaryText, kind === 'quiet' && styles.buttonQuietText]}>{label}</Text>
@@ -215,7 +218,9 @@ export function Choice<T extends string>(props: {
             <Pressable
               key={option.value} accessibilityRole="radio" accessibilityLabel={option.note ? `${option.label}, ${option.note}` : option.label}
               accessibilityState={{ checked: on, disabled: props.disabled }} aria-checked={on} disabled={props.disabled}
-              onPress={() => props.onChange(option.value)} style={[styles.choice, on && styles.choiceOn]}
+              onPress={() => props.onChange(option.value)}
+              // A choice stands up like a key. The chosen one stays down.
+              style={({ pressed }) => [styles.choice, raised.quiet, on && styles.choiceOn, (on || pressed) && raised.quietDown]}
             >
               <View style={styles.choiceLine}>
                 <View style={styles.choiceWords}>
@@ -438,7 +443,7 @@ const styles = StyleSheet.create({
   mono: { color: colors.soft, fontSize: sizes.hint, lineHeight: 20, marginTop: space.s, fontFamily: fonts.mono },
   // No outline: a card is told from the page by its ground alone.
   card: { backgroundColor: colors.card, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.button, borderRadius: radius.l, paddingVertical: 14, paddingHorizontal: 18, marginTop: space.m, minHeight: 48 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.button, borderRadius: radius.l, paddingVertical: 14, paddingHorizontal: 18, marginTop: space.m, marginBottom: LIFT, minHeight: 48 },
   buttonPrimary: { backgroundColor: colors.action },
   buttonQuiet: { backgroundColor: 'transparent', borderColor: colors.edge, borderWidth: 1 },
   buttonOff: { opacity: 0.5 },

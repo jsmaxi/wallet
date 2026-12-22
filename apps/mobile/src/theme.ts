@@ -2,6 +2,7 @@
 // Shared parts and screens read these names and hold no raw colour of their own.
 // The measured contrast of each pair is listed in docs/10-brand.md.
 import { Platform } from 'react-native';
+import type { ViewStyle } from 'react-native';
 
 const web = Platform.OS === 'web';
 
@@ -36,6 +37,9 @@ const DARK = {
   /** A button that is not the main action, and the text on it. */
   button: '#2E2E2E',
   buttonText: '#FFFFFF',
+  // A button stands up from the page: the top and the foot of its face, and the edge that shows under it.
+  actionTop: '#5560FA', actionLow: '#3540E0', actionEdge: '#1B2187',
+  buttonTop: '#3D3D3D', buttonLow: '#292929', buttonEdge: '#1A1A1A',
 
   /** Laid over the page while the wallet panel is open over it. */
   cover: 'rgba(0, 0, 0, 0.7)',
@@ -64,6 +68,8 @@ const LIGHT: typeof DARK = {
   link: '#1A46CC',
   button: '#E2E2E2',
   buttonText: '#000000',
+  actionTop: '#4347EC', actionLow: '#2327C4', actionEdge: '#14177A',
+  buttonTop: '#F4F4F4', buttonLow: '#DCDCDC', buttonEdge: '#A3A3A3',
 
   cover: 'rgba(0, 0, 0, 0.45)',
 
@@ -97,6 +103,8 @@ export const colors = {
   ink: named('ink'), card: named('card'), raised: named('raised'), line: named('line'), edge: named('edge'),
   text: named('text'), soft: named('soft'), faint: named('faint'), dim: named('dim'), white: named('white'),
   action: named('action'), link: named('link'), button: named('button'), buttonText: named('buttonText'),
+  actionTop: named('actionTop'), actionLow: named('actionLow'), actionEdge: named('actionEdge'),
+  buttonTop: named('buttonTop'), buttonLow: named('buttonLow'), buttonEdge: named('buttonEdge'),
   cover: named('cover'),
 };
 
@@ -155,3 +163,48 @@ export function safe(side: 'top' | 'right' | 'bottom' | 'left', base: number): n
   if (!web) return base;
   return `calc(${base}px + env(safe-area-inset-${side}, 0px))` as unknown as number;
 }
+
+// ---- Depth ----
+// Buttons and icons are drawn as things that stand up from the page, the way the coins in front of
+// the balances do: a face that is lighter at the top, an edge that shows under it, a little gloss.
+// A pressed button sinks by most of its edge. It is drawn with the page's own style language, so it
+// costs no image. A native build has no such language here and keeps the flat face.
+
+/** How far a button stands up, and so how much room it needs under it. */
+export const LIFT = 4;
+
+const drawn = (style: Record<string, unknown>): ViewStyle => (web ? style : {}) as ViewStyle;
+const face = (top: string, low: string): string =>
+  `linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0) 46%), linear-gradient(180deg, ${top}, ${low})`;
+const edge = (color: string, depth: number): string =>
+  `0 ${depth}px 0 ${color}, 0 ${depth + 2}px ${depth * 2 + 2}px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.2)`;
+const sunk = { transform: [{ translateY: LIFT - 1 }] };
+
+/** The looks of a raised button: at rest, and while it is held down. `quiet` is an outline that stands up a little. */
+export const raised = {
+  main: drawn({ backgroundImage: face(colors.actionTop, colors.actionLow), boxShadow: edge(colors.actionEdge, LIFT) }),
+  mainDown: drawn({ boxShadow: edge(colors.actionEdge, 1), ...sunk }),
+  plain: drawn({ backgroundImage: face(colors.buttonTop, colors.buttonLow), boxShadow: edge(colors.buttonEdge, LIFT) }),
+  plainDown: drawn({ boxShadow: edge(colors.buttonEdge, 1), ...sunk }),
+  quiet: drawn({ boxShadow: `0 ${LIFT - 1}px 0 ${colors.line}` }),
+  quietDown: drawn({ boxShadow: `0 1px 0 ${colors.line}`, transform: [{ translateY: LIFT - 2 }] }),
+};
+
+/** The colours of one small coin that carries an icon. */
+export type CoinColors = {
+  light: string; base: string; dark: string; edgeTop: string; edgeLow: string; rim: string;
+  sign: string; under: string; underOpacity: number;
+};
+/** `plain` is a grey coin, `paper` a white one with a blue sign. Neither is in colour: a coin in colour means an asset. */
+export type CoinFace = 'plain' | 'paper';
+
+export const coins: Record<Scheme, Record<CoinFace, CoinColors>> = {
+  dark: {
+    plain: { light: '#8C8C8C', base: '#555555', dark: '#363636', edgeTop: '#303030', edgeLow: '#181818', rim: 'rgba(255,255,255,0.2)', sign: '#FFFFFF', under: '#0D0D0D', underOpacity: 0.5 },
+    paper: { light: '#FFFFFF', base: '#ECECF4', dark: '#C4C6DA', edgeTop: '#9EA1C4', edgeLow: '#6F7299', rim: 'rgba(255,255,255,0.7)', sign: '#2B2FD9', under: '#FFFFFF', underOpacity: 0.8 },
+  },
+  light: {
+    plain: { light: '#FFFFFF', base: '#E4E4E4', dark: '#BABABA', edgeTop: '#989898', edgeLow: '#6C6C6C', rim: 'rgba(255,255,255,0.7)', sign: '#141414', under: '#FFFFFF', underOpacity: 0.8 },
+    paper: { light: '#FFFFFF', base: '#ECECF4', dark: '#C4C6DA', edgeTop: '#9EA1C4', edgeLow: '#6F7299', rim: 'rgba(255,255,255,0.7)', sign: '#2B2FD9', under: '#FFFFFF', underOpacity: 0.8 },
+  },
+};
