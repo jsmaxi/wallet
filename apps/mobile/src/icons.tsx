@@ -1,9 +1,14 @@
 // The app's own small line icons: drawn here as text, shown as images, nothing loaded from anywhere
 // and no icon library. Each is a few strokes on a 24 by 24 grid. An icon never stands alone for a
 // meaning: a button made of one carries a spoken label and a title that shows on hover.
-import { Image, Pressable, StyleSheet } from 'react-native';
+//
+// An icon may move a little when it is pressed. That is feedback and nothing else: it says nothing
+// that is not also said in words, and it stays still for a person who asked for less movement.
+import { useCallback, useRef } from 'react';
+import { Animated, Easing, Image, Pressable, StyleSheet } from 'react-native';
 import { useScheme } from './appearance';
-import { TARGET, colors, palettes, radius } from './theme';
+import { TARGET, colors, motion, palettes, radius } from './theme';
+import { useReducedMotion } from './useReducedMotion';
 import type { ColorName } from './theme';
 
 const SHAPES = {
@@ -21,6 +26,11 @@ const SHAPES = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
   'sign-out': '<path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M15 8l4 4-4 4M19 12H9"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  send: '<path d="M7 17L17 7M9 7h8v8"/>',
+  receive: '<path d="M17 7L7 17M15 17H7V9"/>',
+  paste: '<path d="M9 4.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.5" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>',
+  pencil: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/>',
+  drop: '<path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"/>',
 } as const;
 
 export type IconName = keyof typeof SHAPES;
@@ -45,21 +55,49 @@ export function Icon({ name, size = 24, tone = 'text' }: { name: IconName; size?
   return <Image source={{ uri: iconUri(name, palettes[scheme][tone]) }} style={{ width: size, height: size }} />;
 }
 
+/** How an icon moves when pressed: a short twist and back, one whole turn, or a turn about its upright axis as a coin spins. */
+export type Turn = 'nudge' | 'full' | 'flip';
+
+/**
+ * The movement of one icon. Put `style` on an `Animated.View` around the icon and call `turn` when
+ * it is pressed. A press during the movement starts it again from rest.
+ */
+export function useTurn(kind: Turn = 'nudge') {
+  const still = useReducedMotion();
+  const value = useRef(new Animated.Value(0)).current;
+  const turn = useCallback(() => {
+    if (still) return;
+    value.stopAnimation();
+    value.setValue(0);
+    Animated.timing(value, {
+      toValue: 1, duration: kind === 'nudge' ? motion.quick * 2 : motion.sheet * 2, easing: Easing.out(Easing.cubic), useNativeDriver: false,
+    }).start(({ finished }) => { if (finished) value.setValue(0); });
+  }, [still, kind, value]);
+  const angle = kind === 'nudge'
+    ? value.interpolate({ inputRange: [0, 0.4, 1], outputRange: ['0deg', '28deg', '0deg'] })
+    : value.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const style = kind === 'flip' ? { transform: [{ rotateY: angle }] } : { transform: [{ rotate: angle }] };
+  return { style, turn };
+}
+
 /**
  * A button that shows only an icon. `label` is what it does, in words: read out by a screen reader
  * and shown as the title when a pointer rests on it.
  */
-export function IconButton({ icon, label, onPress, disabled = false, size = 28 }: {
+export function IconButton({ icon, label, onPress, disabled = false, size = 28, turn = 'nudge' }: {
   icon: IconName; label: string; onPress: () => void; disabled?: boolean; size?: number;
+  /** How the icon moves when the button is pressed. */
+  turn?: Turn;
 }) {
+  const moving = useTurn(turn);
   return (
     <Pressable
       // The browser's own hover title. A native build has no such thing and keeps the spoken label.
       ref={(node: any) => { if (node && typeof node.setAttribute === 'function') node.setAttribute('title', label); }}
-      accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+      accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={() => { moving.turn(); onPress(); }}
       style={({ pressed }) => [styles.button, pressed && styles.down, disabled && styles.off]}
     >
-      <Icon name={icon} size={size} />
+      <Animated.View style={moving.style}><Icon name={icon} size={size} /></Animated.View>
     </Pressable>
   );
 }

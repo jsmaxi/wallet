@@ -4,10 +4,12 @@ import { Linking } from 'react-native';
 import { TESTNET, explorerLink, inGroups, truncateMiddle } from '@jayx/core';
 import type { Wallet } from '@jayx/core';
 import { QrCode } from '../QrCode';
+import { useWalletName } from '../walletName';
 import { Button, Card, Heading, Hint, Mono, Row, Screen, Title } from '../ui';
 
 export function Receive({ wallet, onClose }: { wallet: Wallet; onClose: () => void }) {
   const [note, setNote] = useState('');
+  const name = useWalletName(wallet.address);
   const browser = (globalThis as any).navigator;
   const canShare = typeof browser?.share === 'function';
 
@@ -37,6 +39,8 @@ export function Receive({ wallet, onClose }: { wallet: Wallet; onClose: () => vo
 
       <Card>
         <QrCode text={wallet.address} label="QR code of your wallet address" />
+        {/* The name is this browser's own label. The sender does not see it and the code does not hold it. */}
+        {name ? <Row label="WALLET NAME">{name}</Row> : null}
         <Row label="YOUR ADDRESS">{truncateMiddle(wallet.address, 6, 6)}</Row>
         <Mono>{inGroups(wallet.address).join(' ')}</Mono>
         <Button label="Copy address" kind="primary" onPress={() => void copy()} />

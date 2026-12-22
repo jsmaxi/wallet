@@ -1,9 +1,10 @@
 // Signed out: create a wallet or sign in with an existing passkey.
 import { useCallback, useEffect, useState } from 'react';
-import { explainError } from '@jayx/core';
+import { WALLET_NAME_MAX, explainError, typeWalletName } from '@jayx/core';
 import type { ExplainedError, SessionState } from '@jayx/core';
 import { feePayer, session } from '../wallet';
-import { Body, Button, Card, ErrorNotice, Heading, Hint, Progress, Row, Screen, TextButton, Title } from '../ui';
+import { walletNames } from '../walletName';
+import { Body, Button, Card, ErrorNotice, Field, Heading, Hint, Progress, Row, Screen, TextButton, Title } from '../ui';
 
 type Readiness = 'preparing' | 'ready' | ExplainedError;
 
@@ -23,6 +24,20 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
     feePayer.prepare().then(() => setReadiness('ready'), (error) => setReadiness(explainError(error)));
   }, []);
   useEffect(prepare, [prepare]);
+
+  // A name for the new wallet, if the person wants one. The field keeps only what a name can have.
+  const [name, setName] = useState('');
+  const create = () => {
+    // Nothing may run between the press and create(): it opens the device prompt.
+    const made = session.create(PASSKEY_LABEL);
+    const wanted = name;
+    if (wanted === '') return;
+    // The address is known only once the wallet exists. The name goes with the wallet that was just made.
+    void made.then(() => {
+      const now = session.getState();
+      if (now.status === 'signed-in' && now.wallet) walletNames.set(now.wallet.address, wanted);
+    }, () => {});
+  };
 
   const busy = state.busy !== null;
   const startFailed = state.error?.kind === 'network';
@@ -47,10 +62,12 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
       <Card>
         <Heading>New here</Heading>
         <Hint>Your device asks you to confirm once. That creates the passkey and the wallet. It costs nothing.</Hint>
+        <Field label="Wallet name (optional)" value={name} onChangeText={(next) => setName(typeWalletName(next))} placeholder="Savings" exact disabled={busy} />
+        <Hint>Up to {WALLET_NAME_MAX} letters and digits, kept on this browser only. You can add or change it later.</Hint>
         <Button
           label="Create wallet" kind="primary"
           disabled={readiness !== 'ready' || busy} busy={state.busy === 'creating'}
-          onPress={() => void session.create(PASSKEY_LABEL)}
+          onPress={create}
         />
         {/* The button above already shows that it is working, so these lines carry words only. */}
         {state.busy === 'creating' ? (

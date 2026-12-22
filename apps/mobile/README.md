@@ -9,7 +9,7 @@ The wallet app: an Expo project with the web target. Right now it can:
 - set a spending limit per token, which the wallet's own contract enforces
 - take a transaction that was made somewhere else, explain what it would do and warn or stop before the passkey is asked
 - let a fee sponsor service pay the network fees, when the build names one
-- keep every action in a wallet panel that slides in from an edge of the screen, with the edge and the amount of detail as settings
+- send, receive and approve a pasted transaction from the first screen, and keep the rest in a wallet panel that slides in from an edge of the screen, with the edge and the amount of detail as settings
 
 An About screen shows the network's protocol version as read from the network, what the wallet relies on there and the disclaimers. The build check is reached from About. The browser's Back button closes the screen on top and does not leave the site from inside the app.
 
@@ -42,7 +42,7 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
-Where things are: the first screen shows the balances. Everything you can do is in the **wallet panel**, the bar at the bottom of the screen with "WALLET" and the address on it. Press the bar to open it. It holds the buttons **Send**, **Receive**, **Paste** (a transaction) and **Funds** (test funds), and under them a list, one line each with a sign in front: **Security** (the wallet's keys and spending limits), **About**, **Sign out** and **View on the explorer**. Below the list is **Display settings**. On a wide window the panel stands open at the right instead. Where a check below says to press one of these, open the panel first.
+Where things are: the first screen shows the balances, and right under them the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It lists the balances and then, one line each with a sign in front: **Test funds**, **Security** (the wallet's keys and spending limits), **About** and **View on the explorer**. Below that come **Name this wallet**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
 
 1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC
 2. **Reload the page.** The same wallet opens again without a prompt
@@ -53,8 +53,8 @@ Where things are: the first screen shows the balances. Everything you can do is 
 7. **Get test XLM.** On the first screen of the empty wallet press "Get test XLM". No device prompt. After about fifteen seconds the balance reads 1,000.00 XLM and a note next to the button says "1,000 XLM arrived"
 8. **Compare with the explorer.** In the wallet panel press "View on the explorer". The XLM balance there should be the same
 9. **Reload the page.** The balance is read again and shows the same figure
-10. **Get test XLM a second time.** In the wallet panel press **Funds**, then "Get test XLM". The line under "You have" reads 2,000.00 XLM, and so does the first screen after **Back to the wallet**
-11. **Send to an account.** In the wallet panel press Send. Paste a `G` address that exists, press Continue, type a small amount and press Review. No device prompt appears. After a few seconds the review shows the amount, the address and "An existing account"
+10. **Get test XLM a second time.** In the wallet panel press **Test funds**, then "Get test XLM". The line under "You have" reads 2,000.00 XLM, and so does the first screen after **Back to the wallet**
+11. **Send to an account.** On the first screen press Send. Paste a `G` address that exists, press Continue, type a small amount and press Review. No device prompt appears. After a few seconds the review shows the amount, the address and "An existing account"
 12. **Confirm.** Press "Confirm with passkey". The device prompt should open at once. After a few seconds the screen says "Sent". Press Done. The balance is lower by exactly what you sent, so the wallet paid no fee
 13. **Send to a smart wallet.** Create a second wallet, copy its `C` address, sign back in to the first and send to it. The review says "An existing smart wallet, the same kind as yours". A smart wallet exists from the moment it was created, also with a balance of zero, so the payment opens nothing and there is no caution
 14. **Close the prompt on purpose.** On the review press Confirm and close the device prompt. The page says nothing was sent and gets ready again. Confirm once more and let it through
@@ -64,7 +64,7 @@ Where things are: the first screen shows the balances. Everything you can do is 
 18. **Your own address and a secret key.** Paste the address of the wallet you are signed in to: the page says so and Continue stays off. Paste any text starting with `S` that is a secret key of a throwaway test account: the field is emptied and a warning appears
 19. **The whole balance.** On the amount step press "Use the whole balance" and Review. The review shows a caution that nothing will be left. You do not need to confirm it
 20. **On a phone-sized window.** Make the browser window narrow or use a phone. Nothing should need sideways scrolling
-21. **Receive.** In the wallet panel press Receive. A QR code and your address appear. Press "Copy address" and paste it somewhere: it is the same address
+21. **Receive.** On the first screen press Receive. A QR code and your address appear. Press "Copy address" and paste it somewhere: it is the same address
 22. **Scan the code.** Point a phone camera or any QR reader at the code. It should read the same address, 56 characters starting with `C`
 23. **Pay the scanned address.** If you have a second wallet or the Stellar CLI at hand, send test XLM to the address you scanned and check that the balance on the first screen goes up
 
@@ -106,7 +106,7 @@ If the app cannot reach the sponsor, open the sponsor's address once in a browse
 
 JTEST is the project's own test token, from [contracts/test-token/](../../contracts/test-token/). Anyone can get 1,000 of it with one request, as often as they like, so it has no value. These checks work with either fee payer.
 
-28. **Get test JTEST.** In the wallet panel press **Funds**, then "Get test JTEST". No device prompt. After a few seconds the second balance reads 1,000.00 JTEST and a note next to the button says "1,000 JTEST arrived". The XLM balance does not change
+28. **Get test JTEST.** In the wallet panel press **Test funds**, then "Get test JTEST". No device prompt. After a few seconds the second balance reads 1,000.00 JTEST and a note next to the button says "1,000 JTEST arrived". The XLM balance does not change
 29. **Send JTEST.** Press Send and enter a recipient. On the amount step choose JTEST under "Token", type an amount and press Review. The review shows the amount in JTEST. Open Details: the fee figure is in XLM, because network fees are always counted in XLM. Confirm. The JTEST balance is lower by exactly what you sent and the XLM balance is unchanged
 30. **Switch the token.** On the amount step type an amount, then choose the other token. The field is emptied and "Available" shows the other balance
 31. **JTEST to an account that does not exist.** Send any amount of JTEST to a `G` address nobody has used. There is no minimum. The review shows a caution that says the payment will not open the account
@@ -147,7 +147,7 @@ With the fee sponsor, the sponsor must run the code of this version. Restart `pn
 
 ### Transactions from outside
 
-The wallet panel has a **Paste** button, "Paste a transaction" in its full form. It is for a transaction that another site or tool made and asks this wallet to sign. The wallet takes the one contract call out of it, lets the network preview that call and explains it. A call that a rule stops never reaches the device prompt.
+The first screen has a **Paste** button, "Paste a transaction" in its full form. It is for a transaction that another site or tool made and asks this wallet to sign. The wallet takes the one contract call out of it, lets the network preview that call and explains it. A call that a rule stops never reaches the device prompt.
 
 With the fee sponsor, the sponsor must run the code of this version. Restart `pnpm sponsor`, or deploy again on the host, before these checks.
 
@@ -240,20 +240,20 @@ If a step fails, press **Details** in the message if there is one, and say which
 
 ### The wallet panel
 
-The first screen is now a calm page: the balances, a way to hide them, and a short list of what would make the wallet safer. Every action lives in the wallet panel, which slides in from an edge of the screen. Where it docks and how much it shows are settings inside the panel, under **Display settings**. They are kept in this browser.
+The first screen is a calm page: the balances, a way to hide them, the buttons Send, Receive and Paste, and a short list of what would make the wallet safer. Everything else lives in the wallet panel, which slides in from an edge of the screen. Until 2026-12-22 the three buttons were in the panel too. They moved to the first screen because they are what a wallet is for. Where it docks and how much it shows are settings inside the panel, under **Display settings**. They are kept in this browser.
 
 The fee sponsor needs no new version for these checks.
 
 91. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
-92. **Open and close.** On a narrow window press the bar at the bottom. The panel slides up and the page behind it dims. It lists the balances and the buttons Send, Receive, Paste and Funds. Press the bar again, or the dimmed page: it closes
-93. **Every action.** From the panel open Send, Receive, Paste, Funds and Security in turn and come back from each. Each opens the screen it names, and the panel is closed again on return. Security, About, Sign out and View on the explorer stand one under the other, each with its own sign, and Display settings follows below a line
-94. **A payment from the panel.** Open the panel, press Send and make a small payment as in checks 11 and 12. After **Done** the first screen shows the lower balance
+92. **Open and close.** On a narrow window press the bar at the bottom. The panel slides up and the page behind it dims. It lists the balances and, under them, the lines Test funds, Security, About and View on the explorer. Press the bar again, or the dimmed page: it closes
+93. **Every action.** On the first screen press Send, Receive and Paste in turn and come back from each. From the panel open Test funds, Security and About in turn and come back from each. Each opens the screen it names, and the panel is closed again on return. In the panel Test funds, Security, About and View on the explorer stand one under the other, each with its own sign. Below a line follow the line for the wallet's name, then Display settings, and last, below a line of its own, Sign out
+94. **A payment from the first screen.** Press Send and make a small payment as in checks 11 and 12. After **Done** the first screen shows the lower balance
 95. **Hide the balances.** Press the eye at the top right of the first screen. Resting the pointer on it shows its title, "Hide the balances". All amounts become dots, on the page and on the bar, and the eye is crossed out. Reload the page: they are still hidden. Press the crossed-out eye, titled "Show the balances"
-96. **More detail.** Open the panel, press **Display settings** and choose **Full**. The buttons carry their full names, a line says when the balances were read, and a token with a spending limit shows what is left of it
+96. **More detail.** Open the panel, press **Display settings** and choose **Full**. A line says when the balances were read, and a token with a spending limit shows what is left of it
 97. **Another edge.** Under **Dock to** choose Top, then Left, then Right. The panel moves to that edge each time and stays open. Close it: the page leaves room for the closed bar and nothing is covered. Reload the page: the panel is where you left it. Choose Bottom and Condensed again
 98. **A wide window.** Make the window wider than about 900 points and choose **Right**. The panel stands open beside the page, the page is not dimmed and stays in use
 99. **Make it safer.** With funds in the wallet the first screen shows "Make this wallet safer" with three lines. Each line is a tile with a sign of its own, a name and a reason. Above them a row of three short bars shows how many are done. A line for something the wallet lacks has an arrow and opens Security when pressed. Add a recovery code or set a limit, come back: that line now has a blue tile with a tick and says "Done", and one more bar is filled
-100. **An empty wallet.** Sign out and create a new wallet. The first screen shows "This wallet is empty" with the two buttons for test funds. In the panel Send is off and Funds is the main button. Press "Get test XLM": the note that it arrived stays on the first screen until you dismiss it
+100. **An empty wallet.** Sign out and create a new wallet. The first screen shows "This wallet is empty" with the two buttons for test funds. Send is off and Receive is the main button. Press "Get test XLM": the note that it arrived stays on the first screen until you dismiss it
 101. **With the keyboard.** Press Tab on the first screen with the panel closed. Focus goes to the links on the page and to the bar, and never to a button inside the closed panel
 102. **Less movement.** Only if the device has a "reduce motion" setting: turn it on and open the panel. It appears at once without sliding
 
@@ -270,7 +270,7 @@ The fee sponsor needs no new version for these checks.
 105. **About, signed out.** Sign out. The first screen has an **About** link at the bottom. It opens the same screen, and **Back** returns to the first screen
 106. **What the wallet relies on.** The list in About names the wallet code, the passkey check, the recovery code check, the spending limit and both tokens. Press "JTEST token on the explorer": the explorer opens that contract
 107. **The build check.** In About press **Build check**. The verdict says "Workspace works". Press the browser's Back button: About is back. Press it again: the screen before About is back
-108. **Back closes a screen.** Open Send from the panel and press the browser's Back button. The first screen is back and the site was not left. Do the same with Receive, Paste, Funds and Security
+108. **Back closes a screen.** Open Send and press the browser's Back button. The first screen is back and the site was not left. Do the same with Receive, Paste, Funds and Security
 109. **Back closes the panel.** On a narrow window open the panel and press the browser's Back button. The panel closes
 110. **Back during a payment.** Make a small payment. While the review says "Sending to the network", press the browser's Back button, twice if you are quick. Nothing changes and the payment ends with "Sent". Now Back returns to the first screen
 111. **Forward does nothing.** After Back has closed a screen, press the browser's Forward button. The screen does not come back
@@ -354,7 +354,7 @@ The fee sponsor needs a new version for these checks: it has to know the USDC co
 
 130. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 346 passed. The type check prints no error
 131. **Three balances.** The first screen, the wallet panel and the Funds screen each list XLM, JTEST and USDC. A new wallet shows 0.00 USDC
-132. **Where USDC comes from.** In the panel press **Funds**. There are buttons for test XLM and test JTEST, and under them a sentence about USDC with **Open the USDC faucet**. The button opens Circle's faucet in the browser. There is no "Get test USDC" button, because the app cannot hand it out
+132. **Where USDC comes from.** In the panel press **Test funds**. There are buttons for test XLM and test JTEST, and under them a sentence about USDC with **Open the USDC faucet**. The button opens Circle's faucet in the browser. There is no "Get test USDC" button, because the app cannot hand it out
 133. **Get some.** At Circle's faucet choose USDC and the Stellar test network, and give this wallet's address from **Receive**. Come back and press the round arrow. The USDC balance shows what arrived and Activity has a line "Received" in USDC. On 2026-12-22 the faucet took a smart wallet's address (it starts with C), but its transfer failed on the network, because the fees for storing data were high that day. What worked: a classic account with a trust line for USDC received the faucet's payment and passed it on with the token's `transfer`. The wallet then showed the balance
 134. **Send USDC to a smart wallet.** With USDC in the wallet, open Send, enter the address of another wallet made by this app, choose USDC and send a little. It is confirmed, and the review said the fee is free for you
 135. **An account that cannot hold it.** Send a little USDC to a classic account (it starts with G) that has never added USDC, for example GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF. The screen says "This account cannot receive this token yet" and that nothing was sent
@@ -421,6 +421,23 @@ Good to know:
 - The coins are drawings made for this app and are part of it. Nothing is loaded from another site. The ones for XLM and USDC are drawn after those assets' signs so that they are recognised. They are not the official artwork
 - A token without a drawing of its own gets the grey coin
 - The network choice changes nothing. There is one network in this build
+
+### A name for the wallet, the main buttons and icons that move
+
+155. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 368 passed. The type check prints no error
+156. **The main buttons.** The first screen has three buttons under the balances: Send, Receive and Paste, each with a sign over its name. With funds in the wallet Send is the filled one. The wallet panel no longer has these buttons
+157. **Sign out is last.** Open the panel. The last line is **Sign out**, below a line of its own and after Display settings
+158. **Name the wallet.** In the panel press **Name this wallet**. A field opens. Type `my wallet!`: the field reads `mywallet`, because a name is made of letters and digits only. Type more than 12 characters: it stops at 12. Press **Save the name**. The bar now shows the name above the address, and the line reads **Rename this wallet**. Open Receive: it shows the name above the address
+159. **Change and remove the name.** Press **Rename this wallet**, change the name and save: the bar follows. Press it again, empty the field and press **Remove the name**: the bar reads WALLET again. Reload the page in between: a saved name is still there
+160. **A name at creation.** Sign out. Under "New here" type a name into **Wallet name (optional)** and press **Create wallet**. The new wallet opens with that name on the bar. Sign out and create another wallet with the field left empty: it opens without a name
+161. **Icons move.** Press the round arrow titled "Refresh": it turns once. Press the eye: it twists a little and comes back. Press a coin in front of a balance: it spins once about its upright axis. Open the panel and press **Display settings**: its sign twists. Only if the device has a "reduce motion" setting: turn it on, and nothing of this moves
+
+Good to know:
+
+- The name is a label on this browser and nothing else. It is not stored on the network, not sent to the fee sponsor and not told to a site that asks the wallet. Another browser shows the same wallet without it, and clearing the site data removes it
+- The name is not what identifies a wallet. The address is. Two wallets can carry the same name
+- A coin is not a button. The keyboard skips it and a screen reader does not read it
+- Not seen: how smooth the movement is. The test browser showed that an icon starts to turn and comes back to rest, not every frame in between
 
 ## If the dev server page stays blank or will not load
 

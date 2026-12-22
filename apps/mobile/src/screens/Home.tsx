@@ -1,12 +1,13 @@
-// Signed in: the first screen. A calm page with the balances and what would make the wallet safer,
-// and over it the wallet panel, which holds every action and slides in from an edge.
+// Signed in: the first screen. The balances, then what a wallet is for: send, receive, and approve a
+// transaction made elsewhere. Then what happened lately and what would make the wallet safer. Over it
+// lies the wallet panel, which slides in from an edge and holds everything else.
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TESTNET, explorerLink, formatUnits, truncateMiddle } from '@jayx/core';
 import type { SessionState, Wallet } from '@jayx/core';
 import { forgetRecoveredHere, session, wasRecoveredHere } from '../wallet';
 import { useBackCloses } from '../back';
-import { Icon, IconButton } from '../icons';
+import { Icon, IconButton, useTurn } from '../icons';
 import type { IconName } from '../icons';
 import { dockFor, prefs, usePrefs } from '../prefs';
 import { colors, fonts, radius, sizes, space, weights } from '../theme';
@@ -15,6 +16,7 @@ import { useActivity } from '../useActivity';
 import { useBalances } from '../useBalances';
 import { useKeys } from '../useKeys';
 import { useLimits } from '../useLimits';
+import { useWalletName, walletNames } from '../walletName';
 import { HIDDEN_AMOUNT, WalletSheet, sheetCovers, sheetRoom } from '../WalletSheet';
 import type { SheetToken } from '../WalletSheet';
 import { Amount, Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, Title } from '../ui';
@@ -31,6 +33,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
   const { activity, state: recent } = useActivity(wallet.address);
   const keys = useKeys(wallet.address).state;
   const limits = useLimits(wallet.address).state;
+  const name = useWalletName(wallet.address);
   const { edge: chosenEdge, density, hidden, theme } = usePrefs();
   // After a recovery on this browser, until the person has seen it or opened Settings.
   const [recovered, setRecovered] = useState(() => wasRecoveredHere(wallet.address));
@@ -76,7 +79,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
           <View style={styles.headTitle}><Title>{TESTNET.tokens.length > 1 ? 'Balances' : 'Balance'}</Title></View>
           <IconButton icon={hidden ? 'eye-off' : 'eye'} label={hidden ? 'Show the balances' : 'Hide the balances'} onPress={() => prefs.set({ hidden: !hidden })} />
           <IconButton
-            icon="refresh" label="Refresh" disabled={funds.refreshing || funds.funding !== 'idle'}
+            icon="refresh" label="Refresh" turn="full" disabled={funds.refreshing || funds.funding !== 'idle'}
             onPress={() => { void balances?.refresh(); void activity?.read(); }}
           />
         </View>
@@ -100,6 +103,14 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
           {funds.status === 'loading' && !funds.error ? 'Reading the balances from the test network.' : null}
           {funds.updatedAt ? `Test funds, no real value. Updated ${clock(funds.updatedAt)}.` : null}
         </Hint>
+
+        {/* What the wallet is for, right under what it holds. You review every payment before your passkey confirms it. */}
+        <View style={styles.actions}>
+          <ActionTile icon="send" label="Send" onPress={onSend} primary={!empty} disabled={!ready || empty} />
+          <ActionTile icon="receive" label="Receive" onPress={onReceive} primary={empty} />
+          {/* For a transaction that another site or tool made. It is previewed and explained before anything is signed. */}
+          <ActionTile icon="paste" label="Paste" spoken="Paste a transaction" onPress={onPaste} />
+        </View>
 
         {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
         {recovered ? (
@@ -173,24 +184,36 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
         density={density} onDensity={(next) => prefs.set({ density: next })}
         theme={theme} onTheme={(next) => prefs.set({ theme: next })}
         address={truncateMiddle(wallet.address)} hidden={hidden}
+        name={name} onName={(next) => { walletNames.set(wallet.address, next); }}
         tokens={tokens} updated={funds.updatedAt ? clock(funds.updatedAt) : null}
-        actions={[
-          // You review every payment before your passkey confirms it.
-          { label: 'Send', onPress: onSend, primary: !empty, disabled: !ready || empty },
-          { label: 'Receive', onPress: onReceive },
-          // For a transaction that another site or tool made. It is previewed and explained before anything is signed.
-          { label: 'Paste a transaction', short: 'Paste', onPress: onPaste },
-          { label: 'Test funds', short: 'Funds', onPress: onFunds, primary: empty },
-        ]}
         links={[
+          { label: 'Test funds', icon: 'drop', onPress: onFunds },
           // The wallet's keys and limits. "Settings" would say too little, and the panel's own display settings sit right below.
           { label: 'Security', icon: 'shield', onPress: onSettings },
           { label: 'About', icon: 'info', onPress: onAbout },
-          { label: 'Sign out', icon: 'sign-out', onPress: () => void session.signOut(), disabled: state.busy !== null },
         ]}
         onExplorer={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))}
+        // Last, and apart from the rest: it is the one line that closes the wallet.
+        ending={[{ label: 'Sign out', icon: 'sign-out', onPress: () => void session.signOut(), disabled: state.busy !== null }]}
       />
     </View>
+  );
+}
+
+/** One of the wallet's main actions: a sign over a word. `spoken` is the longer label a screen reader says. */
+function ActionTile({ icon, label, spoken, onPress, primary = false, disabled = false }: {
+  icon: IconName; label: string; spoken?: string; onPress: () => void; primary?: boolean; disabled?: boolean;
+}) {
+  const moving = useTurn();
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityLabel={spoken ?? label} accessibilityState={{ disabled }} disabled={disabled}
+      onPress={() => { moving.turn(); onPress(); }}
+      style={({ pressed }) => [styles.action, primary && styles.actionMain, pressed && !primary && styles.actionDown, disabled && styles.actionOff]}
+    >
+      <Animated.View style={moving.style}><Icon name={icon} size={24} tone={primary ? 'white' : 'link'} /></Animated.View>
+      <Text style={[styles.actionText, primary && styles.actionMainText]} numberOfLines={1}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -206,6 +229,15 @@ const styles = StyleSheet.create({
   coin: { width: 40, alignItems: 'center', marginRight: space.m, marginTop: space.s },
   coinSmall: { width: 40, alignItems: 'center', marginRight: space.m, marginTop: space.xs },
   balanceAmount: { flex: 1 },
+
+  // The main actions, side by side and equally wide.
+  actions: { flexDirection: 'row', marginTop: space.l, marginRight: -space.s },
+  action: { flexGrow: 1, flexBasis: 0, minHeight: 72, alignItems: 'center', justifyContent: 'center', paddingVertical: space.m, paddingHorizontal: space.xs, marginRight: space.s, borderRadius: radius.xl, backgroundColor: colors.card },
+  actionMain: { backgroundColor: colors.action },
+  actionDown: { backgroundColor: colors.raised },
+  actionOff: { opacity: 0.5 },
+  actionText: { color: colors.text, fontFamily: fonts.text, fontSize: sizes.label, fontWeight: weights.strong, marginTop: space.xs },
+  actionMainText: { color: colors.white },
 
   // How far along: one short bar for each step, filled for those that are done.
   meter: { flexDirection: 'row', alignItems: 'center', marginTop: space.m, marginBottom: space.xs },

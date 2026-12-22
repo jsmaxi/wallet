@@ -257,6 +257,17 @@ Known, not done:
 - The phone's own Back button and gesture have not been tried. A native Android build would need its own Back handling
 - The explorer has no page for a code hash that this was checked against, so the wallet code has no link
 
+### First-screen polish, third pass (2026-12-22)
+
+- **A name for the wallet.** One to twelve letters and digits, nothing else. The rule is in the engine (`packages/core/src/names`: `checkWalletName`, `typeWalletName`, 6 tests): no spaces, no signs, no letters of other scripts, so a name cannot imitate another by look-alike characters. A field keeps only what a name can have, so it holds nothing or a valid name. Kept in this browser's storage per wallet address (`apps/mobile/src/walletName.ts`), read back through the same check. Set at creation (optional field under "New here", saved once the new wallet's address is known) or later in the wallet panel (Name / Rename this wallet, empty to remove). Shown above the address on the panel's bar, in the open side panel and on Receive
+- **What the name is not.** It is not on the network, not sent to the fee sponsor, not answered to a site that asks the wallet, and not in the passkey's label on the device. It does not identify a wallet: the address does. Review screens and the site request screen do not show it
+- **Send, Receive and Paste are on the first screen**, under the balances, as three equal tiles with a sign over a word. Send is the filled one when the wallet holds something, Receive when it is empty. This reverses part of slice 16, where the panel held every action: these three are what a wallet is for and should not be one press away
+- **The panel after that:** whose wallet (name and address), the balances, then lines: Test funds, Security, About, View on the explorer. Below a line the wallet's name and the display settings. **Sign out is last**, below a line of its own. The panel has no buttons of its own left, so "Condensed" and "Full" now differ by the limit notes and the time line only
+- **Icons move on press.** `useTurn` in `icons.tsx`: a short twist and back for most, one whole turn for Refresh, a turn about the upright axis for a coin. RN core `Animated`, no library. Nothing moves for a person who asked the device for less movement (`useReducedMotion`, now a file of its own, shared with the panel). A coin takes a press but is not a control: no keyboard focus, hidden from a screen reader
+- Seen at phone size in both schemes with a simulated passkey: name at creation, rename, remove, reload, Receive, the panel's order, the three tiles, a coin mid-spin. The test browser draws few frames, so it showed that a movement starts and ends at rest, not how smooth it is **(unverified)**
+- Not type-checked. 368 tests
+- Not done: a name is not offered after a recovery or a sign-in on a new browser (it can be set in the panel), and the list of wallets on this browser is not shown anywhere
+
 ### First-screen polish, second pass (2026-12-22)
 
 - **Coins in front of the balances.** Three drawings in `brand/tokens/`, the same text in `apps/mobile/src/tokenArt.ts`, shown by `TokenIcon`. Which coin a token gets is decided from the app's own token list (the native token, the listed USDC, else the plain coin), never from a name a contract reports about itself. On the first screen the coins share one column so that the amounts line up, 40 px for the first balance and 28 px for the rest. The wallet panel's list has them at 24 px. Seen at phone size in both schemes

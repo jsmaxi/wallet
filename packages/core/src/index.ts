@@ -5,6 +5,9 @@ export const CORE_VERSION = '0.1.0';
 export { parseAddress, sameAddress, truncateMiddle, inGroups } from './address/index.ts';
 export type { AddressKind, AddressProblem, ParsedAddress } from './address/index.ts';
 
+export { WALLET_NAME_MAX, checkWalletName, typeWalletName } from './names/index.ts';
+export type { WalletNameCheck } from './names/index.ts';
+
 export { parseAmount, formatUnits, maxSendable, shareBps, pressAmountKey, MAX_UNITS, STELLAR_DECIMALS } from './amount/index.ts';
 export type { AmountProblem, ParsedAmount, FormatOptions, AmountKey } from './amount/index.ts';
 

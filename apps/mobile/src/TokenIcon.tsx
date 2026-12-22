@@ -1,6 +1,8 @@
 // The coin in front of a token's balance. A flat drawing shaded to look like a coin.
-// It is decoration: the token's symbol is always written beside it.
-import { Image } from 'react-native';
+// It is decoration: the token's symbol is always written beside it. A press spins it once, for the
+// fun of it. That is not a control: the keyboard skips it and a screen reader does not read it.
+import { Animated, Image, Pressable } from 'react-native';
+import { useTurn } from './icons';
 import type { TokenInfo } from '@jayx/core';
 import { TOKEN_ART } from './tokenArt';
 import type { TokenArtName } from './tokenArt';
@@ -28,5 +30,12 @@ export function tokenArtFor(token: Pick<TokenInfo, 'native' | 'symbol' | 'issuer
 }
 
 export function TokenIcon({ art, size = 28 }: { art: TokenArtName; size?: number }) {
-  return <Image source={{ uri: artUri(art) }} resizeMode="contain" style={{ width: size, height: size }} />;
+  const spin = useTurn('flip');
+  return (
+    <Pressable accessible={false} focusable={false} tabIndex={-1} aria-hidden onPress={spin.turn}>
+      <Animated.View style={spin.style}>
+        <Image source={{ uri: artUri(art) }} resizeMode="contain" style={{ width: size, height: size }} />
+      </Animated.View>
+    </Pressable>
+  );
 }

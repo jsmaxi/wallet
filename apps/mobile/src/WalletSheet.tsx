@@ -1,24 +1,26 @@
-// The wallet's controls as one surface that slides in from an edge of the screen, as a keyboard does.
+// What belongs to the wallet but is not an everyday action, as one surface that slides in from an edge
+// of the screen, as a keyboard does: whose wallet this is, what it holds, its security, its display
+// settings and, last, signing out. Send, Receive and Paste are on the first screen itself.
 // It is given everything it shows: it reads nothing, signs nothing and keeps nothing itself.
 // One layout for all four edges: only the direction changes.
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { WALLET_NAME_MAX, typeWalletName } from '@jayx/core';
 import { useScheme } from './appearance';
 import { SYMBOL_ON_DARK, SYMBOL_ON_LIGHT, drawingUri } from './brand';
 import { WIDE_WINDOW } from './prefs';
 import type { Density, DockEdge, ThemeChoice } from './prefs';
 import { TARGET, colors, figures, fonts, motion, radius, safe, sizes, space, weights } from './theme';
-import { Icon } from './icons';
+import { Icon, useTurn } from './icons';
 import type { IconName } from './icons';
 import { TokenIcon } from './TokenIcon';
 import type { TokenArtName } from './tokenArt';
-import { Choice, Hint } from './ui';
+import { useReducedMotion } from './useReducedMotion';
+import { Button, Choice, Field, Hint } from './ui';
 
 /** One token as the sheet shows it. `limitLeft` is what is left of its spending limit, if it has one. */
 export type SheetToken = { symbol: string; art: TokenArtName; amount: string; limitLeft: string | null };
-/** `short` is the label where space is tight. The full label is always what a screen reader hears. */
-export type SheetAction = { label: string; short?: string; onPress: () => void; primary?: boolean; disabled?: boolean };
-/** One line of the list under the actions: a sign and what it opens or does. */
+/** One line of the panel's list: a sign and what it opens or does. */
 export type SheetLink = { label: string; icon: IconName; onPress: () => void; disabled?: boolean };
 
 /** The closed sheet at the bottom or top: how much of that edge it covers. Screens keep clear of it. */
@@ -54,7 +56,7 @@ const EDGES: { value: DockEdge; label: string }[] = [
   { value: 'bottom', label: 'Bottom' }, { value: 'top', label: 'Top' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' },
 ];
 const DENSITIES: { value: Density; label: string; note: string }[] = [
-  { value: 'condensed', label: 'Condensed', note: 'Balances and actions' },
+  { value: 'condensed', label: 'Condensed', note: 'Balances and the list' },
   { value: 'full', label: 'Full', note: 'With limits and details' },
 ];
 // The symbol on the closed side rail, in the colours for the scheme in use.
@@ -67,16 +69,20 @@ export function WalletSheet(props: {
   theme: ThemeChoice; onTheme: (theme: ThemeChoice) => void;
   /** The wallet's address in its short form. */
   address: string;
+  /** The name the person gave this wallet on this browser, if any. */
+  name: string | null;
+  /** Called with the new name, or with `null` to remove it. */
+  onName: (name: string | null) => void;
   /** Amounts are shown as dots. */
   hidden: boolean;
   /** The first token is the one the closed sheet shows. `null` while the balances are being read. */
   tokens: SheetToken[] | null;
   /** When the balances were read, as text. */
   updated: string | null;
-  /** At most four are shown. */
-  actions: SheetAction[];
   links: SheetLink[];
   onExplorer: (() => void) | null;
+  /** Shown after everything else, under a line of their own. Signing out belongs here. */
+  ending: SheetLink[];
 }) {
   const { open, edge, density, hidden, tokens } = props;
   const vertical = upright(edge);
@@ -84,6 +90,13 @@ export function WalletSheet(props: {
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [measured, setMeasured] = useState(0);
   const [tuning, setTuning] = useState(false);
+  // The name being typed, while the naming part is open. Null: it is closed.
+  const [draft, setDraft] = useState<string | null>(null);
+  const saveName = () => {
+    if (draft === null) return;
+    props.onName(draft === '' ? null : draft);
+    setDraft(null);
+  };
   const still = useReducedMotion();
 
   // The open part's size along the dock's direction. Sideways it is chosen, upright it is as tall as
@@ -122,10 +135,7 @@ export function WalletSheet(props: {
       style={[styles.bar, edge === 'top' && styles.barTop]}
     >
       <View style={[styles.grip, edge === 'top' ? styles.gripBelow : styles.gripAbove]} />
-      <View style={styles.barSide}>
-        <Text style={styles.barLabel}>WALLET</Text>
-        <Text style={styles.barAddress} numberOfLines={1}>{props.address}</Text>
-      </View>
+      <View style={styles.barSide}><Owner name={props.name} address={props.address} /></View>
       {/* Closed, the bar says how much there is. Open, the list right under it does. */}
       {first && !open ? (
         <Text style={styles.barAmount} numberOfLines={1} accessibilityLabel={hidden ? 'Balance hidden' : `${first.amount} ${first.symbol}`}>
@@ -145,10 +155,7 @@ export function WalletSheet(props: {
     <View style={[styles.content, edge === 'top' && styles.contentTop, !vertical && styles.contentSide]}>
       {/* Sideways the handle is too narrow for words, so the open part says whose wallet this is. */}
       {vertical ? null : (
-        <View style={styles.owner}>
-          <Text style={styles.barLabel}>WALLET</Text>
-          <Text style={styles.barAddress} numberOfLines={1}>{props.address}</Text>
-        </View>
+        <View style={styles.owner}><Owner name={props.name} address={props.address} /></View>
       )}
       {tokens === null ? <Hint>Reading the balances.</Hint> : tokens.map((token) => (
         <View key={token.symbol} style={styles.token}>
@@ -166,24 +173,27 @@ export function WalletSheet(props: {
       ))}
       {full && props.updated ? <Hint>Read from the test network at {props.updated}.</Hint> : null}
 
-      <View style={styles.actions}>
-        {props.actions.slice(0, 4).map((action) => {
-          const off = action.disabled === true;
-          return (
-            <Pressable
-              key={action.label} accessibilityRole="button" accessibilityLabel={action.label} accessibilityState={{ disabled: off }}
-              disabled={off} onPress={action.onPress}
-              style={[styles.action, full ? styles.actionFull : styles.actionSmall, action.primary && styles.actionMain, off && styles.off]}
-            >
-              <Text style={[styles.actionText, action.primary && styles.actionMainText, !full && styles.actionTextSmall]} numberOfLines={full ? 2 : 1}>{full ? action.label : action.short ?? action.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
       <View style={styles.links}>
         {props.links.map((link) => <SheetRow key={link.label} icon={link.icon} label={link.label} disabled={link.disabled} onPress={link.onPress} />)}
         {props.onExplorer ? <SheetRow icon="external" label="View on the explorer" onPress={props.onExplorer} /> : null}
+      </View>
+
+      <View style={styles.tune}>
+        <SheetRow
+          icon="pencil" expanded={draft !== null} onPress={() => setDraft(draft === null ? props.name ?? '' : null)}
+          label={props.name === null ? 'Name this wallet' : 'Rename this wallet'}
+        />
+        {draft !== null ? (
+          <>
+            {/* The field keeps only what a name can have, so what it holds is empty or a valid name. */}
+            <Field label="Wallet name" value={draft} onChangeText={(next) => setDraft(typeWalletName(next))} placeholder="Savings" exact autoFocus />
+            <Hint>Up to {WALLET_NAME_MAX} letters and digits. The name is kept on this browser only. It is a label for you and is not part of the wallet.</Hint>
+            <Button
+              label={draft === '' && props.name !== null ? 'Remove the name' : 'Save the name'} kind="primary"
+              disabled={draft === (props.name ?? '')} onPress={saveName}
+            />
+          </>
+        ) : null}
       </View>
 
       <View style={styles.tune}>
@@ -196,6 +206,12 @@ export function WalletSheet(props: {
           </>
         ) : null}
       </View>
+
+      {props.ending.length > 0 ? (
+        <View style={styles.tune}>
+          {props.ending.map((link) => <SheetRow key={link.label} icon={link.icon} label={link.label} disabled={link.disabled} onPress={link.onPress} />)}
+        </View>
+      ) : null}
     </View>
   );
 
@@ -239,33 +255,33 @@ export function WalletSheet(props: {
   );
 }
 
+/** Whose wallet this is: its name where it has one, and its address. */
+function Owner({ name, address }: { name: string | null; address: string }) {
+  return (
+    <>
+      {name === null ? <Text style={styles.barLabel}>WALLET</Text> : <Text style={styles.barName} numberOfLines={1}>{name}</Text>}
+      <Text style={styles.barAddress} numberOfLines={1}>{address}</Text>
+    </>
+  );
+}
+
 /** One line of the panel's list: a sign, then the words. The whole line is the button. */
 function SheetRow({ icon, label, onPress, disabled = false, expanded }: {
   icon: IconName; label: string; onPress: () => void; disabled?: boolean;
   /** For a line that opens something right under it: whether that is open now. */
   expanded?: boolean;
 }) {
+  const moving = useTurn();
   return (
     <Pressable
-      accessibilityRole="button" accessibilityState={{ disabled }} aria-expanded={expanded} disabled={disabled} onPress={onPress}
+      accessibilityRole="button" accessibilityState={{ disabled }} aria-expanded={expanded} disabled={disabled}
+      onPress={() => { moving.turn(); onPress(); }}
       style={({ pressed }) => [styles.row, pressed && styles.rowDown, disabled && styles.off]}
     >
-      <Icon name={icon} size={20} tone="link" />
+      <Animated.View style={moving.style}><Icon name={icon} size={20} tone="link" /></Animated.View>
       <Text style={styles.rowText}>{label}</Text>
     </Pressable>
   );
-}
-
-/** True when the person has asked the device for less movement. */
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    let live = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((value) => { if (live) setReduced(value); }, () => {});
-    const watch = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
-    return () => { live = false; watch.remove(); };
-  }, []);
-  return reduced;
 }
 
 const text = { fontFamily: fonts.text };
@@ -311,6 +327,8 @@ const styles = StyleSheet.create({
   gripBelow: { bottom: space.s },
   barSide: { flexShrink: 1, marginRight: space.m },
   barLabel: { ...text, color: colors.faint, fontSize: sizes.tiny, fontWeight: weights.bold, letterSpacing: 1 },
+  // A name is the person's own word, so it is shown as written and in the text colour.
+  barName: { ...text, color: colors.text, fontSize: sizes.label, fontWeight: weights.bold },
   barAddress: { color: colors.soft, fontSize: sizes.hint, fontFamily: fonts.mono, marginTop: 2 },
   barAmount: { ...figures, color: colors.text, fontFamily: fonts.display, fontSize: sizes.unit, fontWeight: weights.bold },
   barUnit: { ...text, color: colors.faint, fontSize: sizes.hint, fontWeight: weights.strong },
@@ -337,15 +355,6 @@ const styles = StyleSheet.create({
   tokenAmount: { ...text, ...figures, color: colors.text, fontSize: sizes.heading, fontWeight: weights.strong, lineHeight: 24 },
   tokenNote: { ...text, color: colors.faint, fontSize: sizes.small, lineHeight: 17 },
 
-  actions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.m, marginRight: -space.s },
-  action: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.button, borderRadius: radius.l, marginRight: space.s, marginBottom: space.s },
-  // Four in a row, or two rows of two.
-  actionSmall: { flexGrow: 1, flexBasis: 0, minWidth: TARGET, paddingHorizontal: space.xs },
-  actionFull: { flexGrow: 1, flexBasis: '40%', paddingHorizontal: space.m, paddingVertical: space.s },
-  actionMain: { backgroundColor: colors.action },
-  actionText: { ...text, color: colors.buttonText, fontSize: sizes.input, fontWeight: weights.strong, textAlign: 'center' },
-  actionMainText: { color: colors.white },
-  actionTextSmall: { fontSize: sizes.label },
   off: { opacity: 0.5 },
 
   // One under the other, each as wide as the panel. A line reaches a little past the text on both sides
