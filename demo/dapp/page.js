@@ -13,7 +13,9 @@ const LEDGERS_PER_DAY = 17_280;
 const ONE_TOKEN = 10_000_000n; // the token counts in ten-millionths
 
 const SAVED = 'demo-site/wallet-address';
-const FIRST_GUESS = 'http://localhost:8081';
+// Where the wallet's dev server runs. Only a page that itself runs on this computer may guess it.
+const LOCAL_GUESS = 'http://localhost:8081';
+const HERE_IS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
 const $ = (id) => document.getElementById(id);
 const short = (text) => `${text.slice(0, 6)}…${text.slice(-6)}`;
@@ -25,19 +27,33 @@ function walletAddress() {
     try { localStorage.setItem(SAVED, given); } catch { /* used for this visit only */ }
     return given;
   }
-  try { return localStorage.getItem(SAVED) || FIRST_GUESS; } catch { return FIRST_GUESS; }
+  let saved = null;
+  try { saved = localStorage.getItem(SAVED); } catch { /* nothing saved */ }
+  return saved || (HERE_IS_LOCAL ? LOCAL_GUESS : null);
 }
 let client = null;
 function useWallet(address) {
+  if (!address) {
+    client = null;
+    $('where').textContent = 'This page does not know where the wallet is yet. Enter its address under "Which wallet" below.';
+    return false;
+  }
   try {
     client = createWalletClient(address);
     $('wallet').value = address;
+    // Said in the open, so that a link which points this page at another wallet does not go unnoticed.
+    $('where').textContent = `The wallet this page opens: ${new URL(address).origin}`;
     return true;
-  } catch (error) {
+  } catch {
     client = null;
-    $('saved').textContent = error.message;
+    $('saved').textContent = 'That is not an address this page can open. It starts with https://';
+    $('where').textContent = 'This page does not know where the wallet is. Enter its address under "Which wallet" below.';
     return false;
   }
+}
+function askForWallet() {
+  note('This page does not know where the wallet is. Enter its address under "Which wallet".');
+  $('wallet').focus();
 }
 useWallet(walletAddress());
 $('save').addEventListener('click', () => {
@@ -90,7 +106,7 @@ setInterval(readLedger, 60_000);
 // --- 1. Connect. ---
 let connected = null;
 $('connect').addEventListener('click', async () => {
-  if (!client) return note('Set the wallet address first, at the bottom of this page.');
+  if (!client) return askForWallet();
   try {
     const { address } = await client.getAddress();
     readAddress(address); // throws when the wallet answered with something else
@@ -129,6 +145,7 @@ function permission(amount) {
 }
 const ready = () => {
   if (connected && client && latestLedger !== null) return true;
+  if (!client) { askForWallet(); return false; }
   note(latestLedger === null ? 'Still reading the test network. Try again in a moment.' : 'Connect a wallet first.');
   return false;
 };

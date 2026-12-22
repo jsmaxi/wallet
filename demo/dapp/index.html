@@ -22,6 +22,7 @@
       <h2>1. Connect</h2>
       <p>The wallet opens in a window of its own and asks whether this site may know your wallet's address.</p>
       <button id="connect" type="button" class="main">Connect a wallet</button>
+      <p id="where" class="hint" aria-live="polite"></p>
       <p id="connected" class="result" hidden></p>
     </section>
 
@@ -44,7 +45,7 @@
       <h2>Which wallet</h2>
       <p class="hint">The address this page opens when it needs the wallet.</p>
       <label for="wallet">Wallet address</label>
-      <input id="wallet" type="url" spellcheck="false" autocomplete="off">
+      <input id="wallet" type="url" spellcheck="false" autocomplete="off" placeholder="https://">
       <button id="save" type="button">Use this address</button>
       <p id="saved" class="hint" aria-live="polite"></p>
     </section>

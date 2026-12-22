@@ -45,7 +45,14 @@ The browser must allow this page to open a window. A press on a button counts as
 
 ## Put it on a host
 
-The folder is a static site. No install and no build step. On a host, make a second project next to the wallet's, with `demo/dapp` as its root folder. Open it once with `?wallet=` and the wallet's address.
+The folder is a static site. No install and no build step. On a host, make a second project next to the wallet's, with `demo/dapp` as its root folder.
+
+The hosted page does not know where the wallet is, because no address of a host is written into these files. Tell it in one of two ways:
+
+- Open it with the wallet's address added, as in `https://DEMO_SITE/?wallet=https://WALLET_SITE`. Give other people this full link
+- Or type the wallet's address into the field under "Which wallet" and press **Use this address**
+
+The browser remembers the address for that site. Under the Connect button the page always says which wallet it opens. Look at that line when you follow a link someone else made: a link can point the page at any address.
 
 For Vercel the folder has its own `vercel.json`. It says: no framework, no install, no build, and the folder itself is what gets served. The only project setting to make by hand is **Root Directory**, which must be `demo/dapp`. If a deploy fails with "No Output Directory named ... found", the project is looking for the output of a build that does not exist here. Check that Root Directory is set, and that Output Directory in the project settings is not overridden.
 

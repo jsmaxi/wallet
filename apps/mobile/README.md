@@ -378,7 +378,7 @@ The repository has a small demo site for this in `demo/dapp`. It needs Node and 
 node demo/dapp/serve.mjs
 ```
 
-Open it on port 4180 with the wallet's address added once, as in `?wallet=WALLET_ADDRESS`. In the cloud environment, forward port 4180 and use the two forwarded addresses. The site and the wallet must be on different addresses.
+Open it on port 4180 with the wallet's address added once, as in `?wallet=WALLET_ADDRESS`. Under the Connect button the page says which wallet it opens. A copy of the page on a host has no guess of its own: without `?wallet=` it asks for the address in its field "Which wallet". In the cloud environment, forward port 4180 and use the two forwarded addresses. The site and the wallet must be on different addresses.
 
 These checks need a wallet with at least 1 JTEST. With the fee sponsor, see the note on fees under the list.
 
