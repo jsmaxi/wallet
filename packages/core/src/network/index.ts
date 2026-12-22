@@ -9,6 +9,14 @@ export type TokenInfo = {
   decimals: number;
   /** True for XLM, the network's own token. */
   native: boolean;
+  /**
+   * Set for a classic Stellar asset that is used through its contract: the account that issues it.
+   * A classic account (G…) can hold such an asset only after it has added it (a trustline).
+   * A smart wallet (C…) needs no such step.
+   */
+  issuer?: string;
+  /** Where test amounts of this token are handed out, when that is a site outside this app. */
+  faucetUrl?: string;
 };
 
 /**
@@ -70,6 +78,18 @@ export const TESTNET: NetworkConfig = {
       name: 'JAYX Test Token',
       decimals: 7,
       native: false,
+    },
+    // Circle's test USDC: the classic asset USDC of the issuer below, used through its asset contract.
+    // The issuer is the one Circle publishes for the Stellar testnet, and the contract address is the
+    // one the network derives from that asset. It has no value and is not backed by dollars.
+    {
+      contract: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
+      symbol: 'USDC',
+      name: 'Circle test USDC',
+      decimals: 7,
+      native: false,
+      issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
+      faucetUrl: 'https://faucet.circle.com/',
     },
   ],
 };

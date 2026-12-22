@@ -44,7 +44,7 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 Where things are: the first screen shows the balances. Everything you can do is in the **wallet panel**, the bar at the bottom of the screen with "WALLET" and the address on it. Press the bar to open it. It holds **Send**, **Receive**, **Paste** (a transaction), **Funds** (test funds), **Settings**, **About**, **Sign out** and **View on the explorer**. On a wide window the panel stands open at the right instead. Where a check below says to press one of these, open the panel first.
 
-1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM and 0.00 JTEST
+1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC
 2. **Reload the page.** The same wallet opens again without a prompt
 3. **Sign out, then Sign in.** One prompt, the same wallet
 4. **A browser that has never seen the wallet.** Sign out, clear the site's data in the browser or open the address in a second browser, then Sign in. One prompt, the same wallet
@@ -229,7 +229,7 @@ The fee sponsor needs no new version for these checks.
 
 83. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
 84. **The logo.** Signed out, the first screen shows the large logo above "Your wallet, opened by you alone". Every other screen shows the small logo at the top left and TESTNET at the top right
-85. **The browser tab.** The tab reads "JAYX Wallet" and shows the red chevron on a dark tile as its icon
+85. **The browser tab.** The tab reads "JAYX Wallet" and shows the two birds of the logo as its icon, with no tile behind them. On a dark tab they are the lighter red and blue, on a light tab the darker pair
 86. **Everything as before.** Sign in and walk through Send up to the review, Receive, Paste a transaction with an example, and Settings. Each reads as it did. On a narrow window nothing needs sideways scrolling
 87. **The keyboard.** Press the Tab key a few times. The control it reaches gets a blue ring. A button pressed with the mouse or a finger shows no ring
 88. **A text button is as wide as its words.** On the first step of Send, press the empty space to the right of "Paste from the clipboard", on the same line. Nothing happens
@@ -245,10 +245,10 @@ The first screen is now a calm page: the balances, a way to hide them, and a sho
 The fee sponsor needs no new version for these checks.
 
 91. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
-92. **Open and close.** On a narrow window press the bar at the bottom. The panel slides up and the page behind it dims. It lists both balances and the buttons Send, Receive, Paste and Funds. Press the bar again, or the dimmed page: it closes
+92. **Open and close.** On a narrow window press the bar at the bottom. The panel slides up and the page behind it dims. It lists the balances and the buttons Send, Receive, Paste and Funds. Press the bar again, or the dimmed page: it closes
 93. **Every action.** From the panel open Send, Receive, Paste, Funds and Settings in turn and come back from each. Each opens the screen it names, and the panel is closed again on return
 94. **A payment from the panel.** Open the panel, press Send and make a small payment as in checks 11 and 12. After **Done** the first screen shows the lower balance
-95. **Hide the balances.** Press the eye at the top right of the first screen. Resting the pointer on it shows its title, "Hide the balances". Both amounts become dots, on the page and on the bar, and the eye is crossed out. Reload the page: they are still hidden. Press the crossed-out eye, titled "Show the balances"
+95. **Hide the balances.** Press the eye at the top right of the first screen. Resting the pointer on it shows its title, "Hide the balances". All amounts become dots, on the page and on the bar, and the eye is crossed out. Reload the page: they are still hidden. Press the crossed-out eye, titled "Show the balances"
 96. **More detail.** Open the panel, press **Display settings** and choose **Full**. The buttons carry their full names, a line says when the balances were read, and a token with a spending limit shows what is left of it
 97. **Another edge.** Under **Dock to** choose Top, then Left, then Right. The panel moves to that edge each time and stays open. Close it: the page leaves room for the closed bar and nothing is covered. Reload the page: the panel is where you left it. Choose Bottom and Condensed again
 98. **A wide window.** Make the window wider than about 900 points and choose **Right**. The panel stands open beside the page, the page is not dimmed and stays in use
@@ -344,7 +344,29 @@ Good to know:
 - The list holds money that moved: received, sent, newly made, destroyed. A permission, a spending limit or a new key is not in it
 - What the list held last time is kept in this browser so that a later visit only reads what is new. It is public information and it is checked again before it is shown
 - Each font file sits in `apps/mobile/public/fonts/` next to its licence text. Signs such as ✓, ⚠ and the delete key's sign come from the device's own typeface
-- The page icon in the browser tab keeps its dark tile in both colour settings
+- The page icon in the browser tab follows the browser's own dark or light setting, not the choice made under **Colours**
+
+### USDC
+
+The wallet now lists a third token: Circle's test USDC on the Stellar test network. It is the classic asset USDC of the issuer Circle publishes for this network, used through its asset contract. It has no value and is not backed by dollars. The wallet can hold it, send it, show it in Activity and put a spending limit on it, the same as the other two tokens.
+
+The fee sponsor needs a new version for these checks: it has to know the USDC contract before it pays for a USDC payment.
+
+130. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 346 passed. The type check prints no error
+131. **Three balances.** The first screen, the wallet panel and the Funds screen each list XLM, JTEST and USDC. A new wallet shows 0.00 USDC
+132. **Where USDC comes from.** In the panel press **Funds**. There are buttons for test XLM and test JTEST, and under them a sentence about USDC with **Open the USDC faucet**. The button opens Circle's faucet in the browser. There is no "Get test USDC" button, because the app cannot hand it out
+133. **Get some.** At Circle's faucet choose USDC and the Stellar test network, and give this wallet's address from **Receive**. Come back and press the round arrow. The USDC balance shows what arrived and Activity has a line "Received" in USDC. This step has not been run yet, and whether the faucet takes a smart wallet's address (it starts with C) is not known. If it refuses the address, say what it answered
+134. **Send USDC to a smart wallet.** With USDC in the wallet, open Send, enter the address of another wallet made by this app, choose USDC and send a little. It is confirmed, and the review said the fee is free for you
+135. **An account that cannot hold it.** Send a little USDC to a classic account (it starts with G) that has never added USDC, for example GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF. The screen says "This account cannot receive this token yet" and that nothing was sent
+136. **About.** In About, the list of what the wallet relies on has a line "USDC token" that names Circle test USDC and the start and end of its issuer
+
+If a step fails, press **Details** in the message and say which step it was.
+
+Good to know:
+
+- A classic account has to add USDC before it can hold it. A smart wallet needs no such step, which is why this wallet can receive USDC at once
+- The contract address was not taken on trust: the network itself derives it from the asset USDC and its issuer, and the contract answers with that same asset when asked for its name
+- JTEST stays. It is the token anyone can get in one press, which a demo needs
 
 ## If the dev server page stays blank or will not load
 

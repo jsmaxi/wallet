@@ -1,7 +1,7 @@
 // The one file in the app that talks to the Stellar SDK directly.
 // Test network only: every address and passphrase comes from the engine's network settings.
 import {
-  Account, Address, BASE_FEE, Contract, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder,
+  Account, Address, Asset, BASE_FEE, Contract, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder,
   buildAuthorizationEntryPreimage, contract, hash, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { LEDGERS_PER_DAY, TESTNET } from '@jayx/core';
@@ -643,6 +643,20 @@ async function asksForMemo(address: string): Promise<boolean> {
     dataName: 'config.memo_required',
   }));
   const found = await rpcServer().getLedgerEntries(key);
+  return found.entries.length > 0;
+}
+
+/**
+ * Can this classic account (G…) hold the classic asset behind a token contract? It can when it has
+ * added the asset (a trustline), and the issuer can always. An account that does not exist cannot.
+ */
+export async function holdsAsset(address: string, code: string, issuer: string): Promise<boolean> {
+  if (address === issuer) return true;
+  const key = xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({
+    accountId: Keypair.fromPublicKey(address).xdrAccountId(),
+    asset: new Asset(code, issuer).toTrustLineXDRObject(),
+  }));
+  const found = await retryWhenBusy(() => rpcServer().getLedgerEntries(key));
   return found.entries.length > 0;
 }
 

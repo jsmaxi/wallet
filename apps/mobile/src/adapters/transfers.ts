@@ -3,7 +3,7 @@
 import { ACCOUNT_OPENING_UNITS } from '@jayx/core';
 import type { RecipientKind, TransferPort } from '@jayx/core';
 import type { ArmedSignature, PasskeySigner } from './kitAccount';
-import { buildTransfer, describeRecipient, retryWhenBusy, signedCall } from './stellar';
+import { buildTransfer, describeRecipient, holdsAsset, retryWhenBusy, signedCall } from './stellar';
 import type { BuiltTransfer } from './stellar';
 
 /**
@@ -31,6 +31,18 @@ export function createTransfers(signer: PasskeySigner): TransferPort {
             new Error(`The account does not exist and the amount is below the minimum that opens one: ${String(failure.message ?? '')}`),
             { name: 'AccountNotOpened' },
           );
+        }
+        // A classic asset reaches a classic account only if that account has added the asset.
+        // Asked only after a preview failed, and only then: the answer turns "would fail" into its reason.
+        const issuer = intent.token.issuer;
+        if (failure?.name === 'SimulationFailed' && issuer && intent.to.startsWith('G')) {
+          const holds = await holdsAsset(intent.to, intent.token.symbol, issuer).catch(() => true);
+          if (!holds) {
+            throw Object.assign(
+              new Error(`The recipient has not added ${intent.token.symbol} of ${issuer}: ${String(failure.message ?? '')}`),
+              { name: 'CannotReceiveToken' },
+            );
+          }
         }
         throw preview.reason;
       }

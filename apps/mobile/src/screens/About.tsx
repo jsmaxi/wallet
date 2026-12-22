@@ -2,7 +2,7 @@
 // the contracts the wallet relies on, and the disclaimers in full. Nothing is signed or sent here.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
-import { CORE_VERSION, TESTNET, explainError, explorerLink } from '@jayx/core';
+import { CORE_VERSION, TESTNET, explainError, explorerLink, truncateMiddle } from '@jayx/core';
 import type { ExplainedError } from '@jayx/core';
 import { APP_VERSION } from '../config';
 import { colors, fonts, sizes, space, weights } from '../theme';
@@ -25,7 +25,11 @@ const RELIED_ON: Relied[] = [
   { name: 'Spending limit', does: 'Holds and enforces the spending limits of wallet rules.', id: TESTNET.spendingLimitPolicy, contract: true },
   ...TESTNET.tokens.map((token) => ({
     name: `${token.symbol} token`,
-    does: token.native ? 'The network\'s own token, as a contract.' : `${token.name}: this project's own test token. Anyone can get it, and it has no value.`,
+    does: token.native
+      ? 'The network\'s own token, as a contract.'
+      : token.issuer
+        ? `${token.name}: the test asset ${token.symbol} of the issuer ${truncateMiddle(token.issuer, 4, 4)}, as a contract. It has no value and is not backed by dollars.`
+        : `${token.name}: this project's own test token. Anyone can get it, and it has no value.`,
     id: token.contract,
     contract: true,
   })),

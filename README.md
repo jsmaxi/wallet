@@ -35,3 +35,7 @@ For developers and contributors: see [DEVELOPMENT.md](DEVELOPMENT.md) for how to
 ## Licence
 
 Apache-2.0, see [LICENSE](LICENSE). Provided as is, without warranty.
+
+---
+
+<p align="center"><strong>A wallet for everyone. Even your pet.</strong></p>

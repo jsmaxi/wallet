@@ -17,6 +17,7 @@ export type ErrorKind =
   | 'own-address'         // the recipient is the wallet that is paying
   | 'not-enough-funds'    // the wallet holds less than the payment needs
   | 'account-not-opened'  // the recipient account does not exist and the amount is too small to open it
+  | 'cannot-receive'      // the recipient account has not added this asset, so it cannot hold it
   | 'over-limit'          // the wallet's contract refused a payment because of its spending limit
   | 'would-lock-wallet'   // a change to the wallet's rules that the app refuses to build
   | 'change-not-possible' // a change to the wallet's rules that makes no sense as things are
@@ -144,6 +145,11 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'Nothing was sent. A first payment of at least 1 XLM opens an account. Send 1 XLM or more, or check the address.',
     safeToRetry: false,
   },
+  'cannot-receive': {
+    title: 'This account cannot receive this token yet.',
+    action: 'Nothing was sent. A classic account (G…) has to exist and to have added the token (a trustline) before it can hold it. Ask the recipient to add it, or send to a smart wallet (C…), which needs no such step.',
+    safeToRetry: false,
+  },
   'over-limit': {
     title: 'The wallet\'s contract refused this payment: it is over the spending limit.',
     action: 'Nothing was sent. Send a smaller amount, wait until earlier payments no longer count, or change the limit in the wallet\'s settings.',
@@ -221,6 +227,7 @@ function classify(name: string, code: string, message: string): ErrorKind {
   if (name === 'OwnAddress') return 'own-address';
   if (name === 'NotEnoughFunds') return 'not-enough-funds';
   if (name === 'AccountNotOpened') return 'account-not-opened';
+  if (name === 'CannotReceiveToken') return 'cannot-receive';
   // The spending-limit policy's own refusal. Its number is checked before the general "would fail",
   // because it arrives inside a failed preview.
   if (name === 'OverLimit' || /SpendingLimitExceeded|Error\(Contract, #3221\)/.test(message)) return 'over-limit';

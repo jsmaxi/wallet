@@ -92,7 +92,7 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 - **Links are a plainer blue than the button** (2026-12-22): the first Ultramarine tints read as violet in running text. The filled button keeps Ultramarine
 - No red words on a notice's ground in the light scheme: red there is 4.2 : 1. Red words stand on the page or on a card (5.0 and 4.5)
 - The logo has a drawing for each ground. The app shows the on-dark one in the dark scheme and the plain one in the light scheme
-- The page icon keeps its Ink tile in both schemes. Ink `#0B1426` and Mist `#F3F5F9` remain brand colours for the logo, the icons and print. They are not grounds in the app any more
+- The page icon has no tile since 2026-12-22: it is the small symbol on no ground (`brand/jayx-favicon-clear.svg`), carrying both pairs of colours and choosing by the browser's own dark or light setting. `jayx-favicon.svg`, the cardinal on an Ink tile, stays in the folder. Ink `#0B1426` and Mist `#F3F5F9` remain brand colours for the logo, the icons and print. They are not grounds in the app any more
 - How it switches: in the browser every colour is a named style value (`--jx-…`) and the scheme is an attribute on the page, so a change needs no screen to be drawn again. A native build would get the dark values
 
 ## Type
@@ -115,6 +115,7 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 | `jayx-wordmark.svg` | Name alone; takes the text colour |
 | `jayx-app-icon.svg` | App icon (two birds on Ink) |
 | `jayx-favicon.svg` | Favicon / tiny icon (one cardinal on Ink) |
+| `jayx-favicon-clear.svg` | The page icon the app uses: the small symbol on no ground, with colours for a dark and for a light tab |
 | `preview.html` | Working sheet from drawing v1 at several sizes, on light and dark, plus lockups, wordmark, icons and mono. Self-contained; opens in any browser; not used by the app |
 
 ## Usage rules

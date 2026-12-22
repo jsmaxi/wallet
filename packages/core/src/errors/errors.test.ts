@@ -92,6 +92,7 @@ test('named failures from the payment path are told apart', () => {
   assert.equal(kind('OwnAddress'), 'own-address');
   assert.equal(kind('NotEnoughFunds'), 'not-enough-funds');
   assert.equal(kind('AccountNotOpened'), 'account-not-opened');
+  assert.equal(kind('CannotReceiveToken'), 'cannot-receive');
   assert.equal(kind('SimulationFailed'), 'would-fail');
   assert.equal(kind('TransactionFailed'), 'failed-on-network');
   assert.equal(kind('OutcomeUnknown'), 'not-confirmed');
@@ -101,7 +102,7 @@ test('only an unconfirmed transaction is described as possibly still going throu
   const unconfirmed = explainError(Object.assign(new Error('x'), { name: 'OutcomeUnknown' }));
   assert.equal(unconfirmed.safeToRetry, false);
   assert.match(unconfirmed.action, /may still go through/);
-  for (const name of ['OwnAddress', 'NotEnoughFunds', 'AccountNotOpened', 'SimulationFailed']) {
+  for (const name of ['OwnAddress', 'NotEnoughFunds', 'AccountNotOpened', 'CannotReceiveToken', 'SimulationFailed']) {
     assert.match(explainError(Object.assign(new Error('x'), { name })).action, /Nothing was sent/);
   }
   assert.match(explainError(Object.assign(new Error('x'), { name: 'TransactionFailed' })).action, /Nothing was moved/);

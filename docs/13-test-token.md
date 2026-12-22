@@ -216,6 +216,22 @@ Taken as defaults unless told otherwise: 7 decimals, 1,000 tokens per claim, Rus
 - Minting then needs the issuer's signature, so it is design A with the issuer key as the secret
 - Useful also as a stand-in while the Rust contract is not deployed yet
 
+## A third token: Circle's test USDC (added 2026-12-22)
+
+- Asked for with the contract address `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` and Circle's page for USDC on Stellar
+- Checked before it went into the token list:
+  - Circle publishes the test network asset as `USDC-GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` ([Circle, USDC on Stellar](https://www.circle.com/multi-chain-usdc/stellar), [USDC contract addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses)). Neither page gives a contract address
+  - The network derives exactly the address above from that asset (`stellar contract id asset --asset USDC:GBBD…FLA5`), and the contract answers `name` with `USDC:GBBD…FLA5`, `symbol` with `USDC`, `decimals` with 7
+- It is a classic asset used through its built-in asset contract, the form described under "Fallback" above. Same calls as the other two tokens (`balance`, `transfer`, `approve`), so the engine needed no new path
+- What is different from JTEST:
+  - **A classic account (G…) must have added the asset (a trustline) to hold it.** A payment to one that has not fails in the preview. The app then looks the trustline up and says "This account cannot receive this token yet" (`CannotReceiveToken`, kind `cannot-receive`) in place of the general "would fail". A smart wallet (C…) needs no trustline
+  - **The app cannot hand it out.** Circle's faucet does: 20 USDC per request, one request every 2 hours, behind a robot check ([faucet](https://faucet.circle.com/), read 2026-12-22, lists "Stellar Testnet"). The Funds screen links to it. Token field `faucetUrl`
+  - Token field `issuer` marks such an asset
+- Sponsor: the USDC contract is on the list of tokens it pays transfers and permissions for. Claims stay JTEST only. The hosted sponsor needs a new deployment
+- Tried in the test page on the test network: balance reads 0, the trustline look-up answers false for an account that never added USDC and true for the issuer, the three screens list three tokens, About names the asset
+- **Not tried, because the wallet holds no USDC:** receiving from the faucet, a real USDC payment, a USDC spending limit, the "cannot receive" message from end to end. **Whether Circle's faucet accepts a smart wallet's address (C…) is (unverified)**: its page says nothing about address forms
+- Checks 130 to 136 in `apps/mobile/README.md`
+
 ## Seen on the way
 
 - Library 0.7.3 (2026-10-20) was a security release for the account contracts: a delegated signer could approve without a signature in some arrangements. 0.8.0 carries the fix. The wallet creates accounts with one passkey signer and no delegated signer ([advisory](https://github.com/OpenZeppelin/stellar-contracts/security/advisories/GHSA-jpg9-m7w4-c7wc)) **(that the pinned account code hash is the fixed build is taken from the kit's configuration, not checked by us)**

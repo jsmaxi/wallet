@@ -1,9 +1,11 @@
-// Test funds: asks the public faucet and the project's test token for funds that have no value.
+// Test funds: asks the public faucet and the project's test token for funds that have no value,
+// and points to the faucet of a token that is handed out elsewhere.
 // The card is also the first thing an empty wallet shows on its first screen.
 import { TESTNET, formatUnits, nativeToken } from '@jayx/core';
 import type { Balances, BalancesState, TokenInfo, Wallet } from '@jayx/core';
 import { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM } from '../wallet';
 import { useBalances } from '../useBalances';
+import { Linking, View } from 'react-native';
 import { Button, Card, ErrorNotice, Heading, Hint, Notice, Progress, Row, Screen, Title } from '../ui';
 import { useBackLock } from '../back';
 
@@ -16,7 +18,10 @@ const perRequest = (token: TokenInfo): string => formatUnits(BigInt(token.native
 export function TestFundsCard({ balances, funds, empty }: { balances: Balances | null; funds: BalancesState; empty: boolean }) {
   const fundingBusy = funds.funding !== 'idle';
   const fundingToken = TESTNET.tokens.find((token) => token.contract === funds.fundingToken) ?? null;
-  const testTokens = TESTNET.tokens.filter((token) => !token.native);
+  // The app can ask for XLM and for the project's own token. Any other token comes from its own faucet.
+  const asked = TESTNET.tokens.filter((token) => !token.faucetUrl);
+  const testTokens = asked.filter((token) => !token.native);
+  const elsewhere = TESTNET.tokens.filter((token) => token.faucetUrl);
 
   return (
     <Card>
@@ -31,7 +36,7 @@ export function TestFundsCard({ balances, funds, empty }: { balances: Balances |
           {formatUnits(funds.arrived.units, funds.arrived.decimals)} {funds.arrived.symbol} arrived.
         </Notice>
       ) : null}
-      {TESTNET.tokens.map((token, index) => (
+      {asked.map((token, index) => (
         <Button
           key={token.contract} label={`Get test ${token.symbol}`} kind={empty && index === 0 ? 'primary' : 'secondary'}
           disabled={fundingBusy || funds.status !== 'ready'} busy={fundingBusy && funds.fundingToken === token.contract}
@@ -46,6 +51,14 @@ export function TestFundsCard({ balances, funds, empty }: { balances: Balances |
         </Progress>
       ) : null}
       {funds.funding === 'confirming' ? <Progress>The request went through. Reading the new balance.</Progress> : null}
+      {elsewhere.map((token) => (
+        <View key={token.contract}>
+          <Hint>
+            {token.symbol} ({token.name}) is handed out by its issuer's own faucet, not by this app. Choose the Stellar test network there and give this wallet's address, which Receive shows.
+          </Hint>
+          <Button label={`Open the ${token.symbol} faucet`} kind="quiet" onPress={() => void Linking.openURL(token.faucetUrl ?? '')} />
+        </View>
+      ))}
     </Card>
   );
 }

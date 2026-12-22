@@ -40,6 +40,8 @@ const rules: RulesPort = { list: readRules, limit: readLimit };
 // `claim`, and whoever pays the network fees submits that call.
 const faucet: FaucetPort = {
   fund: async (address, token) => {
+    // A token that is handed out by a site outside this app has no request the app could make.
+    if (token.faucetUrl) throw new Error(`Test ${token.symbol} is handed out at ${token.faucetUrl}, not by this app.`);
     if (token.native) await sendTestFunds(address);
     else await feePayer.submit(claimCall(token.contract, address));
   },

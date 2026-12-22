@@ -3,7 +3,8 @@
 // One layout for all four edges: only the direction changes.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { FAVICON, drawingUri } from './brand';
+import { useScheme } from './appearance';
+import { SYMBOL_ON_DARK, SYMBOL_ON_LIGHT, drawingUri } from './brand';
 import { WIDE_WINDOW } from './prefs';
 import type { Density, DockEdge, ThemeChoice } from './prefs';
 import { TARGET, colors, figures, fonts, motion, radius, safe, sizes, space, weights } from './theme';
@@ -51,7 +52,8 @@ const DENSITIES: { value: Density; label: string; note: string }[] = [
   { value: 'condensed', label: 'Condensed', note: 'Balances and actions' },
   { value: 'full', label: 'Full', note: 'With limits and details' },
 ];
-const railIcon = drawingUri(FAVICON);
+// The symbol on the closed side rail, in the colours for the scheme in use.
+const railIcon = { dark: drawingUri(SYMBOL_ON_DARK), light: drawingUri(SYMBOL_ON_LIGHT) };
 
 export function WalletSheet(props: {
   open: boolean; onOpenChange: (open: boolean) => void;
@@ -105,6 +107,7 @@ export function WalletSheet(props: {
   }, [open]);
 
   const toggle = () => props.onOpenChange(!open);
+  const scheme = useScheme();
   const first = tokens && tokens.length > 0 ? tokens[0] : null;
   const toggleLabel = open ? 'Close the wallet panel' : 'Open the wallet panel';
 
@@ -127,7 +130,7 @@ export function WalletSheet(props: {
     </Pressable>
   ) : (
     <Pressable accessibilityRole="button" accessibilityLabel={toggleLabel} aria-expanded={open} onPress={toggle} style={styles.rail}>
-      <Image source={{ uri: railIcon }} accessibilityLabel="" resizeMode="contain" style={styles.railIcon} />
+      <Image source={{ uri: railIcon[scheme] }} accessibilityLabel="" resizeMode="contain" style={styles.railIcon} />
       <View style={styles.gripUpright} />
       <View style={styles.railIcon} />
     </Pressable>
