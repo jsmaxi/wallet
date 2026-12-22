@@ -1,6 +1,7 @@
 /* A plain look of its own, on purpose not the wallet's: this page is another site. */
+/* Light is the start. `theme.js` sets data-theme on the page before it is drawn. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --ground: #f6f1e7;
   --card: #fffdf8;
   --text: #1d1a14;
@@ -8,60 +9,97 @@
   --line: #d9cfbd;
   --main: #1f5c3d;
   --main-text: #ffffff;
+  /* Two type styles from fonts every device already has. Nothing is downloaded. */
+  --type: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, 'Roboto Mono', 'Liberation Mono', monospace;
+  --book: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'Noto Serif', Georgia, serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #15130f;
-    --card: #1f1c16;
-    --text: #f3ede0;
-    --soft: #b5ab99;
-    --line: #3a352a;
-    --main: #7bd3a3;
-    --main-text: #0d1a13;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #15130f;
+  --card: #1f1c16;
+  --text: #f3ede0;
+  --soft: #b5ab99;
+  --line: #3a352a;
+  --main: #7bd3a3;
+  --main-text: #0d1a13;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: var(--ground);
   color: var(--text);
-  font: 17px/1.5 Georgia, 'Times New Roman', serif;
+  font: 17px/1.55 var(--book);
 }
-main { max-width: 34rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-h1 { font-size: 1.9rem; line-height: 1.2; margin: 0.25rem 0 0.75rem; }
-h2 { font-size: 1.15rem; margin: 0 0 0.25rem; }
+main { max-width: 34rem; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+h1 { font: 700 1.6rem/1.2 var(--type); letter-spacing: -0.03em; margin: 0.25rem 0 0.75rem; }
+h2 { font: 700 1rem/1.3 var(--type); margin: 0 0 0.4rem; }
 p { margin: 0 0 0.75rem; }
-.tag { font: 700 0.75rem/1 system-ui, sans-serif; letter-spacing: 0.08em; color: var(--soft); margin: 0; }
+
+/* The top line: what this is, which network, and the light or dark button. */
+.top { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; }
+.brand { font: 700 0.85rem/1.2 var(--type); letter-spacing: 0.08em; margin: 0; }
+.badge {
+  font: 700 0.7rem/1 var(--type);
+  letter-spacing: 0.08em;
+  color: var(--main-text);
+  background: var(--main);
+  border-radius: 999px;
+  padding: 0.35rem 0.65rem;
+  white-space: nowrap;
+}
+button.icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  flex: none;
+}
+:root[data-theme="dark"] .to-dark, :root[data-theme="light"] .to-light { display: none; }
+
+.label { font: 700 0.75rem/1 var(--type); letter-spacing: 0.08em; color: var(--soft); margin: 0.25rem 0 0.35rem; }
 .hint { color: var(--soft); font-size: 0.9rem; }
-section { background: var(--card); border: 1px solid var(--line); border-radius: 0.75rem; padding: 1rem 1.1rem; margin: 1rem 0; }
+#where { margin-top: 0.75rem; }
+.notice {
+  background: var(--ground);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.95rem;
+}
+section { background: var(--card); border-radius: 0.75rem; padding: 1rem 1.1rem; margin: 1rem 0; }
+section > :last-child, section > div > :last-child { margin-bottom: 0; }
 button {
   display: block;
   width: 100%;
   min-height: 3rem;
   margin: 0.5rem 0;
   padding: 0.5rem 1rem;
-  font: 600 1rem/1.2 system-ui, sans-serif;
+  font: 600 0.95rem/1.2 var(--type);
   color: var(--text);
   background: transparent;
   border: 1.5px solid var(--text);
   border-radius: 0.6rem;
+  text-wrap: balance;
   cursor: pointer;
 }
 button.main { background: var(--main); border-color: var(--main); color: var(--main-text); }
 button:disabled { opacity: 0.45; cursor: default; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
-label { display: block; font: 600 0.85rem/1.2 system-ui, sans-serif; margin-bottom: 0.25rem; }
+label { display: block; font: 600 0.85rem/1.2 var(--type); margin-bottom: 0.25rem; }
 input {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.4rem 0.6rem;
-  font: 0.95rem/1.2 ui-monospace, Consolas, monospace;
+  font: 0.95rem/1.2 var(--type);
   color: var(--text);
   background: var(--ground);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
 }
-.result { font: 0.95rem/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.result { font: 0.95rem/1.4 var(--type); overflow-wrap: anywhere; }
 ol { margin: 0; padding-left: 1.25rem; }
 li { margin-bottom: 0.5rem; overflow-wrap: anywhere; }
 li.good { color: var(--main); }

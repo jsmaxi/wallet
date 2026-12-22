@@ -6,7 +6,8 @@ It runs on the Stellar test network only. Nothing on it has value. Not audited. 
 
 ## What it does
 
-- **Connect a wallet.** The wallet opens in a window of its own and asks whether this site may know the wallet's address
+- **Connect a wallet.** The wallet opens in a window of its own and asks whether this site may know the wallet's address. If the person refuses or closes the window, the page says it is not connected and that it learned nothing
+- **Stay connected, and disconnect.** The page keeps the shared address in the browser, so a reload does not ask again. **Disconnect** makes the page forget it. The wallet keeps nothing about the site either way, and asks the person about every request
 - **Ask for 1 JTEST, for a day.** A permission for "this site's account" to take 1 of the test token. The wallet shows a caution and lets it through after a tick and the device prompt
 - **Ask for everything, for a day.** The same permission without an upper bound. The wallet stops it
 - **Ask to add a key to the wallet.** A change to the wallet itself. The wallet stops it
@@ -22,10 +23,13 @@ The methods follow the web wallet interface of the Stellar ecosystem (SEP-43) wi
 The files:
 
 - `index.html`, `page.css`, `page.js`: the page
+- `theme.js`: sets light or dark before the page is drawn. The button at the top switches it, and the choice is kept in the browser
 - `wallet-client.js`: opens the wallet's window and passes the messages
 - `encode.js`: writes one contract call in the network's binary format by hand, so the page needs no library
 - `serve.mjs`: serves these files on your computer
 - `vercel.json`: settings for the host, see "Put it on a host"
+
+The page keeps three things in the browser's storage for its own address: where the wallet is, the address a wallet shared, and light or dark. All three are public. A remembered address is only used with the wallet that shared it.
 
 The page loads nothing from other sites. It asks the test network one question, the number of the latest ledger, to set the end date of a permission.
 

@@ -12,56 +12,46 @@ const NOBODY = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 const LEDGERS_PER_DAY = 17_280;
 const ONE_TOKEN = 10_000_000n; // the token counts in ten-millionths
 
-const SAVED = 'demo-site/wallet-address';
+// What this page keeps in the browser. All of it is public, and all of it is this page's own.
+const SAVED = 'demo-site/wallet-address'; // where the wallet is
+const CONNECTED = 'demo-site/connected'; // the address a wallet shared, and which wallet shared it
+const THEME = 'demo-site/theme'; // light or dark, once chosen with the button
 // Where the wallet's dev server runs. Only a page that itself runs on this computer may guess it.
 const LOCAL_GUESS = 'http://localhost:8081';
 const HERE_IS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
 const $ = (id) => document.getElementById(id);
 const short = (text) => `${text.slice(0, 6)}…${text.slice(-6)}`;
+const keep = (name, text) => { try { localStorage.setItem(name, text); } catch { /* for this visit only */ } };
+const kept = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
+const forget = (name) => { try { localStorage.removeItem(name); } catch { /* nothing was kept */ } };
 
-// --- Which wallet. A `?wallet=` in this page's address sets it once. ---
-function walletAddress() {
-  const given = new URL(location.href).searchParams.get('wallet');
-  if (given) {
-    try { localStorage.setItem(SAVED, given); } catch { /* used for this visit only */ }
-    return given;
-  }
-  let saved = null;
-  try { saved = localStorage.getItem(SAVED); } catch { /* nothing saved */ }
-  return saved || (HERE_IS_LOCAL ? LOCAL_GUESS : null);
+// --- What the page knows right now. ---
+let client = null; // talks to the wallet, once its address is known
+let walletOrigin = null; // the wallet's own address, without a path
+let connected = null; // the address the wallet shared
+let waiting = false; // a wallet window is open and has not answered
+let latestLedger = null;
+
+// --- Light or dark. `theme.js` chose one before the page was drawn. ---
+const root = document.documentElement;
+function showTheme() {
+  const label = root.dataset.theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme';
+  $('theme').setAttribute('aria-label', label);
+  $('theme').title = label;
 }
-let client = null;
-function useWallet(address) {
-  if (!address) {
-    client = null;
-    $('where').textContent = 'This page does not know where the wallet is yet. Enter its address under "Which wallet" below.';
-    return false;
-  }
-  try {
-    client = createWalletClient(address);
-    $('wallet').value = address;
-    // Said in the open, so that a link which points this page at another wallet does not go unnoticed.
-    $('where').textContent = `The wallet this page opens: ${new URL(address).origin}`;
-    return true;
-  } catch {
-    client = null;
-    $('saved').textContent = 'That is not an address this page can open. It starts with https://';
-    $('where').textContent = 'This page does not know where the wallet is. Enter its address under "Which wallet" below.';
-    return false;
-  }
-}
-function askForWallet() {
-  note('This page does not know where the wallet is. Enter its address under "Which wallet".');
-  $('wallet').focus();
-}
-useWallet(walletAddress());
-$('save').addEventListener('click', () => {
-  const address = $('wallet').value.trim();
-  if (!useWallet(address)) return;
-  try { localStorage.setItem(SAVED, address); } catch { /* used for this visit only */ }
-  $('saved').textContent = 'Saved.';
+$('theme').addEventListener('click', () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  keep(THEME, root.dataset.theme);
+  showTheme();
 });
+// Until the button is used, the page follows the device.
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
+  if (kept(THEME)) return;
+  root.dataset.theme = event.matches ? 'dark' : 'light';
+  showTheme();
+});
+showTheme();
 
 // --- What happened. ---
 function note(text, { good = false, link = null } = {}) {
@@ -79,6 +69,11 @@ function note(text, { good = false, link = null } = {}) {
   }
   $('log').prepend(line);
 }
+/** A line next to the buttons that were pressed. An empty text takes it away. */
+function tell(id, text) {
+  $(id).textContent = text;
+  $(id).hidden = text === '';
+}
 function explain(error) {
   if (error && error.code === CODES.refused) return 'The wallet said no. It does not tell a site why.';
   if (error && error.code === CODES.unsupported) return `The wallet does not do this: ${error.message}`;
@@ -86,9 +81,97 @@ function explain(error) {
   return error && error.message ? error.message : 'Something went wrong.';
 }
 
+// --- What is on the page: one of two faces of "Connect", and which buttons can be pressed. ---
+function show() {
+  $('not-connected').hidden = connected !== null;
+  $('is-connected').hidden = connected === null;
+  $('connected').textContent = connected ?? '';
+  $('connect').disabled = waiting;
+  $('connect').textContent = waiting ? 'Waiting for the wallet…' : 'Connect a wallet';
+  $('disconnect').disabled = waiting;
+  for (const id of ['small', 'everything', 'key']) $(id).disabled = connected === null || waiting;
+}
+const WINDOW_IS_OPEN = 'The wallet is open in a window of its own. Answer there, or close that window.';
+
+// --- Which wallet. A `?wallet=` in this page's address sets it once. ---
+function walletAddress() {
+  const given = new URL(location.href).searchParams.get('wallet');
+  if (given) {
+    keep(SAVED, given);
+    return given;
+  }
+  return kept(SAVED) || (HERE_IS_LOCAL ? LOCAL_GUESS : null);
+}
+function useWallet(address) {
+  if (!address) {
+    client = null;
+    walletOrigin = null;
+    $('where').textContent = 'This page does not know where the wallet is yet. Enter its address under "Which wallet" below.';
+    return false;
+  }
+  try {
+    client = createWalletClient(address);
+    walletOrigin = new URL(address).origin;
+    $('wallet').value = address;
+    // Said in the open, so that a link which points this page at another wallet does not go unnoticed.
+    $('where').textContent = `The wallet this page opens: ${walletOrigin}`;
+    return true;
+  } catch {
+    client = null;
+    walletOrigin = null;
+    $('saved').textContent = 'That is not an address this page can open. It starts with https://';
+    $('where').textContent = 'This page does not know where the wallet is. Enter its address under "Which wallet" below.';
+    return false;
+  }
+}
+function askForWallet() {
+  tell('connect-note', 'This page does not know where the wallet is. Enter its address under "Which wallet".');
+  $('wallet').focus();
+}
+
+// --- The connected wallet, kept over a reload. Only the address, which is public, and the wallet
+// --- it came from. The wallet keeps nothing about this page and asks the person every time. ---
+function remembered() {
+  try {
+    const saved = JSON.parse(kept(CONNECTED) ?? 'null');
+    if (!saved || typeof saved.address !== 'string' || saved.wallet !== walletOrigin) return null;
+    readAddress(saved.address); // throws when it is not an address
+    return saved.address;
+  } catch {
+    return null;
+  }
+}
+function disconnect(why) {
+  connected = null;
+  forget(CONNECTED);
+  tell('ask-note', '');
+  show();
+  note(why);
+}
+
+useWallet(walletAddress());
+connected = remembered();
+if (connected === null) forget(CONNECTED);
+show();
+
+$('save').addEventListener('click', () => {
+  if (waiting) {
+    $('saved').textContent = WINDOW_IS_OPEN;
+    return;
+  }
+  const address = $('wallet').value.trim();
+  if (!useWallet(address)) {
+    if (connected !== null) disconnect('This page no longer knows where the wallet is, so it forgot the connected wallet.');
+    return;
+  }
+  keep(SAVED, address);
+  $('saved').textContent = 'Saved.';
+  // An address shared by one wallet says nothing about another.
+  if (connected !== null && remembered() === null) disconnect('The wallet address changed, so this page forgot the connected wallet. Connect again.');
+});
+
 // --- The latest ledger, read ahead of time. A press must open the wallet at once, with no
 // --- waiting in between, or the browser blocks the window. ---
-let latestLedger = null;
 async function readLedger() {
   try {
     const answer = await fetch(RPC, {
@@ -104,36 +187,73 @@ void readLedger();
 setInterval(readLedger, 60_000);
 
 // --- 1. Connect. ---
-let connected = null;
 $('connect').addEventListener('click', async () => {
+  if (waiting) return;
   if (!client) return askForWallet();
+  const asked = walletOrigin;
+  waiting = true;
+  tell('connect-note', WINDOW_IS_OPEN);
+  show();
   try {
-    const { address } = await client.getAddress();
+    const { address } = await client.getAddress(); // opens the wallet, straight from this press
     readAddress(address); // throws when the wallet answered with something else
     connected = address;
-    $('connected').hidden = false;
-    $('connected').textContent = `Connected: ${address}`;
-    for (const id of ['small', 'everything', 'key']) $(id).disabled = false;
+    keep(CONNECTED, JSON.stringify({ address, wallet: asked }));
+    tell('connect-note', '');
     note(`The wallet shared its address: ${short(address)}.`, { good: true });
   } catch (error) {
-    note(`Connect: ${explain(error)}`);
+    if (error && error.code === CODES.refused) {
+      tell('connect-note', 'Not connected. The wallet did not share its address: you refused there, or the window was closed. This page learned nothing. You can connect again at any time.');
+      note('Connect: the wallet did not share its address.');
+    } else if (error && typeof error.code === 'number') {
+      tell('connect-note', `Not connected. ${explain(error)}`);
+      note(`Connect: ${explain(error)}`);
+    } else {
+      tell('connect-note', 'Not connected. The wallet answered with something that is not an address.');
+      note('Connect: the wallet answered with something that is not an address.');
+    }
+  } finally {
+    waiting = false;
+    show();
+    // The button that was pressed may be gone now. Keep the keyboard on something that is there.
+    (connected !== null ? $('disconnect') : $('connect')).focus();
   }
+});
+$('disconnect').addEventListener('click', () => {
+  if (waiting) return;
+  disconnect('Disconnected. This page forgot the wallet\'s address. Permissions that were already given stay on the network until they run out.');
+  tell('connect-note', '');
+  $('connect').focus();
 });
 
 // --- 2. Ask for something. ---
 async function send(what, operation) {
+  waiting = true;
+  tell('ask-note', WINDOW_IS_OPEN);
+  show();
+  let said = '';
   try {
     const { requestId } = await client.submitOperations([operation], { networkPassphrase: 'Test SDF Network ; September 2015', address: connected });
     const outcome = await client.getOperationsStatus(requestId);
     if (outcome.status === 'success') {
-      note(`${what}: the wallet approved it and it is on the network.`, { good: true, link: { href: `${EXPLORER}/tx/${outcome.txHash}`, text: 'View the transaction' } });
+      said = `${what}: the wallet approved it and it is on the network.`;
+      note(said, { good: true, link: { href: `${EXPLORER}/tx/${outcome.txHash}`, text: 'View the transaction' } });
     } else if (outcome.status === 'pending') {
-      note(`${what}: the wallet sent it, and the network has not confirmed it yet.`);
+      said = `${what}: the wallet sent it, and the network has not confirmed it yet.`;
+      note(said);
     } else {
-      note(`${what}: the wallet sent it and the network turned it down.`);
+      said = `${what}: the wallet sent it and the network turned it down.`;
+      note(said);
     }
   } catch (error) {
-    note(`${what}: ${explain(error)}`);
+    said = `${what}: ${explain(error)}`;
+    note(said);
+    // A wallet says no to a request that names another account, and does not say that this is why.
+    if (error && error.code === CODES.refused) said += ' If you use another wallet now, disconnect and connect again.';
+  } finally {
+    waiting = false;
+    tell('ask-note', said);
+    show();
   }
 }
 
@@ -144,9 +264,10 @@ function permission(amount) {
   ]);
 }
 const ready = () => {
-  if (connected && client && latestLedger !== null) return true;
+  if (waiting) return false;
+  if (connected !== null && client && latestLedger !== null) return true;
   if (!client) { askForWallet(); return false; }
-  note(latestLedger === null ? 'Still reading the test network. Try again in a moment.' : 'Connect a wallet first.');
+  tell('ask-note', latestLedger === null ? 'Still reading the test network. Try again in a moment.' : 'Connect a wallet first.');
   return false;
 };
 

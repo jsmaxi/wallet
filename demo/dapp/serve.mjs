@@ -3,7 +3,7 @@
 //   node demo/dapp/serve.mjs          → http://localhost:4180
 //   node demo/dapp/serve.mjs 4190     → another port
 //
-// It answers GET for the five files of the page, by name. Nothing else is readable through it.
+// It answers GET for the six files of the page, by name. Nothing else is readable through it.
 // The page holds no secret and signs nothing: everything that matters happens in the wallet.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -20,6 +20,7 @@ const FILES = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/page.css': ['page.css', 'text/css; charset=utf-8'],
   '/page.js': ['page.js', 'text/javascript; charset=utf-8'],
+  '/theme.js': ['theme.js', 'text/javascript; charset=utf-8'],
   '/encode.js': ['encode.js', 'text/javascript; charset=utf-8'],
   '/wallet-client.js': ['wallet-client.js', 'text/javascript; charset=utf-8'],
 };
