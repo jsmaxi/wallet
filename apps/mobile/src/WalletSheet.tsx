@@ -8,13 +8,16 @@ import { SYMBOL_ON_DARK, SYMBOL_ON_LIGHT, drawingUri } from './brand';
 import { WIDE_WINDOW } from './prefs';
 import type { Density, DockEdge, ThemeChoice } from './prefs';
 import { TARGET, colors, figures, fonts, motion, radius, safe, sizes, space, weights } from './theme';
-import { Choice, Hint, TextButton } from './ui';
+import { Icon } from './icons';
+import type { IconName } from './icons';
+import { Choice, Hint } from './ui';
 
 /** One token as the sheet shows it. `limitLeft` is what is left of its spending limit, if it has one. */
 export type SheetToken = { symbol: string; amount: string; limitLeft: string | null };
 /** `short` is the label where space is tight. The full label is always what a screen reader hears. */
 export type SheetAction = { label: string; short?: string; onPress: () => void; primary?: boolean; disabled?: boolean };
-export type SheetLink = { label: string; onPress: () => void; disabled?: boolean };
+/** One line of the list under the actions: a sign and what it opens or does. */
+export type SheetLink = { label: string; icon: IconName; onPress: () => void; disabled?: boolean };
 
 /** The closed sheet at the bottom or top: how much of that edge it covers. Screens keep clear of it. */
 export const SHEET_BAR = 64;
@@ -174,12 +177,12 @@ export function WalletSheet(props: {
       </View>
 
       <View style={styles.links}>
-        {props.links.map((link) => <TextButton key={link.label} label={link.label} disabled={link.disabled} onPress={link.onPress} />)}
-        {props.onExplorer ? <TextButton label="View on the explorer" onPress={props.onExplorer} /> : null}
+        {props.links.map((link) => <SheetRow key={link.label} icon={link.icon} label={link.label} disabled={link.disabled} onPress={link.onPress} />)}
+        {props.onExplorer ? <SheetRow icon="external" label="View on the explorer" onPress={props.onExplorer} /> : null}
       </View>
 
       <View style={styles.tune}>
-        <TextButton label={tuning ? 'Hide the display settings' : 'Display settings'} onPress={() => setTuning(!tuning)} />
+        <SheetRow icon="sliders" label={tuning ? 'Hide the display settings' : 'Display settings'} expanded={tuning} onPress={() => setTuning(!tuning)} />
         {tuning ? (
           <>
             <Choice label="Colours" value={props.theme} onChange={props.onTheme} options={THEMES} />
@@ -228,6 +231,23 @@ export function WalletSheet(props: {
         </View>
       </View>
     </View>
+  );
+}
+
+/** One line of the panel's list: a sign, then the words. The whole line is the button. */
+function SheetRow({ icon, label, onPress, disabled = false, expanded }: {
+  icon: IconName; label: string; onPress: () => void; disabled?: boolean;
+  /** For a line that opens something right under it: whether that is open now. */
+  expanded?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityState={{ disabled }} aria-expanded={expanded} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.rowDown, disabled && styles.off]}
+    >
+      <Icon name={icon} size={20} tone="link" />
+      <Text style={styles.rowText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -321,6 +341,11 @@ const styles = StyleSheet.create({
   actionTextSmall: { fontSize: sizes.label },
   off: { opacity: 0.5 },
 
-  links: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.xs },
+  // One under the other, each as wide as the panel. A line reaches a little past the text on both sides
+  // so that its pressed ground has room around the sign.
+  links: { marginTop: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET, paddingHorizontal: space.s, marginHorizontal: -space.s, borderRadius: radius.m },
+  rowDown: { backgroundColor: colors.raised },
+  rowText: { ...text, flexShrink: 1, color: colors.text, fontSize: sizes.body, fontWeight: weights.strong, marginLeft: space.m },
   tune: { borderTopWidth: 1, borderTopColor: colors.line, marginTop: space.xs },
 });

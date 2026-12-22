@@ -98,9 +98,9 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
           <Card>
             <Heading>Recovered</Heading>
             <Notice onDismiss={() => { forgetRecoveredHere(wallet.address); setRecovered(false); }}>
-              This wallet now has a new passkey on this device. The passkey it had before can still use the wallet. If that passkey is lost or no longer yours, remove it in Settings. Put the recovery code back where you keep it: it still works.
+              This wallet now has a new passkey on this device. The passkey it had before can still use the wallet. If that passkey is lost or no longer yours, remove it in Security. Put the recovery code back where you keep it: it still works.
             </Notice>
-            <Button label="Open Settings" onPress={onSettings} />
+            <Button label="Open Security" onPress={onSettings} />
           </Card>
         ) : null}
         {funds.error ? <ErrorNotice error={funds.error} /> : null}
@@ -145,7 +145,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
                 <Hint>Read from the wallet's own rules on the network.</Hint>
               </>
             ) : keys.error ?? limits.error ? (
-              <Hint>The wallet's rules could not be read just now. Settings shows them and can read them again.</Hint>
+              <Hint>The wallet's rules could not be read just now. Security shows them and can read them again.</Hint>
             ) : (
               <Hint>Reading the wallet's rules from the network.</Hint>
             )}
@@ -175,9 +175,10 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
           { label: 'Test funds', short: 'Funds', onPress: onFunds, primary: empty },
         ]}
         links={[
-          { label: 'Settings', onPress: onSettings },
-          { label: 'About', onPress: onAbout },
-          { label: 'Sign out', onPress: () => void session.signOut(), disabled: state.busy !== null },
+          // The wallet's keys and limits. "Settings" would say too little, and the panel's own display settings sit right below.
+          { label: 'Security', icon: 'shield', onPress: onSettings },
+          { label: 'About', icon: 'info', onPress: onAbout },
+          { label: 'Sign out', icon: 'sign-out', onPress: () => void session.signOut(), disabled: state.busy !== null },
         ]}
         onExplorer={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))}
       />

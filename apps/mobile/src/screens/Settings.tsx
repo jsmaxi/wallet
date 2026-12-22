@@ -1,4 +1,4 @@
-// Settings: the keys that can use the wallet, and its spending limits. Adding a recovery code or
+// The screen the app calls "Security": the keys that can use the wallet, and its spending limits. Adding a recovery code or
 // another passkey, removing a key and setting or removing a limit are all changes to the wallet's own rules.
 // Each is reviewed and confirmed like a payment, and afterwards the rules are read again from
 // the network and compared with what the review promised.
@@ -159,7 +159,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   if (step === 'list') {
     return (
       <Screen>
-        <Title>Settings</Title>
+        <Title>Security</Title>
         <Card>
           <Heading>Ways into this wallet</Heading>
           <Body>Every key listed here can use this wallet. The list is read from the wallet's own rules on the network, not from this app's memory.</Body>

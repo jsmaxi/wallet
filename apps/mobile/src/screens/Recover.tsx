@@ -115,7 +115,7 @@ export function Recover({ onClose }: { onClose: () => void }) {
           <Row label="AFTER THIS, THE WALLET CAN BE OPENED BY">{review.waysInAfter.join('\n')}</Row>
           <Row label="NETWORK FEE">Free for you</Row>
           <Hint>
-            Nothing is moved and no key is removed. The recovery code keeps working: put it back where it was. The earlier passkey keeps working too. If it is lost, remove it in Settings once the wallet is open.
+            Nothing is moved and no key is removed. The recovery code keeps working: put it back where it was. The earlier passkey keeps working too. If it is lost, remove it in Security once the wallet is open.
           </Hint>
           <Row label="SIGNED BY">The recovery code, under rule {review.codeRuleId} of the wallet</Row>
         </Card>

@@ -232,6 +232,16 @@ Taken as defaults unless told otherwise: 7 decimals, 1,000 tokens per claim, Rus
 - **Not tried, because the wallet holds no USDC:** receiving from the faucet, a real USDC payment, a USDC spending limit, the "cannot receive" message from end to end. **Whether Circle's faucet accepts a smart wallet's address (C…) is (unverified)**: its page says nothing about address forms
 - Checks 130 to 136 in `apps/mobile/README.md`
 
+### Circle's faucet and a smart wallet, read from the network 2026-12-22
+
+- **The faucet does take a smart wallet's address.** For a C address it calls the token contract's `transfer` from its own account. For a G address it makes a classic payment
+- **On that day its payments to smart wallets failed** with `insufficient_refundable_fee`, at least three times between 13:57 and 16:18 UTC, while its payments to classic accounts went through. The faucet's page still said "sent". Nothing was moved, and nothing waits anywhere: no claimable balance is made
+- Cause: the test network's storage fees (see `15-shell-plan.md`, "Seen on the way"). The first USDC a smart wallet receives needs a new balance entry, and the preview priced that at about 35 XLM. The faucet's transactions offered about 30. A transfer to a holder that already has an entry costs next to nothing
+- No trustline is involved: a contract address cannot have one and needs none
+- A transfer to a classic account without a trustline fails in the preview with the asset contract's error number 13
+- Way round while fees are high: receive at a classic account that has added USDC, then move it to the wallet with the contract's `transfer`, paid by that account
+- The same price applies to this wallet's own first payment of USDC to any smart wallet that has none yet, which is above the fee sponsor's default cap
+
 ## Seen on the way
 
 - Library 0.7.3 (2026-10-20) was a security release for the account contracts: a delegated signer could approve without a signature in some arrangements. 0.8.0 carries the fix. The wallet creates accounts with one passkey signer and no delegated signer ([advisory](https://github.com/OpenZeppelin/stellar-contracts/security/advisories/GHSA-jpg9-m7w4-c7wc)) **(that the pinned account code hash is the fixed build is taken from the kit's configuration, not checked by us)**

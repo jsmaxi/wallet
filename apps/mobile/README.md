@@ -42,7 +42,7 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
-Where things are: the first screen shows the balances. Everything you can do is in the **wallet panel**, the bar at the bottom of the screen with "WALLET" and the address on it. Press the bar to open it. It holds **Send**, **Receive**, **Paste** (a transaction), **Funds** (test funds), **Settings**, **About**, **Sign out** and **View on the explorer**. On a wide window the panel stands open at the right instead. Where a check below says to press one of these, open the panel first.
+Where things are: the first screen shows the balances. Everything you can do is in the **wallet panel**, the bar at the bottom of the screen with "WALLET" and the address on it. Press the bar to open it. It holds the buttons **Send**, **Receive**, **Paste** (a transaction) and **Funds** (test funds), and under them a list, one line each with a sign in front: **Security** (the wallet's keys and spending limits), **About**, **Sign out** and **View on the explorer**. Below the list is **Display settings**. On a wide window the panel stands open at the right instead. Where a check below says to press one of these, open the panel first.
 
 1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC
 2. **Reload the page.** The same wallet opens again without a prompt
@@ -131,19 +131,19 @@ The app now reads the wallet's own rules from the network before every payment. 
 
 ### Spending limit
 
-The wallet panel has a **Settings** link. Settings shows one line per token: its spending limit, or "No limit". A limit is a rule in the wallet's own contract on the network. The app shows it and asks for your passkey to change it. The contract is what enforces it.
+The wallet panel has a **Security** line. Security shows one line per token: its spending limit, or "No limit". A limit is a rule in the wallet's own contract on the network. The app shows it and asks for your passkey to change it. The contract is what enforces it.
 
 With the fee sponsor, the sponsor must run the code of this version. Restart `pnpm sponsor`, or deploy again on the host, before these checks.
 
-39. **Set a limit.** Open **Settings** and press **Set a limit for XLM**. Enter `5` and press **Review**. The review says "Payments of XLM from this wallet: at most 5 XLM within about a day" and names who can open the wallet afterwards: the passkey you are using now. Press **Details**: the call is `add_context_rule` on your own wallet. Confirm with your passkey. The page says **Changed**, then "The wallet's rules on the network are as the review said". Press **Done**. The XLM line now reads "At most 5 XLM within about a day. 5 XLM is left right now"
+39. **Set a limit.** Open **Security** and press **Set a limit for XLM**. Enter `5` and press **Review**. The review says "Payments of XLM from this wallet: at most 5 XLM within about a day" and names who can open the wallet afterwards: the passkey you are using now. Press **Details**: the call is `add_context_rule` on your own wallet. Confirm with your passkey. The page says **Changed**, then "The wallet's rules on the network are as the review said". Press **Done**. The XLM line now reads "At most 5 XLM within about a day. 5 XLM is left right now"
 40. **Send under the limit.** Go back and open **Send**. The amount step shows "Spending limit: 5 XLM of 5 XLM is left" and the button under the field reads **Use all that the limit allows**. Send 2 XLM to any address. It confirms with one device prompt. In the review's details, **Signed under** names the rule that carries the limit
 41. **The app stops a payment over the limit.** Send again, 4 XLM this time. The amount step shows 3 XLM left. The review shows a STOP: "This is more than your XLM spending limit allows right now". There is no Confirm button and no device prompt
 42. **The contract refuses it too.** On that same review press **Let the contract refuse it**. The STOP becomes a caution that says the wallet's contract will refuse the payment. Tick the box and confirm with your passkey. The page says **Not sent**: "The wallet's contract refused this payment: it is over the spending limit". Press **Details**: the text names contract error 3221, or the sponsor's answer that says the same. Your balance has not changed
-43. **Exactly what is left.** Send 3 XLM. It confirms. Settings then shows 0 XLM left
+43. **Exactly what is left.** Send 3 XLM. It confirms. Security then shows 0 XLM left
 44. **The other token is not limited.** Send any amount of JTEST. It confirms, and the amount step shows no limit line for it
-45. **A second limit is not offered.** In Settings the XLM row offers **Remove the XLM limit** and no way to set another one. To change a limit, remove it and set a new one
+45. **A second limit is not offered.** In Security the XLM row offers **Remove the XLM limit** and no way to set another one. To change a limit, remove it and set a new one
 46. **Remove the limit.** Press **Remove the XLM limit**. The review says the limit is removed and that the wallet can still be opened by your passkey. Confirm. The page says **Changed** and that the rules are as the review said. The XLM line reads "No limit" again, and a payment of 6 XLM confirms
-47. **Close the prompt on a change.** Start setting a limit again and close the device prompt. The page says the prompt was closed and gets the same change ready again. Press **Cancel**. Settings still shows "No limit"
+47. **Close the prompt on a change.** Start setting a limit again and close the device prompt. The page says the prompt was closed and gets the same change ready again. Press **Cancel**. Security still shows "No limit"
 
 ### Transactions from outside
 
@@ -154,7 +154,7 @@ With the fee sponsor, the sponsor must run the code of this version. Restart `pn
 48. **A small permission.** Press **Paste a transaction**, then **A small permission to spend the test token** under "Try an example". The field fills, and the page says it recognised a whole transaction with one contract call, `approve` on the test token. Press **Review**. The review says "A permission to spend": who may take it (an address ending in `AWHF`, which belongs to no one), up to 1 JTEST, until about a day from now. A note says that the sender, sequence number, fee and time limits of the pasted transaction are not used. There is one CAUTION, and **Confirm with passkey** stays off until you tick the box. Confirm. One device prompt, then **Done**
 49. **An unlimited permission.** Press **Paste another** and try **An unlimited permission to spend the test token**. The review shows STOP: "This is an unlimited permission to take funds from your wallet". There is no Confirm button and no device prompt. Under **Details** the signature line says that none was prepared
 50. **A new key for this wallet.** Go back and try **A new key for this wallet**. The review says "A change to this wallet" and shows STOP: "This would change your wallet itself". There is no Confirm button
-51. **A permission under a spending limit.** In Settings set a limit of 5 for JTEST. Try the small permission again. The review now has a second CAUTION: "Your spending limit does not count this permission". Under **Details**, **Signed under** names rule 0, not the limit's rule. Confirm it, then remove the limit in Settings. The JTEST line reads "No limit" right away, with no error message
+51. **A permission under a spending limit.** In Security set a limit of 5 for JTEST. Try the small permission again. The review now has a second CAUTION: "Your spending limit does not count this permission". Under **Details**, **Signed under** names rule 0, not the limit's rule. Confirm it, then remove the limit in Security. The JTEST line reads "No limit" right away, with no error message
 52. **Text the wallet does not take.** Type `hello` into the field: the page says it is not transaction data, and **Review** stays off. Paste `web+stellar:pay?destination=GABC&amount=5`: it says to use Send. Paste a secret key of a throwaway test account: the field is emptied and a warning appears
 53. **A transaction that is not a contract call.** Paste this. It is an ordinary payment between accounts. The page says it is a "payment" operation, not a contract call, and **Review** stays off
 
@@ -174,51 +174,51 @@ With the fee sponsor, the sponsor must run the code of this version. Restart `pn
 
 ### Recovery code
 
-Settings now starts with **Ways into this wallet**: every key that can use the wallet, read from the wallet's own rules on the network, and what each key can do. A recovery code is a second key that you keep on paper. The first screen has a **Recover with a code** button for the day the passkey is gone.
+Security now starts with **Ways into this wallet**: every key that can use the wallet, read from the wallet's own rules on the network, and what each key can do. A recovery code is a second key that you keep on paper. The first screen has a **Recover with a code** button for the day the passkey is gone.
 
 The code is a secret key. The app makes it in the page, shows it once, and never stores or sends it. For these checks use a wallet with test funds only, and treat the code as you would a real one: do not paste it into a chat, an issue or a commit.
 
 The fee sponsor needs no new version for these checks. It already pays for the two rule functions since the spending limit.
 
 57. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
-58. **The keys of the wallet.** Open **Settings**. The first card shows "THIS PASSKEY" with "Can open the wallet (rule 0)", a note that one key opens this wallet, and the button **Add a recovery code**. There is no button to remove the passkey you are signed in with
-59. **Add a recovery code.** Press **Add a recovery code**, read the page and press **Show me a code**. The page shows 14 numbered groups of four characters and, beneath them, the wallet's address. Write both down. Press **I have written it down**. The page asks for two of the groups by number. Type two wrong groups and press **Check**: the page says they are not those groups. Press **Show the code again**: it is the same code. Go on, type the right two groups and press **Check**. The review says "Adds a recovery code: a second key that can open this wallet by itself" and lists your passkey and a recovery code as the keys that can open the wallet afterwards. There is a CAUTION and a box to tick. Confirm with your passkey: one device prompt. The page says the wallet's rules on the network are as the review said. Settings now also shows "A RECOVERY CODE" with "Can open the wallet (rule 1)"
+58. **The keys of the wallet.** Open **Security**. The first card shows "THIS PASSKEY" with "Can open the wallet (rule 0)", a note that one key opens this wallet, and the button **Add a recovery code**. There is no button to remove the passkey you are signed in with
+59. **Add a recovery code.** Press **Add a recovery code**, read the page and press **Show me a code**. The page shows 14 numbered groups of four characters and, beneath them, the wallet's address. Write both down. Press **I have written it down**. The page asks for two of the groups by number. Type two wrong groups and press **Check**: the page says they are not those groups. Press **Show the code again**: it is the same code. Go on, type the right two groups and press **Check**. The review says "Adds a recovery code: a second key that can open this wallet by itself" and lists your passkey and a recovery code as the keys that can open the wallet afterwards. There is a CAUTION and a box to tick. Confirm with your passkey: one device prompt. The page says the wallet's rules on the network are as the review said. Security now also shows "A RECOVERY CODE" with "Can open the wallet (rule 1)"
 60. **Copy the code.** Only if you want to test the button: start check 59 on another test wallet and press **Copy the code** on the page that shows it. The page says "Copied" and tells you to paste it into a password manager and then copy something else. In a browser that refuses, it says to write the code down by hand
-61. **One code at a time.** With a code on the wallet, Settings offers **Remove the recovery code** and no way to add a second one
+61. **One code at a time.** With a code on the wallet, Security offers **Remove the recovery code** and no way to add a second one
 62. **A limit for the passkey you are about to lose.** Set a limit of 5 for XLM, as in check 39. It is used in check 68
 63. **What the recovery screen refuses.** Press **Back to the wallet** and **Sign out**. On the first screen press **Recover with a code**. Press **Check** with both fields empty: both fields say what is missing. Enter an address that starts with `G`: the page says a wallet's address starts with C. Enter the right address and the code with its last group left out: the page says a code has 56 characters and how many this has. Enter the code with one character changed: the page says a character is wrong. No device prompt opens in any of these cases. The code field hides what you type. **Show the code** reveals it
 64. **The review of a recovery.** Enter the wallet's address and the code as you wrote them down. Spaces between the groups and lower-case letters are fine. Press **Check**. The review names the wallet, says it can be opened now by another passkey and by the recovery code you entered, and after this also by a new passkey on this device. It says nothing is moved and no key is removed. "SIGNED BY" names the recovery code and its rule
 65. **Close the prompt in a recovery.** Press **Create a new passkey** and close the device prompt. The page says the prompt was closed, and the button is there again. Nothing was sent
 66. **Recover.** Press **Create a new passkey** and let the device create it. That is the only device prompt. After a few seconds the wallet opens with the same balances and a card "Recovered", which says that the earlier passkey still works
-67. **The keys after a recovery.** Press **Open Settings**. "THIS PASSKEY" is the new one, on rule 3. "ANOTHER PASSKEY" is the earlier one, with "Can open the wallet (rule 0)" and "Spending limit on XLM (rule 2)". The numbers are higher on a wallet that had limits before, because a rule number is never used twice. The recovery code is still listed. Under "Spending limits" XLM reads "No limit": the limit belongs to the earlier passkey, not to the new one. Send 1 XLM: it confirms with one device prompt. Back on the first screen the "Recovered" card is gone
-68. **Remove the earlier passkey.** In Settings press **Remove the other passkey (rule 0, 2)**. The first review removes the limit rule and says the limit does not pass to any other key. Confirm. The result page says the key is still on the wallet and offers **Remove its next rule**. Press it. The second review says "Removes another passkey as a way into this wallet (rule 0)", with a CAUTION and a box to tick. Confirm. Settings then lists this passkey and the recovery code, nothing else
+67. **The keys after a recovery.** Press **Open Security**. "THIS PASSKEY" is the new one, on rule 3. "ANOTHER PASSKEY" is the earlier one, with "Can open the wallet (rule 0)" and "Spending limit on XLM (rule 2)". The numbers are higher on a wallet that had limits before, because a rule number is never used twice. The recovery code is still listed. Under "Spending limits" XLM reads "No limit": the limit belongs to the earlier passkey, not to the new one. Send 1 XLM: it confirms with one device prompt. Back on the first screen the "Recovered" card is gone
+68. **Remove the earlier passkey.** In Security press **Remove the other passkey (rule 0, 2)**. The first review removes the limit rule and says the limit does not pass to any other key. Confirm. The result page says the key is still on the wallet and offers **Remove its next rule**. Press it. The second review says "Removes another passkey as a way into this wallet (rule 0)", with a CAUTION and a box to tick. Confirm. Security then lists this passkey and the recovery code, nothing else
 69. **The removed passkey opens nothing.** Sign out and press **Sign in**. In the device's list choose the earlier passkey, the one without "added" in its name. The page says "This passkey is no longer a key of its wallet" and the wallet stays closed. The passkey itself is still on the device. It can be deleted in the device's passkey settings
 70. **The new passkey on a browser that has never seen it.** Clear the site's data as in check 4, press **Sign in** and choose the passkey with "added" and a date in its name. The wallet opens. The new passkey carries the wallet's address, which is how the page finds the wallet. If this step fails, press **Details** and copy the text: it is the part of this version that depends most on the device
-71. **Replace the code.** In Settings press **Remove the recovery code**. The review has a CAUTION that one key is left that can open the wallet. Tick the box and confirm. Then add a new code as in check 59. Sign out and try **Recover with a code** with the old code: the page says "This code does not open this wallet", and no device prompt opens
+71. **Replace the code.** In Security press **Remove the recovery code**. The review has a CAUTION that one key is left that can open the wallet. Tick the box and confirm. Then add a new code as in check 59. Sign out and try **Recover with a code** with the old code: the page says "This code does not open this wallet", and no device prompt opens
 72. **Through the fee sponsor.** With the sponsor in use, repeat checks 59 and 66. Both work. The sponsor's terminal shows no refusal
 
 ### Another passkey
 
-"Ways into this wallet" in Settings has a button **Add another passkey**. It puts a second passkey on the wallet as one more key that opens it, meant for a second device such as a phone or a security key. The new passkey carries the wallet's address, so it signs in on its own device with nothing typed.
+"Ways into this wallet" in Security has a button **Add another passkey**. It puts a second passkey on the wallet as one more key that opens it, meant for a second device such as a phone or a security key. The new passkey carries the wallet's address, so it signs in on its own device with nothing typed.
 
 The fee sponsor needs no new version for these checks.
 
 73. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
-74. **What the page says.** In Settings press **Add another passkey**. The page says the new passkey is as strong as the one in use, that it starts with no spending limits, and that two device prompts follow
+74. **What the page says.** In Security press **Add another passkey**. The page says the new passkey is as strong as the one in use, that it starts with no spending limits, and that two device prompts follow
 75. **Close the first prompt.** Press **Create the passkey** and close the device prompt. The page says the prompt was closed and the button is there again
 76. **Make the passkey.** Press **Create the passkey** and let the device create it. The device's window offers where to keep it. For a first test this device is fine. The review opens: "Adds a passkey: one more key that can open this wallet by itself", with a CAUTION and a box to tick, and a line that the device now asks for the passkey you are signed in with
 77. **Go back and come again.** Press **Cancel** on the review, then **Add another passkey** once more. The page says a passkey is waiting. Press **Go on with that passkey**. No device prompt opens, and the same review appears
-78. **Confirm.** Tick the box and press **Confirm with passkey**. The device asks for the passkey you are signed in with. If it shows a list, the new passkey is not on it. The page says the wallet's rules on the network are as the review said, and how to use the new passkey. Settings lists one more "ANOTHER PASSKEY" with its rule number
-79. **Sign in with the new passkey.** Sign out and press **Sign in**. Choose the passkey with "added" and a date in its name. The wallet opens. In Settings "THIS PASSKEY" is now on the rule number from check 78. Send 1 XLM: it confirms
+78. **Confirm.** Tick the box and press **Confirm with passkey**. The device asks for the passkey you are signed in with. If it shows a list, the new passkey is not on it. The page says the wallet's rules on the network are as the review said, and how to use the new passkey. Security lists one more "ANOTHER PASSKEY" with its rule number
+79. **Sign in with the new passkey.** Sign out and press **Sign in**. Choose the passkey with "added" and a date in its name. The wallet opens. In Security "THIS PASSKEY" is now on the rule number from check 78. Send 1 XLM: it confirms
 80. **On a browser that has never seen it.** Clear the site's data as in check 4 and sign in with the new passkey again. The wallet opens
 81. **On a second device.** Only with a phone or a security key at hand: repeat check 76 and choose the phone or the key in the device's window. Then open the same address on the phone, or plug in the key, press **Sign in** and use that passkey. The wallet opens. This step has not been run on any device yet
-82. **Remove it again.** Sign out and sign in with the first passkey, the one without "added" in its name. In Settings press **Remove the other passkey** with the rule number from check 78, tick the box and confirm. The key is gone from the list. Signing in with it now says "This passkey is no longer a key of its wallet"
+82. **Remove it again.** Sign out and sign in with the first passkey, the one without "added" in its name. In Security press **Remove the other passkey** with the rule number from check 78, tick the box and confirm. The key is gone from the list. Signing in with it now says "This passkey is no longer a key of its wallet"
 
 If a step fails, press **Details** in the message and copy the text.
 
 Good to know:
 
-- Each passkey is a key of its own with full power over the wallet. Settings tells them apart by rule number only, so note the number when you add one
+- Each passkey is a key of its own with full power over the wallet. Security tells them apart by rule number only, so note the number when you add one
 - A passkey that was made and then not added stays on its device, unused. It opens nothing and can be deleted in the device's passkey settings
 
 ### The look
@@ -230,7 +230,7 @@ The fee sponsor needs no new version for these checks.
 83. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
 84. **The logo.** Signed out, the first screen shows the large logo above "Your wallet, opened by you alone". Every other screen shows the small logo at the top left and TESTNET at the top right
 85. **The browser tab.** The tab reads "JAYX Wallet" and shows the two birds of the logo as its icon, with no tile behind them. On a dark tab they are the lighter red and blue, on a light tab the darker pair
-86. **Everything as before.** Sign in and walk through Send up to the review, Receive, Paste a transaction with an example, and Settings. Each reads as it did. On a narrow window nothing needs sideways scrolling
+86. **Everything as before.** Sign in and walk through Send up to the review, Receive, Paste a transaction with an example, and Security. Each reads as it did. On a narrow window nothing needs sideways scrolling
 87. **The keyboard.** Press the Tab key a few times. The control it reaches gets a blue ring. A button pressed with the mouse or a finger shows no ring
 88. **A text button is as wide as its words.** On the first step of Send, press the empty space to the right of "Paste from the clipboard", on the same line. Nothing happens
 89. **The tick box says its state.** Only with a screen reader at hand: on a review with a CAUTION, the box is announced as not ticked, and as ticked after a press
@@ -246,13 +246,13 @@ The fee sponsor needs no new version for these checks.
 
 91. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
 92. **Open and close.** On a narrow window press the bar at the bottom. The panel slides up and the page behind it dims. It lists the balances and the buttons Send, Receive, Paste and Funds. Press the bar again, or the dimmed page: it closes
-93. **Every action.** From the panel open Send, Receive, Paste, Funds and Settings in turn and come back from each. Each opens the screen it names, and the panel is closed again on return
+93. **Every action.** From the panel open Send, Receive, Paste, Funds and Security in turn and come back from each. Each opens the screen it names, and the panel is closed again on return. Security, About, Sign out and View on the explorer stand one under the other, each with its own sign, and Display settings follows below a line
 94. **A payment from the panel.** Open the panel, press Send and make a small payment as in checks 11 and 12. After **Done** the first screen shows the lower balance
 95. **Hide the balances.** Press the eye at the top right of the first screen. Resting the pointer on it shows its title, "Hide the balances". All amounts become dots, on the page and on the bar, and the eye is crossed out. Reload the page: they are still hidden. Press the crossed-out eye, titled "Show the balances"
 96. **More detail.** Open the panel, press **Display settings** and choose **Full**. The buttons carry their full names, a line says when the balances were read, and a token with a spending limit shows what is left of it
 97. **Another edge.** Under **Dock to** choose Top, then Left, then Right. The panel moves to that edge each time and stays open. Close it: the page leaves room for the closed bar and nothing is covered. Reload the page: the panel is where you left it. Choose Bottom and Condensed again
 98. **A wide window.** Make the window wider than about 900 points and choose **Right**. The panel stands open beside the page, the page is not dimmed and stays in use
-99. **Make it safer.** With funds in the wallet the first screen shows "Make this wallet safer" with three lines. Each line is a tile with a sign of its own, a name and a reason. Above them a row of three short bars shows how many are done. A line for something the wallet lacks has an arrow and opens Settings when pressed. Add a recovery code or set a limit, come back: that line now has a blue tile with a tick and says "Done", and one more bar is filled
+99. **Make it safer.** With funds in the wallet the first screen shows "Make this wallet safer" with three lines. Each line is a tile with a sign of its own, a name and a reason. Above them a row of three short bars shows how many are done. A line for something the wallet lacks has an arrow and opens Security when pressed. Add a recovery code or set a limit, come back: that line now has a blue tile with a tick and says "Done", and one more bar is filled
 100. **An empty wallet.** Sign out and create a new wallet. The first screen shows "This wallet is empty" with the two buttons for test funds. In the panel Send is off and Funds is the main button. Press "Get test XLM": the note that it arrived stays on the first screen until you dismiss it
 101. **With the keyboard.** Press Tab on the first screen with the panel closed. Focus goes to the links on the page and to the bar, and never to a button inside the closed panel
 102. **Less movement.** Only if the device has a "reduce motion" setting: turn it on and open the panel. It appears at once without sliding
@@ -270,11 +270,11 @@ The fee sponsor needs no new version for these checks.
 105. **About, signed out.** Sign out. The first screen has an **About** link at the bottom. It opens the same screen, and **Back** returns to the first screen
 106. **What the wallet relies on.** The list in About names the wallet code, the passkey check, the recovery code check, the spending limit and both tokens. Press "JTEST token on the explorer": the explorer opens that contract
 107. **The build check.** In About press **Build check**. The verdict says "Workspace works". Press the browser's Back button: About is back. Press it again: the screen before About is back
-108. **Back closes a screen.** Open Send from the panel and press the browser's Back button. The first screen is back and the site was not left. Do the same with Receive, Paste, Funds and Settings
+108. **Back closes a screen.** Open Send from the panel and press the browser's Back button. The first screen is back and the site was not left. Do the same with Receive, Paste, Funds and Security
 109. **Back closes the panel.** On a narrow window open the panel and press the browser's Back button. The panel closes
 110. **Back during a payment.** Make a small payment. While the review says "Sending to the network", press the browser's Back button, twice if you are quick. Nothing changes and the payment ends with "Sent". Now Back returns to the first screen
 111. **Forward does nothing.** After Back has closed a screen, press the browser's Forward button. The screen does not come back
-112. **After a reload.** Open Settings, then reload the page. The first screen shows. One press on Back leaves the site, as on any site, with no press that does nothing first
+112. **After a reload.** Open Security, then reload the page. The first screen shows. One press on Back leaves the site, as on any site, with no press that does nothing first
 113. **On a phone.** Only with a phone at hand: repeat checks 108 to 110 with the phone's own Back button or Back gesture
 
 If a step fails, say which button you pressed last and what the screen showed.
@@ -290,7 +290,7 @@ Good to know:
 
 - A recovery code is as strong as the passkey. Whoever has it can do everything with the wallet, with no device and no fingerprint. Enter it only in the wallet itself
 - The code alone does not say which wallet it opens. Keep the wallet's address with it
-- A recovery adds a key and removes none. The earlier passkey works until its rules are removed in Settings
+- A recovery adds a key and removes none. The earlier passkey works until its rules are removed in Security
 - A passkey made by a recovery is named "JAYX testnet wallet, added" with the date. A recovery that is started over after the device prompt leaves an unused passkey of that name on the device
 - A browser's password manager may offer to save the code field. Decline, unless that is where you want to keep the code
 
@@ -302,7 +302,7 @@ Good to know:
 - The examples give their permissions to an address that belongs to no one. The small one ends by itself after about a day
 - A spending limit counts the payments of about the last day. It is counted in ledgers of the network, 17,280 of them. Each payment stops counting about a day after it was made
 - A spending limit holds for payments signed through this wallet app. It is not a lock against someone who holds your passkey: that person can remove the limit the same way you set it
-- A limit belongs to the passkey that set it. A passkey added by a recovery starts with no limits. Set them again in Settings
+- A limit belongs to the passkey that set it. A passkey added by a recovery starts with no limits. Set them again in Security
 - Test JTEST does not come from the public faucet. The token's contract hands out 1,000 to any address that asks, and the fee payer submits that request
 - Only XLM opens an account. JTEST sent to an account that does not exist waits at that address until the account is opened
 - The QR code holds the plain address and nothing else. The app draws it itself, with no QR library
@@ -328,7 +328,7 @@ The fee sponsor needs no new version for these checks.
 120. **The number pad.** Open Send and go to the amount. Under the field is a pad with the digits, a point and a delete key. Press 1, 2, point, 5: the field reads 12.5. The point key is now dim. Press eight more digits: the eighth decimal does not appear, because XLM has seven. Press the delete key: the last digit goes. Hold it: the field is empty
 121. **A keyboard still works.** On a computer, click the amount field and type an amount, or paste one. The field takes it, and **Review** behaves as before
 122. **No phone keyboard.** Only with a phone at hand: tap the amount field. The phone's own keyboard stays away and the pad is all there is
-123. **The pad for a limit.** In Settings press **Set a limit for XLM**. The same pad is under the field
+123. **The pad for a limit.** In Security press **Set a limit for XLM**. The same pad is under the field
 124. **Activity.** The first screen has a card "Activity" under the balances. The first time it says "Reading the past 7 days from the network" with a rising percentage, which can take up to a minute, and that line then goes away. What it has found so far shows while it reads. At the top right of the card is a small sign with a calendar and "7 days": press it and a sentence says why the list covers seven days. Press it again and the sentence is gone. Under the list is **Explore full activity**, which opens the wallet on the explorer
 125. **A payment shows up.** Make a small payment. After **Done** the list has a new first line "Sent" with the amount, the start and end of the recipient's address and the time. Press the line: the explorer opens that transaction
 126. **Test funds show up.** Get test JTEST and come back. The list has a line "Added", "Newly made", +1,000 JTEST. Test XLM shows as "Received" from the address the faucet used
