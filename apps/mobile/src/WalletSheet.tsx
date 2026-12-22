@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FAVICON, drawingUri } from './brand';
 import { WIDE_WINDOW } from './prefs';
-import type { Density, DockEdge } from './prefs';
+import type { Density, DockEdge, ThemeChoice } from './prefs';
 import { TARGET, colors, figures, fonts, motion, radius, safe, sizes, space, weights } from './theme';
 import { Choice, Hint, TextButton } from './ui';
 
@@ -39,6 +39,11 @@ export function sheetRoom(edge: DockEdge, open: boolean, windowWidth: number): n
   if (upright(edge)) return SHEET_BAR;
   return open && !sheetCovers(edge, windowWidth) ? SHEET_RAIL + panelWidthFor(windowWidth) : SHEET_RAIL;
 }
+const THEMES: { value: ThemeChoice; label: string }[] = [
+  { value: 'system', label: 'As the device' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+];
 const EDGES: { value: DockEdge; label: string }[] = [
   { value: 'bottom', label: 'Bottom' }, { value: 'top', label: 'Top' }, { value: 'left', label: 'Left' }, { value: 'right', label: 'Right' },
 ];
@@ -52,6 +57,7 @@ export function WalletSheet(props: {
   open: boolean; onOpenChange: (open: boolean) => void;
   edge: DockEdge; onEdge: (edge: DockEdge) => void;
   density: Density; onDensity: (density: Density) => void;
+  theme: ThemeChoice; onTheme: (theme: ThemeChoice) => void;
   /** The wallet's address in its short form. */
   address: string;
   /** Amounts are shown as dots. */
@@ -158,7 +164,7 @@ export function WalletSheet(props: {
               disabled={off} onPress={action.onPress}
               style={[styles.action, full ? styles.actionFull : styles.actionSmall, action.primary && styles.actionMain, off && styles.off]}
             >
-              <Text style={[styles.actionText, !full && styles.actionTextSmall]} numberOfLines={full ? 2 : 1}>{full ? action.label : action.short ?? action.label}</Text>
+              <Text style={[styles.actionText, action.primary && styles.actionMainText, !full && styles.actionTextSmall]} numberOfLines={full ? 2 : 1}>{full ? action.label : action.short ?? action.label}</Text>
             </Pressable>
           );
         })}
@@ -170,9 +176,10 @@ export function WalletSheet(props: {
       </View>
 
       <View style={styles.tune}>
-        <TextButton label={tuning ? 'Hide the panel settings' : 'Panel settings'} onPress={() => setTuning(!tuning)} />
+        <TextButton label={tuning ? 'Hide the display settings' : 'Display settings'} onPress={() => setTuning(!tuning)} />
         {tuning ? (
           <>
+            <Choice label="Colours" value={props.theme} onChange={props.onTheme} options={THEMES} />
             <Choice label="Dock to" value={edge} onChange={props.onEdge} options={EDGES} />
             <Choice label="Show" value={density} onChange={props.onDensity} options={DENSITIES} />
           </>
@@ -301,12 +308,13 @@ const styles = StyleSheet.create({
   tokenNote: { ...text, color: colors.faint, fontSize: sizes.small, lineHeight: 17 },
 
   actions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.m, marginRight: -space.s },
-  action: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.line, borderRadius: radius.l, marginRight: space.s, marginBottom: space.s },
+  action: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.button, borderRadius: radius.l, marginRight: space.s, marginBottom: space.s },
   // Four in a row, or two rows of two.
   actionSmall: { flexGrow: 1, flexBasis: 0, minWidth: TARGET, paddingHorizontal: space.xs },
   actionFull: { flexGrow: 1, flexBasis: '40%', paddingHorizontal: space.m, paddingVertical: space.s },
   actionMain: { backgroundColor: colors.action },
-  actionText: { ...text, color: colors.white, fontSize: sizes.input, fontWeight: weights.strong, textAlign: 'center' },
+  actionText: { ...text, color: colors.buttonText, fontSize: sizes.input, fontWeight: weights.strong, textAlign: 'center' },
+  actionMainText: { color: colors.white },
   actionTextSmall: { fontSize: sizes.label },
   off: { opacity: 0.5 },
 

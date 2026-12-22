@@ -59,39 +59,44 @@ Honest limits:
 
 ### Colours in the app
 
-Set in step 4 (`15-shell-plan.md`), kept in `apps/mobile/src/theme.ts`. The app is dark throughout. Ratios computed with the WCAG formula.
+Reworked 2026-12-22: **five colours carry the app: the logo's red and blue, black, white and grey.** Grey comes in steps. The app has a dark and a light scheme, chosen in the wallet panel (dark, light, or as the device is set) and kept in the browser. Kept in `apps/mobile/src/theme.ts`. Ratios computed with the WCAG formula.
 
-| Name | Hex | Use | Contrast |
-|---|---|---|---|
-| ink | `#0B1426` | Page ground | — |
-| card | `#111D36` | Cards, the wallet panel | — |
-| raised | `#16233F` | Chosen option | — |
-| line | `#22314F` | Card outline, plain button | white on it 13.0 : 1 |
-| edge | `#5A6F99` | Outline of fields, choices, quiet buttons | 3.6 : 1 on ink, 3.3 : 1 on card |
-| text | `#F3F5F9` (Mist) | Main text | 16.8 : 1 on ink, 15.4 : 1 on card |
-| soft | `#B9C3D6` | Body text | 9.5 : 1 on card |
-| faint | `#9AA7BD` | Hints, labels | 6.9 : 1 on card |
-| dim | `#7E8BA3` | Footer, field examples | 5.3 : 1 on ink, 4.9 : 1 on card |
-| action | `#1F64E5` (Jay) | The main button | white on it 5.2 : 1 |
-| link | `#8FB4FF` | Text that can be pressed, focus ring | 8.1 : 1 on card, 5.9 : 1 or more on every notice ground |
-
-| Meaning | Ground | Outline | Mark | Contrast |
+| Name | Dark | Light | Use | Contrast, dark / light |
 |---|---|---|---|---|
-| done | `#123D2A` | `#1F6B49` | `#5FE0A2` | mark on ground 7.3 : 1, body text on ground 6.9 : 1 |
-| info | `#16233F` | `#33466B` | `#8FB4FF` | body text on ground 8.8 : 1 |
-| caution | `#3D3012` | `#7A5F1E` | `#FFD479` | mark on ground 9.2 : 1, body text on ground 7.3 : 1 |
-| stop | `#3A1620` | `#7A2A3A` | `#FF8A98` | mark on ground 7.1 : 1, body text on ground 9.0 : 1 |
+| ink | `#000000` | `#FFFFFF` | Page ground | — |
+| card | `#141414` | `#F4F4F4` | Cards, the wallet panel | — |
+| raised | `#1F1F1F` | `#EFEFEF` | Chosen option, pad keys, notice ground | — |
+| line | `#2E2E2E` | `#D4D4D4` | Card outline, dividers | decoration only |
+| edge | `#757575` | `#767676` | Outline of fields, choices, quiet buttons | on ink 4.6 / 4.5, on card 4.0 / 4.1 |
+| text | `#FFFFFF` | `#000000` | Main text | on card 18.4 / 19.1 |
+| soft | `#CFCFCF` | `#2B2B2B` | Body text | on card 11.8 / 12.9 |
+| faint | `#A8A8A8` | `#555555` | Hints, labels | on card 7.7 / 6.8 |
+| dim | `#8F8F8F` | `#6A6A6A` | Footer, field examples | on ink 6.5 / 5.4, on card 5.7 / 4.9 |
+| action | `#1F64E5` (Jay) | `#1F64E5` (Jay) | The main button | white on it 5.2 |
+| link | `#4C8DFF` (Jay on dark) | `#1F64E5` (Jay) | Text that can be pressed, chosen option, focus ring | on ink 6.6 / 5.2, on card 5.8 / 4.8, on raised 5.1 / 4.6 |
+| button | `#2E2E2E` | `#E2E2E2` | A button that is not the main one | its text on it 13.6 / 16.2 |
+| red | `#F2495C` (Cardinal on dark) | `#D7263D` (Cardinal) | Stop | on ink 5.9 / 5.0, on card 5.2 / 4.5 |
 
-- **The main button is Jay blue. Cardinal appears in the logo only** (decided 2026-12-21), so that red in the wallet means one thing: stop. The table above lists Cardinal as "primary action": that holds for print and the site, not for the app
-- Stop is a red of its own, not Cardinal. Every meaning is also said by a word and a sign (STOP ✖, CAUTION ⚠, NOTE ℹ, ✓), never by colour alone
-- Outlines of fields were `#33466B` (1.95 : 1 on ink) before and are `edge` now, to reach 3 : 1
+| Meaning | Ground | Outline | Mark |
+|---|---|---|---|
+| done | raised | link blue | link blue |
+| info (NOTE) | raised | a faint grey (`#3D3D3D` / `#C4C4C4`) | soft text |
+| caution | raised | text colour: white on dark, black on light | text colour |
+| stop | raised on dark, white on light | red | red |
+
+- **Blue is what can be pressed or is done. Red is stop and nothing else.** Before 2026-12-22 the app had a green, an amber and a red of its own and Cardinal appeared in the logo only (decided 2026-12-21). The five-colour rule replaces that
+- With no amber, a caution and a note differ by their word and sign (CAUTION ⚠, NOTE ℹ) and by the strength of their outline. Every meaning is said by a word and a sign, never by colour alone
+- The light stop notice has a white ground because red text on the grey of a card would fall to 4.3 : 1
+- The logo has a drawing for each ground. The app shows the on-dark one in the dark scheme and the plain one in the light scheme
+- The page icon keeps its Ink tile in both schemes. Ink `#0B1426` and Mist `#F3F5F9` remain brand colours for the logo, the icons and print. They are not grounds in the app any more
+- How it switches: in the browser every colour is a named style value (`--jx-…`) and the scheme is an attribute on the page, so a change needs no screen to be drawn again. A native build would get the dark values
 
 ## Type
 
 - **Space Grotesk** (500, 700) — display, headings, large amounts
 - **Inter** (400, 500, 600) — text, labels, numbers; tabular figures for amounts
 - Both are open-licensed (SIL OFL 1.1; licence texts read 2026-12-21 in the font packages named in `15-shell-plan.md`, "Fonts")
-- In the app the two families are named first in the type stacks and the device's own face follows. **The font files are not in the repository yet**, so the device's face shows for now
+- In the app the two families are named first in the type stacks and the device's own face follows. **The font files are in the repository since 2026-12-22** (`apps/mobile/public/fonts/`, each next to its licence text) and are served by the app itself. Nothing is loaded from a font service
 - The wordmark does not depend on either font
 
 ## Files in `brand/`

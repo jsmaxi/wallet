@@ -6,8 +6,8 @@ import {
 } from '@stellar/stellar-sdk';
 import { LEDGERS_PER_DAY, TESTNET } from '@jayx/core';
 import type {
-  AuthRequest, HostCall, Invocation, LimitData, PastedFacts, PlainValue, RecipientKind, RuleSigner, SimulationRecord, Submitted, TokenMove,
-  WalletRule,
+  AuthRequest, HostCall, Invocation, LimitData, PastedFacts, PlainValue, RecipientKind, RuleSigner, SimulationRecord, Submitted, TokenEvent,
+  TokenMove, WalletRule,
 } from '@jayx/core';
 
 /** An error with a name the engine's error explainer recognises. */
@@ -50,6 +50,98 @@ export async function readNetwork(): Promise<NetworkFacts> {
     retryWhenBusy(() => rpcServer().getLatestLedger()),
   ]);
   return { passphrase: String(network.passphrase), protocol: Number(latest.protocolVersion), ledger: Number(latest.sequence) };
+}
+
+/**
+ * One request to the network's data service in its own plain form, for the two calls that are
+ * needed here in a form the SDK's client does not offer.
+ */
+async function askNetwork(method: string, params?: unknown): Promise<any> {
+  const response = await fetch(TESTNET.rpcUrl, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  if (response.status === 429) throw new Error('The network answered: too many requests.');
+  if (!response.ok) throw new Error(`The network answered with status ${response.status}.`);
+  const answer = await response.json();
+  if (answer?.error) throw new Error(String(answer.error.message ?? 'The network refused the request.'));
+  return answer?.result;
+}
+
+/** The most ledgers the data service reads for one request. A longer stretch is cut short without a word. */
+export const EVENT_SPAN = 10_000;
+const EVENT_PAGE = 200;
+const EVENT_PAGES = 10;
+/** The oldest ledger moves on while a read is under way. This many are left out so that the last request still fits. */
+const OLDEST_MARGIN = 120;
+
+/** The ledgers the network's data service has events for right now: about the past seven days. */
+export async function readEventRange(): Promise<{ oldest: number; latest: number }> {
+  const health = await retryWhenBusy(() => askNetwork('getHealth'));
+  const latest = Number(health?.latestLedger);
+  return { oldest: Math.min(latest, Number(health?.oldestLedger) + OLDEST_MARGIN), latest };
+}
+
+/** The ledger a place marker of the data service points at. */
+function markerLedger(marker: unknown): number {
+  try { return Number(BigInt(String(marker).split('-')[0] ?? '') >> 32n); } catch { return -1; }
+}
+
+function plainEvent(raw: any): TokenEvent | null {
+  try {
+    const topics: (string | null)[] = (Array.isArray(raw?.topic) ? raw.topic : []).map((text: unknown) => {
+      const value: unknown = scValToNative(xdr.ScVal.fromXDR(String(text), 'base64'));
+      return typeof value === 'string' ? value : null;
+    });
+    // A plain amount, or since protocol 23 a small record that holds the amount next to a payment reference.
+    const value: unknown = scValToNative(xdr.ScVal.fromXDR(String(raw.value), 'base64'));
+    const inside: unknown = typeof value === 'object' && value !== null ? (value as Record<string, unknown>).amount : value;
+    const closed = Date.parse(String(raw.ledgerClosedAt));
+    return {
+      id: String(raw.id), ledger: Number(raw.ledger), closedAt: Number.isFinite(closed) ? closed : null,
+      hash: String(raw.txHash), contract: String(raw.contractId), topics, amount: typeof inside === 'bigint' ? inside : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Token events that name the wallet as sender, receiver or holder, in the ledgers from `from` up to
+ * but not including `to`. Asked for by what the event says, not by which contract wrote it: that is
+ * the form the public service answers quickly. Which contracts count is the engine's decision.
+ */
+export async function readTokenEvents(wallet: string, from: number, to: number): Promise<TokenEvent[]> {
+  if (to - from > EVENT_SPAN) throw named('TooMuchToRead', 'More ledgers than the network reads at once.');
+  const word = (text: string) => xdr.ScVal.scvSymbol(text).toXDR('base64');
+  const who = new Address(wallet).toScVal().toXDR('base64');
+  const filters = [{
+    type: 'contract',
+    topics: [[word('transfer'), who, '*', '**'], [word('transfer'), '*', who, '**'], [word('mint'), who, '**'], [word('burn'), who, '**']],
+  }];
+  const events: TokenEvent[] = [];
+  let marker: string | null = null;
+  for (let page = 0; page < EVENT_PAGES; page++) {
+    const at = marker;
+    const result = await retryWhenBusy(() => askNetwork('getEvents', at === null
+      ? { startLedger: from, endLedger: to, filters, pagination: { limit: EVENT_PAGE } }
+      : { filters, pagination: { cursor: at, limit: EVENT_PAGE } }));
+    const list: unknown[] = Array.isArray(result?.events) ? result.events : [];
+    let past = false;
+    for (const raw of list) {
+      const event = plainEvent(raw);
+      if (!event) continue;
+      if (event.ledger >= to) past = true;
+      else if (event.ledger >= from) events.push(event);
+    }
+    if (past) return events;
+    if (list.length < EVENT_PAGE) {
+      // The marker says how far the service read. Short of the end means it stopped early.
+      if (markerLedger(result?.cursor) < to - 1) throw named('TooMuchToRead', 'The network stopped reading before the end of the stretch.');
+      return events;
+    }
+    marker = String(result?.cursor);
+  }
+  throw named('TooMuchToRead', 'More events than can be read in one go.');
 }
 
 /** A new random account key. Used only for throwaway test accounts. */

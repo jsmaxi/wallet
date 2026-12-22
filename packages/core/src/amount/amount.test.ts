@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAmount, formatUnits, maxSendable, shareBps, MAX_UNITS, STELLAR_DECIMALS } from './index.ts';
+import { parseAmount, formatUnits, maxSendable, shareBps, pressAmountKey, MAX_UNITS, STELLAR_DECIMALS } from './index.ts';
+import type { AmountKey } from './index.ts';
 
 const units = (text: string, decimals = STELLAR_DECIMALS) => {
   const result = parseAmount(text, decimals);
@@ -110,4 +111,35 @@ test('share of a balance, for the "most of your balance" warning', () => {
   assert.equal(shareBps(0n, 100n), 0);
   assert.equal(shareBps(5n, 0n), 0);
   assert.equal(shareBps(MAX_UNITS - 1n, MAX_UNITS), 9999);
+});
+
+const typed = (keys: string, decimals = STELLAR_DECIMALS, from = '') =>
+  [...keys].reduce((text, sign) => pressAmountKey(text, (sign === '.' ? 'separator' : sign === '<' ? 'delete' : sign === 'x' ? 'clear' : sign) as AmountKey, decimals), from);
+
+test('the number pad builds an amount one key at a time', () => {
+  assert.equal(typed('12.5'), '12.5');
+  assert.equal(typed('1000'), '1000');
+  assert.equal(typed('.5'), '0.5');
+  assert.equal(typed('0.05'), '0.05');
+  assert.equal(units(typed('12.5')), 125_000_000n);
+});
+
+test('the number pad ignores a key that would make the amount unreadable', () => {
+  assert.equal(typed('1.2.3'), '1.23'); // one separator
+  assert.equal(typed('1.12345678'), '1.1234567'); // seven decimals for this token
+  assert.equal(typed('1.5', 0), '15'); // a token without decimals has no separator
+  assert.equal(typed('1.25', 2, '3,'), '3,12'); // a pasted comma counts as the separator
+  assert.equal(typed('007'), '7'); // no needless zeros in front
+  assert.equal(typed('0.0'), '0.0');
+  const longest = typed('9'.repeat(60));
+  assert.equal(units(longest) === 'too-large', false);
+  assert.equal(pressAmountKey(longest, '9', STELLAR_DECIMALS), longest);
+});
+
+test('the number pad takes back the last sign or everything', () => {
+  assert.equal(typed('12.5<'), '12.');
+  assert.equal(typed('12.5<<'), '12');
+  assert.equal(typed('<'), '');
+  assert.equal(typed('12.5x'), '');
+  assert.equal(typed('12.5x7'), '7');
 });

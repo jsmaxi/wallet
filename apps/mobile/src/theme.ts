@@ -5,41 +5,109 @@ import { Platform } from 'react-native';
 
 const web = Platform.OS === 'web';
 
-export const colors = {
-  // Ground, darkest first. The app is dark throughout.
-  ink: '#0B1426',
-  card: '#111D36',
-  raised: '#16233F',
-  line: '#22314F',
+export type Scheme = 'dark' | 'light';
+
+// Five colours carry the look: the red and the blue of the logo, black, white and grey.
+// Grey comes in steps, so that a card, a line and a quiet text can each be told from the ground.
+// The red and the blue are the logo's own, in the form the brand gives for a dark and for a light ground.
+const DARK = {
+  // Ground, from the page to what lies on it.
+  ink: '#000000',
+  card: '#141414',
+  raised: '#1F1F1F',
+  line: '#2E2E2E',
   /** The outline of a field, a choice or a quiet button: 3 to 1 or more against the ground. */
-  edge: '#5A6F99',
+  edge: '#757575',
 
   // Text on that ground, strongest first.
-  text: '#F3F5F9',
-  soft: '#B9C3D6',
-  faint: '#9AA7BD',
-  dim: '#7E8BA3',
+  text: '#FFFFFF',
+  soft: '#CFCFCF',
+  faint: '#A8A8A8',
+  dim: '#8F8F8F',
+  /** White that stays white: text on the blue of the main action, and the paper of a QR code. */
   white: '#FFFFFF',
 
   /** Jay blue: the one colour of the main action. */
   action: '#1F64E5',
-  /** A lighter Jay for text that can be pressed and for the chosen option. */
-  link: '#8FB4FF',
+  /** The blue for text that can be pressed and for the chosen option. */
+  link: '#4C8DFF',
+  /** A button that is not the main action, and the text on it. */
+  button: '#2E2E2E',
+  buttonText: '#FFFFFF',
 
   /** Laid over the page while the wallet panel is open over it. */
-  cover: 'rgba(4, 9, 18, 0.64)',
+  cover: 'rgba(0, 0, 0, 0.7)',
+
+  // Colours that carry a meaning: ground, edge and mark for each.
+  doneGround: '#1F1F1F', doneEdge: '#4C8DFF', doneMark: '#4C8DFF',
+  infoGround: '#1F1F1F', infoEdge: '#3D3D3D', infoMark: '#CFCFCF',
+  cautionGround: '#1F1F1F', cautionEdge: '#FFFFFF', cautionMark: '#FFFFFF',
+  stopGround: '#1F1F1F', stopEdge: '#F2495C', stopMark: '#F2495C',
+};
+
+const LIGHT: typeof DARK = {
+  ink: '#FFFFFF',
+  card: '#F4F4F4',
+  raised: '#EFEFEF',
+  line: '#D4D4D4',
+  edge: '#767676',
+
+  text: '#000000',
+  soft: '#2B2B2B',
+  faint: '#555555',
+  dim: '#6A6A6A',
+  white: '#FFFFFF',
+
+  action: '#1F64E5',
+  link: '#1F64E5',
+  button: '#E2E2E2',
+  buttonText: '#000000',
+
+  cover: 'rgba(0, 0, 0, 0.45)',
+
+  doneGround: '#EFEFEF', doneEdge: '#1F64E5', doneMark: '#1F64E5',
+  infoGround: '#EFEFEF', infoEdge: '#C4C4C4', infoMark: '#2B2B2B',
+  cautionGround: '#EFEFEF', cautionEdge: '#000000', cautionMark: '#000000',
+  // White under a stop, so that the red words on it keep their full contrast.
+  stopGround: '#FFFFFF', stopEdge: '#D7263D', stopMark: '#D7263D',
+};
+
+type ColorName = keyof typeof DARK;
+
+/** Every colour of both schemes, by name. */
+export const palettes: Record<Scheme, Record<ColorName, string>> = { dark: DARK, light: LIGHT };
+
+const VARIABLE = '--jx-';
+
+/**
+ * In the browser a colour is a name the page gives a value to, so that the whole app changes scheme
+ * at once and no screen has to be drawn again. A native build has no such names and gets the dark values.
+ */
+const named = (name: ColorName): string => (web ? `var(${VARIABLE}${name})` : DARK[name]);
+
+/** The page's style rule that gives every colour name its value in one scheme. */
+export function paletteRule(selector: string, scheme: Scheme): string {
+  const values = palettes[scheme];
+  return `${selector}{${(Object.keys(values) as ColorName[]).map((name) => `${VARIABLE}${name}:${values[name]}`).join(';')}}`;
+}
+
+export const colors = {
+  ink: named('ink'), card: named('card'), raised: named('raised'), line: named('line'), edge: named('edge'),
+  text: named('text'), soft: named('soft'), faint: named('faint'), dim: named('dim'), white: named('white'),
+  action: named('action'), link: named('link'), button: named('button'), buttonText: named('buttonText'),
+  cover: named('cover'),
 };
 
 /**
- * Colours that carry a meaning. Each is always shown together with a word or a sign.
- * Stop is a red of its own: the brand's Cardinal appears in the logo only, so that red in this
- * wallet means one thing.
+ * Colours that carry a meaning. Each is always shown together with a word or a sign, never alone:
+ * with five colours a caution and a note differ by their word, their sign and the weight of their edge.
+ * Red means stop and nothing else.
  */
 export const tones = {
-  done: { ground: '#123D2A', edge: '#1F6B49', mark: '#5FE0A2' },
-  info: { ground: '#16233F', edge: '#33466B', mark: '#8FB4FF' },
-  caution: { ground: '#3D3012', edge: '#7A5F1E', mark: '#FFD479' },
-  stop: { ground: '#3A1620', edge: '#7A2A3A', mark: '#FF8A98' },
+  done: { ground: named('doneGround'), edge: named('doneEdge'), mark: named('doneMark') },
+  info: { ground: named('infoGround'), edge: named('infoEdge'), mark: named('infoMark') },
+  caution: { ground: named('cautionGround'), edge: named('cautionEdge'), mark: named('cautionMark') },
+  stop: { ground: named('stopGround'), edge: named('stopEdge'), mark: named('stopMark') },
 };
 
 /**

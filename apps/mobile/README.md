@@ -223,7 +223,7 @@ Good to know:
 
 ### The look
 
-Every screen now takes its colours, type sizes and distances from one file, `src/theme.ts`, and shows the logo. No screen changed what it says or what it does. The typeface is still the device's own: the brand's two fonts follow when their files are added.
+Every screen now takes its colours, type sizes and distances from one file, `src/theme.ts`, and shows the logo. No screen changed what it says or what it does. The brand's two fonts and the choice between dark and light came later, see "Colours, fonts, number pad and activity".
 
 The fee sponsor needs no new version for these checks.
 
@@ -231,16 +231,16 @@ The fee sponsor needs no new version for these checks.
 84. **The logo.** Signed out, the first screen shows the large logo above "Your wallet, opened by you alone". Every other screen shows the small logo at the top left and TESTNET at the top right
 85. **The browser tab.** The tab reads "JAYX Wallet" and shows the red chevron on a dark tile as its icon
 86. **Everything as before.** Sign in and walk through Send up to the review, Receive, Paste a transaction with an example, and Settings. Each reads as it did. On a narrow window nothing needs sideways scrolling
-87. **The keyboard.** Press the Tab key a few times. The control it reaches gets a light blue ring. A button pressed with the mouse or a finger shows no ring
+87. **The keyboard.** Press the Tab key a few times. The control it reaches gets a blue ring. A button pressed with the mouse or a finger shows no ring
 88. **A text button is as wide as its words.** On the first step of Send, press the empty space to the right of "Paste from the clipboard", on the same line. Nothing happens
 89. **The tick box says its state.** Only with a screen reader at hand: on a review with a CAUTION, the box is announced as not ticked, and as ticked after a press
-90. **On a phone.** Only with a phone at hand: open the address there. Nothing sits under a notch or the home bar. Pulling a screen past its end shows the same dark ground, not white. This step has not been run on any phone yet
+90. **On a phone.** Only with a phone at hand: open the address there. Nothing sits under a notch or the home bar. Pulling a screen past its end shows the same ground as the page. This step has not been run on any phone yet
 
 If a step fails, press **Details** in the message if there is one, and say which screen it was.
 
 ### The wallet panel
 
-The first screen is now a calm page: the balances, a way to hide them, and a short list of what would make the wallet safer. Every action lives in the wallet panel, which slides in from an edge of the screen. Where it docks and how much it shows are settings inside the panel. They are kept in this browser.
+The first screen is now a calm page: the balances, a way to hide them, and a short list of what would make the wallet safer. Every action lives in the wallet panel, which slides in from an edge of the screen. Where it docks and how much it shows are settings inside the panel, under **Display settings**. They are kept in this browser.
 
 The fee sponsor needs no new version for these checks.
 
@@ -249,7 +249,7 @@ The fee sponsor needs no new version for these checks.
 93. **Every action.** From the panel open Send, Receive, Paste, Funds and Settings in turn and come back from each. Each opens the screen it names, and the panel is closed again on return
 94. **A payment from the panel.** Open the panel, press Send and make a small payment as in checks 11 and 12. After **Done** the first screen shows the lower balance
 95. **Hide the balances.** Press **Hide the balances** on the first screen. Both amounts become dots, on the page and on the bar. Reload the page: they are still hidden. Press **Show the balances**
-96. **More detail.** Open the panel, press **Panel settings** and choose **Full**. The buttons carry their full names, a line says when the balances were read, and a token with a spending limit shows what is left of it
+96. **More detail.** Open the panel, press **Display settings** and choose **Full**. The buttons carry their full names, a line says when the balances were read, and a token with a spending limit shows what is left of it
 97. **Another edge.** Under **Dock to** choose Top, then Left, then Right. The panel moves to that edge each time and stays open. Close it: the page leaves room for the closed bar and nothing is covered. Reload the page: the panel is where you left it. Choose Bottom and Condensed again
 98. **A wide window.** Make the window wider than about 900 points and choose **Right**. The panel stands open beside the page, the page is not dimmed and stays in use
 99. **Make it safer.** With funds in the wallet the first screen shows "Make this wallet safer" with three lines. A line for something the wallet has carries a tick. A line for something it lacks is a link that opens Settings. Add a recovery code or set a limit, come back: that line now has its tick
@@ -312,6 +312,39 @@ Good to know:
 - If the faucet refuses, wait a minute and press the button again. It limits how often it pays
 - Without a fee sponsor, network fees are paid by a throwaway test account that the page makes for itself. Its key stays in the browser and is worth nothing
 - Wallets live on the test network, which is reset from time to time
+
+### Colours, fonts, number pad and activity
+
+Four additions to the look and feel. The app now uses five colours: the red and the blue of the logo, black, white and grey. It can be dark, light, or follow the device. The brand's two fonts are served by the app itself. Amounts are typed on the wallet's own number pad. The first screen lists what came in and went out in the past seven days.
+
+The fee sponsor needs no new version for these checks.
+
+114. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 346 passed. The type check prints no error. Earlier sections name the count of their time
+115. **Light and dark.** Open the panel, press **Display settings** and under **Colours** choose **Light**. The ground turns white, the text black, and the logo shows its darker red and blue. Choose **Dark**: black ground, white text. On no screen is there a colour other than red, blue, black, white and grey
+116. **It is kept.** Choose **Light** and reload the page. It is still light. Sign out: the first screen is light too
+117. **As the device.** Choose **As the device**. Change the device or the browser between its dark and its light setting. The app follows at once, without a reload
+118. **Meaning without colour.** Start a payment to an address that has never been used and go to the review. The CAUTION has a strong outline and the sign ⚠. The NOTE under it has a faint outline and the sign ℹ. Then enter the JTEST token's own address as the recipient: the STOP has a red outline. Blue is for what you can press, red is only for stop
+119. **The fonts.** Open the browser's developer tools on the Network tab and reload. Two files ending in `.woff2` load from `/fonts/` on the app's own address, and nothing loads from a font service. Titles and large amounts are set in a different face than the text under them. If the two files are answered with "not found", say so: the app then shows the device's own typeface and works as before
+120. **The number pad.** Open Send and go to the amount. Under the field is a pad with the digits, a point and a delete key. Press 1, 2, point, 5: the field reads 12.5. The point key is now dim. Press eight more digits: the eighth decimal does not appear, because XLM has seven. Press the delete key: the last digit goes. Hold it: the field is empty
+121. **A keyboard still works.** On a computer, click the amount field and type an amount, or paste one. The field takes it, and **Review** behaves as before
+122. **No phone keyboard.** Only with a phone at hand: tap the amount field. The phone's own keyboard stays away and the pad is all there is
+123. **The pad for a limit.** In Settings press **Set a limit for XLM**. The same pad is under the field
+124. **Activity.** The first screen has a card "Activity" under the balances. The first time it says "Reading the past 7 days from the network" with a rising percentage, which can take up to a minute, and it ends with "This is the past 7 days". What it has found so far shows while it reads
+125. **A payment shows up.** Make a small payment. After **Done** the list has a new first line "Sent" with the amount, the start and end of the recipient's address and the time. Press the line: the explorer opens that transaction
+126. **Test funds show up.** Get test JTEST and come back. The list has a line "Added", "Newly made", +1,000 JTEST. Test XLM shows as "Received" from the address the faucet used
+127. **The second visit is quick.** Reload the page. The list is there at once and the reading line is gone within a few seconds
+128. **Hidden means hidden.** Press **Hide the balances**. The amounts in the list are dots as well
+129. **Money from elsewhere.** Only if you have another wallet or the command line tool at hand: send a little XLM to this wallet's address from there and press **Refresh**. A line "Received" appears with the sender's address
+
+If a step fails, say which button you pressed last and what the screen showed.
+
+Good to know:
+
+- The list is read from the records the two token contracts write on the network, through the same data service the wallet uses for everything else. Horizon was not used: it has no list of payments for a smart wallet's address. The public service keeps these records for about seven days, which is why the list ends there
+- The list holds money that moved: received, sent, newly made, destroyed. A permission, a spending limit or a new key is not in it
+- What the list held last time is kept in this browser so that a later visit only reads what is new. It is public information and it is checked again before it is shown
+- Each font file sits in `apps/mobile/public/fonts/` next to its licence text. Signs such as ✓, ⚠ and the delete key's sign come from the device's own typeface
+- The page icon in the browser tab keeps its dark tile in both colour settings
 
 ## If the dev server page stays blank or will not load
 

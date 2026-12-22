@@ -11,6 +11,7 @@ import { lastPasskeyRequestAt, paidAddresses, pipelineOf } from '../wallet';
 import { useBackLock } from '../back';
 import { useBalances } from '../useBalances';
 import { useLimits } from '../useLimits';
+import { AmountField } from '../NumberPad';
 import {
   Amount, Button, Card, Check, Choice, ErrorNotice, Field, Heading, Hint, Mono, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
 } from '../ui';
@@ -229,7 +230,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
               })}
             />
           ) : null}
-          <Field key={`amount-${token.contract}`} label={`Amount in ${token.symbol}`} value={amount} onChangeText={setAmount} placeholder="0" decimal big autoFocus />
+          <AmountField key={`amount-${token.contract}`} label={`Amount in ${token.symbol}`} value={amount} onChangeText={setAmount} decimals={token.decimals} placeholder="0" autoFocus />
           <Hint>
             {held === null
               ? (funds.error ? 'The balance could not be read. The amount is checked again in the next step.' : 'Reading the balance.')

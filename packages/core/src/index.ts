@@ -5,8 +5,8 @@ export const CORE_VERSION = '0.1.0';
 export { parseAddress, sameAddress, truncateMiddle, inGroups } from './address/index.ts';
 export type { AddressKind, AddressProblem, ParsedAddress } from './address/index.ts';
 
-export { parseAmount, formatUnits, maxSendable, shareBps, MAX_UNITS, STELLAR_DECIMALS } from './amount/index.ts';
-export type { AmountProblem, ParsedAmount, FormatOptions } from './amount/index.ts';
+export { parseAmount, formatUnits, maxSendable, shareBps, pressAmountKey, MAX_UNITS, STELLAR_DECIMALS } from './amount/index.ts';
+export type { AmountProblem, ParsedAmount, FormatOptions, AmountKey } from './amount/index.ts';
 
 export { TESTNET, ACCOUNT_OPENING_UNITS, LEDGERS_PER_DAY, explorerLink, nativeToken } from './network/index.ts';
 export type { NetworkConfig, TokenInfo, ExplorerTarget } from './network/index.ts';
@@ -57,6 +57,11 @@ export {
 export type {
   Recovery, RecoveryState, RecoveryStep, RecoveryReview, RecoveryOptions, RecoveryPort, NewPasskey, CodeProblem, ReadCode,
 } from './recovery/index.ts';
+
+export { createActivity, readTokenEvent } from './activity/index.ts';
+export type {
+  Activity, ActivityState, ActivityOptions, ActivityPort, ActivityRange, ActivityItem, ActivityKind, ActivitySaved, TokenEvent,
+} from './activity/index.ts';
 
 export { createLimits } from './limits/index.ts';
 export type { Limits, LimitsState, LimitsOptions, TokenLimit } from './limits/index.ts';

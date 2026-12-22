@@ -3,15 +3,22 @@
 // image files and no build step.
 import { Platform } from 'react-native';
 import { FAVICON, drawingUri } from './brand';
-import { colors } from './theme';
+import { appearance } from './appearance';
+import { colors, paletteRule, palettes } from './theme';
+import type { Scheme } from './theme';
 
 const PAGE_TITLE = 'JAYX Wallet';
+const SCHEME_ATTRIBUTE = 'data-jayx-scheme';
 
 /**
- * Font files the app serves itself from its own address. Empty until the files are in the
- * repository: the device's own typeface shows meanwhile. Nothing is ever loaded from another site.
+ * Font files the app serves itself from its own address: they lie in this app's public/fonts folder,
+ * next to their licence texts. Nothing is ever loaded from another site. Until a file has arrived, and
+ * if it never does, the device's own typeface shows.
  */
-const FONT_FACES: { family: string; file: string; weights: string }[] = [];
+const FONT_FACES: { family: string; file: string; weights: string }[] = [
+  { family: 'Inter', file: 'inter-latin-wght-normal.woff2', weights: '100 900' },
+  { family: 'Space Grotesk', file: 'space-grotesk-latin-wght-normal.woff2', weights: '300 700' },
+];
 
 export function setPageHead(): void {
   if (Platform.OS !== 'web') return;
@@ -25,8 +32,15 @@ export function setPageHead(): void {
   const current = String(viewport.getAttribute('content') ?? 'width=device-width, initial-scale=1');
   if (!current.includes('viewport-fit')) viewport.setAttribute('content', `${current}, viewport-fit=cover`);
 
-  one(page, 'meta[name="theme-color"]', 'meta', { name: 'theme-color' }).setAttribute('content', colors.ink);
-  one(page, 'meta[name="color-scheme"]', 'meta', { name: 'color-scheme' }).setAttribute('content', 'dark');
+  // The scheme: its name on the page, which gives every colour its value, and what the browser's own
+  // bars and controls should match. Set now and again whenever the scheme changes.
+  const show = (scheme: Scheme) => {
+    page.documentElement.setAttribute(SCHEME_ATTRIBUTE, scheme);
+    one(page, 'meta[name="theme-color"]', 'meta', { name: 'theme-color' }).setAttribute('content', palettes[scheme].ink);
+    one(page, 'meta[name="color-scheme"]', 'meta', { name: 'color-scheme' }).setAttribute('content', scheme);
+  };
+  show(appearance.getState());
+  appearance.subscribe(() => show(appearance.getState()));
 
   const icon = one(page, 'link[rel~="icon"]', 'link', { rel: 'icon' });
   icon.setAttribute('type', 'image/svg+xml');
@@ -37,6 +51,9 @@ export function setPageHead(): void {
   const style = one(page, 'style[data-jayx]', 'style', { 'data-jayx': 'page' });
   style.textContent = [
     ...faces,
+    // Dark is what shows if the page carries no scheme name at all.
+    paletteRule(':root', 'dark'),
+    paletteRule(`:root[${SCHEME_ATTRIBUTE}="light"]`, 'light'),
     // The ground behind the app, seen when a page is pulled past its end.
     `html,body{background-color:${colors.ink}}`,
     // A clear ring on whatever the keyboard has reached. A press with a finger or the mouse shows none.

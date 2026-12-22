@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
 import type { ExplainedError, Risk } from '@jayx/core';
-import { LOGO_HORIZONTAL, LOGO_STACKED, drawingUri } from './brand';
+import { useScheme } from './appearance';
+import { LOGO_HORIZONTAL, LOGO_HORIZONTAL_ON_LIGHT, LOGO_STACKED, LOGO_STACKED_ON_LIGHT, drawingUri } from './brand';
 import { TARGET, colors, figures, fonts, radius, safe, sizes, space, tones, weights } from './theme';
 
 /** Said in full on every screen. The long form is on the About screen. */
@@ -13,8 +14,9 @@ export const SHORT_DISCLAIMER = 'Test build. Not audited, use at your own risk. 
 // The logo is never shown below 24 px high (docs/10-brand.md).
 const LOGO_HEIGHT = 26;
 const HERO_HEIGHT = 132;
-const logoUri = drawingUri(LOGO_HORIZONTAL);
-const heroUri = drawingUri(LOGO_STACKED);
+// A drawing cannot take its colours from the scheme, so there is one for each.
+const logoUri = { dark: drawingUri(LOGO_HORIZONTAL), light: drawingUri(LOGO_HORIZONTAL_ON_LIGHT) };
+const heroUri = { dark: drawingUri(LOGO_STACKED), light: drawingUri(LOGO_STACKED_ON_LIGHT) };
 
 type Edge = 'top' | 'right' | 'bottom' | 'left';
 const EDGE_SPACE: Record<Edge, number> = { top: space.xl, right: space.xl, bottom: 48, left: space.xl };
@@ -43,6 +45,7 @@ export function Screen({ children, hero = false, clear }: {
   /** Room to leave at one edge for something that sits over the screen there, such as the closed wallet panel. */
   clear?: { edge: Edge; size: number };
 }) {
+  const scheme = useScheme();
   return (
     <ScrollView
       style={clear ? [styles.page, roomBeside(clear.edge, clear.size)] : styles.page}
@@ -50,10 +53,10 @@ export function Screen({ children, hero = false, clear }: {
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.topLine}>
-        {hero ? <View /> : <Image source={{ uri: logoUri }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.logo} />}
+        {hero ? <View /> : <Image source={{ uri: logoUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.logo} />}
         <Text style={styles.marker} accessibilityLabel="Test network">TESTNET</Text>
       </View>
-      {hero ? <Image source={{ uri: heroUri }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.hero} /> : null}
+      {hero ? <Image source={{ uri: heroUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.hero} /> : null}
       {children}
       <Text style={styles.foot}>{SHORT_DISCLAIMER}</Text>
     </ScrollView>
@@ -93,8 +96,8 @@ export function Button({ label, onPress, kind = 'secondary', disabled = false, b
       accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off} onPress={onPress}
       style={[styles.button, kind === 'primary' && styles.buttonPrimary, kind === 'quiet' && styles.buttonQuiet, off && styles.buttonOff]}
     >
-      {busy ? <ActivityIndicator color={colors.white} style={styles.spinner} /> : null}
-      <Text style={[styles.buttonText, kind === 'quiet' && styles.buttonQuietText]}>{label}</Text>
+      {busy ? <ActivityIndicator color={kind === 'primary' ? colors.white : colors.buttonText} style={styles.spinner} /> : null}
+      <Text style={[styles.buttonText, kind === 'primary' && styles.buttonPrimaryText, kind === 'quiet' && styles.buttonQuietText]}>{label}</Text>
     </Pressable>
   );
 }
@@ -298,11 +301,12 @@ const styles = StyleSheet.create({
   hint: { ...body, color: colors.faint, fontSize: sizes.hint, lineHeight: 19, marginTop: space.s },
   mono: { color: colors.soft, fontSize: sizes.hint, lineHeight: 20, marginTop: space.s, fontFamily: fonts.mono },
   card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.line, borderRadius: radius.l, paddingVertical: 14, paddingHorizontal: 18, marginTop: space.m, minHeight: 48 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.button, borderRadius: radius.l, paddingVertical: 14, paddingHorizontal: 18, marginTop: space.m, minHeight: 48 },
   buttonPrimary: { backgroundColor: colors.action },
   buttonQuiet: { backgroundColor: 'transparent', borderColor: colors.edge, borderWidth: 1 },
   buttonOff: { opacity: 0.5 },
-  buttonText: { ...body, color: colors.white, fontSize: sizes.input, fontWeight: weights.strong },
+  buttonText: { ...body, color: colors.buttonText, fontSize: sizes.input, fontWeight: weights.strong },
+  buttonPrimaryText: { color: colors.white },
   buttonQuietText: { color: colors.soft },
   spinner: { marginRight: 10 },
   progress: { flexDirection: 'row', alignItems: 'center', marginTop: space.m },

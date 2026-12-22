@@ -44,6 +44,33 @@ export function parseAmount(input: string, decimals: number): ParsedAmount {
   return { ok: true, units };
 }
 
+/** A key of the wallet's own number pad: a digit, the decimal separator, delete the last sign, or clear all. */
+export type AmountKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'separator' | 'delete' | 'clear';
+
+/**
+ * The amount text after one key of the number pad. A key that would make the text something
+ * `parseAmount` refuses is ignored: a second separator, more decimals than the token has, a number
+ * too large to hold. The text is then returned unchanged, so the caller can tell that nothing happened.
+ */
+export function pressAmountKey(text: string, key: AmountKey, decimals: number): string {
+  checkDecimals(decimals);
+  if (key === 'clear') return '';
+  if (key === 'delete') return text.slice(0, -1);
+  const separator = /[.,]/.exec(text);
+  if (key === 'separator') {
+    if (decimals === 0 || separator) return text;
+    return text === '' ? '0.' : `${text}.`;
+  }
+  if (separator) {
+    if (text.length - separator.index - 1 >= decimals) return text;
+    return text + key;
+  }
+  // No number starts with a needless zero: the next digit takes its place.
+  const next = text === '0' ? key : text + key;
+  const parsed = parseAmount(next, decimals);
+  return !parsed.ok && parsed.problem === 'too-large' ? text : next;
+}
+
 export type FormatOptions = {
   /** Always show at least this many decimals. Default 0. */
   minFraction?: number;

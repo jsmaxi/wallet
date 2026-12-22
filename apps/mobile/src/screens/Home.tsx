@@ -8,6 +8,8 @@ import { forgetRecoveredHere, session, wasRecoveredHere } from '../wallet';
 import { useBackCloses } from '../back';
 import { dockFor, prefs, usePrefs } from '../prefs';
 import { colors, fonts, sizes, space, tones, weights } from '../theme';
+import { ActivityCard } from '../ActivityList';
+import { useActivity } from '../useActivity';
 import { useBalances } from '../useBalances';
 import { useKeys } from '../useKeys';
 import { useLimits } from '../useLimits';
@@ -23,9 +25,10 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
   onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onSettings: () => void; onAbout: () => void;
 }) {
   const { balances, funds } = useBalances(wallet.address);
+  const { activity, state: recent } = useActivity(wallet.address);
   const keys = useKeys(wallet.address).state;
   const limits = useLimits(wallet.address).state;
-  const { edge: chosenEdge, density, hidden } = usePrefs();
+  const { edge: chosenEdge, density, hidden, theme } = usePrefs();
   // After a recovery on this browser, until the person has seen it or opened Settings.
   const [recovered, setRecovered] = useState(() => wasRecoveredHere(wallet.address));
   // The window's width as this screen has it. Zero until it has been laid out.
@@ -82,7 +85,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
         </Hint>
         <View style={styles.line}>
           <TextButton label={hidden ? 'Show the balances' : 'Hide the balances'} onPress={() => prefs.set({ hidden: !hidden })} />
-          <TextButton label="Refresh" disabled={funds.refreshing || funds.funding !== 'idle'} onPress={() => void balances?.refresh()} />
+          <TextButton label="Refresh" disabled={funds.refreshing || funds.funding !== 'idle'} onPress={() => { void balances?.refresh(); void activity?.read(); }} />
         </View>
 
         {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
@@ -98,6 +101,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
         {funds.error ? <ErrorNotice error={funds.error} /> : null}
 
         {fundsCard ? <TestFundsCard balances={balances} funds={funds} empty={empty} /> : null}
+
+        <ActivityCard state={recent} hiddenAs={hidden ? HIDDEN_AMOUNT : null} onRead={() => void activity?.read()} />
 
         {ready && !empty ? (
           <Card>
@@ -131,6 +136,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
         // Moving the panel is done from inside it, so it stays as it is, open, on its new edge.
         edge={edge} onEdge={(next) => { setPressed(open); prefs.set({ edge: next }); }}
         density={density} onDensity={(next) => prefs.set({ density: next })}
+        theme={theme} onTheme={(next) => prefs.set({ theme: next })}
         address={truncateMiddle(wallet.address)} hidden={hidden}
         tokens={tokens} updated={funds.updatedAt ? clock(funds.updatedAt) : null}
         actions={[

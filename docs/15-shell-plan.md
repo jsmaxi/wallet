@@ -162,7 +162,7 @@ Not done in slice 15, on purpose:
 - A large amount wraps onto a second line when it does not fit. It is not shrunk
 - Nothing was opened on a phone. Whether a phone's browser takes `viewport-fit=cover` when it is added after the page has loaded is **(unverified)**
 
-### Fonts: files named, nothing downloaded
+### Fonts: files named (added 2026-12-22, see "After slice 17")
 
 Choice 4A says the files are named before anything is fetched. These two, both variable fonts, Latin letters only, licence SIL OFL 1.1:
 
@@ -256,6 +256,35 @@ Known, not done:
 - A browser may treat a step that a page puts back without a press as one it can skip. Then a second Back during a lock could leave the site. **(unverified)**, seen in no test here
 - The phone's own Back button and gesture have not been tried. A native Android build would need its own Back handling
 - The explorer has no page for a code hash that this was checked against, so the wallet code has no link
+
+### After slice 17: colours, fonts, number pad, activity (written 2026-12-22)
+
+Asked for in one go after step 4 was built: the brand fonts, an own number pad, an activity list, a dark / light / system switch that is kept, and a scheme of five colours (the logo's red and blue, black, white, grey). This replaces choices 2A (dark Ink surface) and 3A (Cardinal only in the logo), and takes up 5C (own number pad) and the fonts of 4A.
+
+- **Colours and schemes.** `theme.ts` holds a dark and a light set of values under the same names. In the browser each colour is a named style value and `pageHead.ts` writes both sets, so the scheme is one attribute on the page. `appearance.ts` turns the stored choice (`system`, `dark`, `light` in `prefs.ts`, default `system`) into dark or light and follows the device's setting while the choice is `system`. The browser's bar colour and its own controls follow. `brand.ts` gained the two light-ground logos. The choice sits in the wallet panel under "Display settings" (was "Panel settings"). Colour tables and contrast in `10-brand.md`
+- **Fonts.** The two files named above were fetched once from the package registry's file mirror into an empty folder, compared with the recorded checksums (both equal, and equal from a second mirror), and copied with their licence texts to `apps/mobile/public/fonts/`. `FONT_FACES` names them. No package was installed
+- **Number pad.** `NumberPad.tsx`: an amount field with a pad of twelve keys under it, 56 points high. The field asks the device for no keyboard of its own, so a phone shows none. A plugged-in keyboard and pasting still work. What a key does is one tested function of the engine (`pressAmountKey`): one separator, no more decimals than the token has, no needless zero in front, nothing too large to hold. Used for the amount in Send and for a spending limit
+- **Activity.** Engine module `activity`: reads the token contracts' own event records (transfer, mint, burn) that name the wallet, newest first, in steps, and shows what it has while it reads. Only events of listed tokens count. Shown on the first screen with a link to each transaction. What was read is kept in the browser and checked again before it is shown, so a later visit reads only what is new
+- **Why not Horizon.** Horizon lists payments per classic account and has no such list for a smart wallet's address. The network's data service (RPC `getEvents`) has the events, and keeps them for 120,960 ledgers, which is seven days. That is the "past 7 days"
+
+Measured on the test network, 2026-12-22:
+
+- One request covers at most 10,000 ledgers. A longer stretch is cut short without an error, and the place marker in the answer tells how far it came. The adapter checks that marker
+- Asking by contract (the XLM contract and the test token) was slow, 5 to 10 seconds per 10,000 ledgers, and often ended in "request exceeded processing limit threshold". Asking by topic only (transfer from, transfer to, mint to, burn from this wallet) took 1 to 4 seconds for the same stretch and did not fail. The app asks by topic and the engine drops events of contracts that are not listed
+- A full first read of seven days took about 45 seconds with two requests at a time. A later visit asked for 7 to 11 ledgers
+- A page of events and its marker cannot be combined with a ledger range: the next page is asked for by marker alone
+
+Checked in the test page, 375 points and wide, both schemes: dark, light and "as the device" (following a change of the device's setting), kept over a reload and a sign-out. Both fonts load from the app's own address. A payment typed on the pad (2.5 XLM) was confirmed and appeared in the list. A test token claim appeared as "Added". Hidden balances hide the list's amounts. A caution, a note and a stop are told apart in both schemes. No control under 44 points, no sideways scrolling, no error from the app in the console. 346 tests pass (330 before).
+
+Not covered:
+
+- Nothing is type-checked yet. The next run of the checks on GitHub is the first
+- Whether the web export copies `public/` is **(unverified)**. If it does not, the device's typeface shows and nothing else changes
+- No phone: whether a phone really keeps its keyboard away from the amount field, and how the pad feels, is **(unverified)**
+- A wallet with more than 200 events in one stretch of ledgers has not been seen. The paging for it is written and unproven
+- The first read of a week is slow on the public service. It is shown as progress, not hidden
+- The list is money only. Approvals and rule changes are not in it
+- Checks 114 to 129 in `apps/mobile/README.md`
 
 ### Seen on the way, not changed
 

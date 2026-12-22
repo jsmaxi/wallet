@@ -1,15 +1,15 @@
 // Wires the engine to the outside world. Screens import from here.
 import {
-  TESTNET, createBalances, createKeys, createLimits, createOutsideCalls, createPipeline, createRecovery, createRuleChanges, createSession,
+  TESTNET, createActivity, createBalances, createKeys, createLimits, createOutsideCalls, createPipeline, createRecovery, createRuleChanges, createSession,
   sponsorPaysFor,
 } from '@jayx/core';
 import type {
-  Balances, FaucetPort, Keys, LedgerPort, Limits, OutsideCalls, Pipeline, Recovery, RuleChanges, RulesPort, Wallet,
+  Activity, Balances, FaucetPort, Keys, LedgerPort, Limits, OutsideCalls, Pipeline, Recovery, RuleChanges, RulesPort, Wallet,
 } from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
-import { claimCall, readLimit, readRules, sendTestFunds, tokenBalance } from './adapters/stellar';
+import { EVENT_SPAN, claimCall, readEventRange, readLimit, readRules, readTokenEvents, sendTestFunds, tokenBalance } from './adapters/stellar';
 import { createOutsideCallPort } from './adapters/outsideCalls';
 import { createRecoveryPort } from './adapters/recovery';
 import { createRuleChangePort } from './adapters/ruleChanges';
@@ -48,6 +48,21 @@ const faucet: FaucetPort = {
 /** A balances store for one wallet. Whoever makes it disposes of it when the wallet is closed. */
 export function balancesOf(address: string): Balances {
   return createBalances({ ledger, faucet, tokens: TESTNET.tokens, owner: address });
+}
+
+// What the network's events said about this wallet when they were last read. Public information,
+// kept so that a later visit reads only what is new. The engine checks it before showing any of it.
+const activityKey = (wallet: string) => `jayx/activity/v1/${wallet}`;
+
+/** The activity of one wallet over the time the network keeps events. Whoever makes it disposes of it. */
+export function activityOf(address: string): Activity {
+  let saved: unknown = null;
+  try { saved = JSON.parse(globalThis.localStorage.getItem(activityKey(address)) ?? 'null'); } catch { /* read afresh */ }
+  return createActivity({
+    port: { range: readEventRange, events: (wallet, _tokens, from, to) => readTokenEvents(wallet, from, to) },
+    wallet: address, tokens: TESTNET.tokens, span: EVENT_SPAN, saved,
+    onSave: (value) => { try { globalThis.localStorage.setItem(activityKey(address), JSON.stringify(value)); } catch { /* shown, not kept */ } },
+  });
 }
 
 // Addresses this wallet has paid from this browser. Public information, kept so that a first

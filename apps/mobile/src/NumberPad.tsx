@@ -1,0 +1,89 @@
+// The wallet's own number pad, with the field it fills. An amount is typed on keys the app draws
+// itself, the same on every device, so the phone's keyboard does not cover the screen while a sum of
+// money is entered. The field is still a real one: a keyboard that is plugged in and pasting keep working.
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { pressAmountKey } from '@jayx/core';
+import type { AmountKey } from '@jayx/core';
+import { colors, figures, fonts, radius, sizes, space, weights } from './theme';
+
+type PadKey = { key: AmountKey; sign: string; label: string };
+
+const digit = (sign: AmountKey): PadKey => ({ key: sign, sign, label: sign });
+const SEPARATOR: PadKey = { key: 'separator', sign: '.', label: 'Decimal point' };
+const DELETE: PadKey = { key: 'delete', sign: '\u232B', label: 'Delete the last digit' };
+
+const ROWS: PadKey[][] = [
+  [digit('1'), digit('2'), digit('3')],
+  [digit('4'), digit('5'), digit('6')],
+  [digit('7'), digit('8'), digit('9')],
+  [SEPARATOR, digit('0'), DELETE],
+];
+
+/** A labelled amount field with the number pad under it. `decimals` is how many the token has. */
+export function AmountField(props: {
+  label: string; value: string; onChangeText: (text: string) => void; decimals: number;
+  placeholder?: string; disabled?: boolean; autoFocus?: boolean;
+}) {
+  const { value, decimals, disabled = false } = props;
+  const press = (key: AmountKey) => {
+    const next = pressAmountKey(value, key, decimals);
+    if (next !== value) props.onChangeText(next);
+  };
+  return (
+    <View>
+      <Text style={styles.label}>{props.label}</Text>
+      <TextInput
+        style={[styles.field, disabled ? styles.off : null]}
+        value={value} onChangeText={props.onChangeText} editable={!disabled} autoFocus={props.autoFocus}
+        placeholder={props.placeholder} placeholderTextColor={colors.dim} accessibilityLabel={props.label}
+        autoCapitalize="none" autoCorrect={false} spellCheck={false}
+        // No keyboard of the device comes up: the pad below is the keyboard.
+        inputMode="none"
+      />
+      <View style={[styles.pad, disabled ? styles.off : null]} accessibilityLabel="Number pad">
+        {ROWS.map((row, index) => (
+          <View key={index} style={styles.row}>
+            {row.map((item) => {
+              const idle = disabled
+                || (item.key === 'separator' && (decimals === 0 || /[.,]/.test(value)))
+                || (item.key === 'delete' && value === '');
+              return (
+                <Pressable
+                  key={item.label} accessibilityRole="button" accessibilityLabel={item.label}
+                  accessibilityState={{ disabled: idle }} disabled={idle}
+                  onPress={() => press(item.key)}
+                  // Holding the delete key empties the field.
+                  onLongPress={item.key === 'delete' ? () => press('clear') : undefined}
+                  style={({ pressed }) => [styles.key, pressed && styles.keyDown, idle && styles.keyIdle]}
+                >
+                  <Text style={[styles.sign, item.key === 'delete' && styles.signDelete]}>{item.sign}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const KEY_HEIGHT = 56;
+
+const styles = StyleSheet.create({
+  label: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.hint, fontWeight: weights.strong, marginTop: 14 },
+  field: {
+    ...figures, fontFamily: fonts.display, color: colors.text, backgroundColor: colors.ink, borderColor: colors.edge, borderWidth: 1,
+    borderRadius: radius.m, paddingVertical: 14, paddingHorizontal: space.m, marginTop: 6, fontSize: sizes.title, fontWeight: weights.bold, minHeight: 48,
+  },
+  off: { opacity: 0.6 },
+  pad: { marginTop: space.m, marginHorizontal: -space.xs },
+  row: { flexDirection: 'row' },
+  key: {
+    flex: 1, height: KEY_HEIGHT, alignItems: 'center', justifyContent: 'center', margin: space.xs,
+    backgroundColor: colors.raised, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl,
+  },
+  keyDown: { backgroundColor: colors.button, borderColor: colors.link },
+  keyIdle: { opacity: 0.35 },
+  sign: { ...figures, fontFamily: fonts.display, color: colors.text, fontSize: sizes.second, fontWeight: weights.medium, lineHeight: 32 },
+  signDelete: { fontFamily: fonts.text, fontSize: sizes.unit, color: colors.soft },
+});

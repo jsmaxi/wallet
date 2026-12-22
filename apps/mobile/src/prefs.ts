@@ -1,10 +1,12 @@
-// How this browser shows the wallet: where the wallet panel is docked, how much it shows, and
-// whether amounts are hidden. Kept in the browser, per browser. These are preferences, not secrets,
+// How this browser shows the wallet: where the wallet panel is docked, how much it shows, whether
+// amounts are hidden, and whether the app is dark or light. Kept in the browser, per browser. These are preferences, not secrets,
 // and nothing here is needed to open or use the wallet.
 import { useSyncExternalStore } from 'react';
 
 export type DockEdge = 'bottom' | 'top' | 'left' | 'right';
 export type Density = 'condensed' | 'full';
+/** Dark, light, or whatever the device is set to. */
+export type ThemeChoice = 'system' | 'dark' | 'light';
 
 export type Prefs = {
   /** Where the wallet panel is docked. Null: not chosen yet, the app picks by the window's width. */
@@ -12,10 +14,11 @@ export type Prefs = {
   density: Density;
   /** Amounts are shown as dots on the first screen and in the wallet panel. */
   hidden: boolean;
+  theme: ThemeChoice;
 };
 
 const KEY = 'jayx/prefs/v1';
-const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false };
+const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system' };
 const EDGES: readonly string[] = ['bottom', 'top', 'left', 'right'];
 
 /** Only values the app knows are taken from what is stored. Anything else falls back to the default. */
@@ -23,11 +26,12 @@ function load(): Prefs {
   try {
     const stored: unknown = JSON.parse(globalThis.localStorage.getItem(KEY) ?? 'null');
     if (typeof stored !== 'object' || stored === null) return DEFAULTS;
-    const { edge, density, hidden } = stored as Record<string, unknown>;
+    const { edge, density, hidden, theme } = stored as Record<string, unknown>;
     return {
       edge: typeof edge === 'string' && EDGES.includes(edge) ? (edge as DockEdge) : null,
       density: density === 'full' ? 'full' : 'condensed',
       hidden: hidden === true,
+      theme: theme === 'dark' || theme === 'light' ? theme : 'system',
     };
   } catch {
     return DEFAULTS;

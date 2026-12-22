@@ -13,10 +13,11 @@ import { forgetRecoveredHere, ruleChangesOf } from '../wallet';
 import { useBackLock } from '../back';
 import { useKeys } from '../useKeys';
 import { useLimits } from '../useLimits';
+import { AmountField } from '../NumberPad';
 import { AddCode } from './AddCode';
 import { AddPasskey } from './AddPasskey';
 import {
-  Body, Button, Card, Check, ErrorNotice, Field, Heading, Hint, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
+  Body, Button, Card, Check, ErrorNotice, Heading, Hint, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
 } from '../ui';
 
 const IDLE: RuleChangesState = {
@@ -219,7 +220,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
         <Title>Set a limit</Title>
         <Hint>The most that payments of {token.symbol} from this wallet may add up to within {periodWords(LEDGERS_PER_DAY)}.</Hint>
         <Card>
-          <Field label={`Limit in ${token.symbol}`} value={amount} onChangeText={setAmount} placeholder="0" decimal big autoFocus />
+          <AmountField label={`Limit in ${token.symbol}`} value={amount} onChangeText={setAmount} decimals={token.decimals} placeholder="0" autoFocus />
           <Hint>
             The period is counted in ledgers of the network, {LEDGERS_PER_DAY.toLocaleString('en-US')} of them, which is about a day. It moves along: each payment stops counting about a day after it was made.
           </Hint>
