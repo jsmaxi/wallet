@@ -160,6 +160,7 @@ Choices taken (all A): the demo page lives in `demo/dapp` for a second host proj
 - App: `src/adapters/siteWindow.ts` (the messages), `src/screens/SiteRequest.tsx` (the screens of a window a site opened), `src/CallReview.tsx` (the review card, moved out of the Paste screen so both show the same), `Welcome` shows "A site is waiting" when no wallet is open, `stellar.ts` reads one lone operation after the three forms it already knew
 - App, frame rule: `src/framed.ts`. Shown inside another page, the app draws one sentence and a button to open itself in a tab, and starts nothing. The host headers below say the same to the browser
 - Host: `vercel.json` sends `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` with every page **(unverified until the next deploy)**
+- Demo site on the host: the first deploy failed with "No Output Directory named dist found". The project expected the output of a build, and this folder has none. `demo/dapp/vercel.json` now sets no framework, no install, no build and the folder itself as the output, which takes precedence over the project settings **(unverified until the next deploy)**
 - Demo site: `demo/dapp` (`index.html`, `page.css`, `page.js`, `wallet-client.js`, `encode.js`, `serve.mjs`, `README.md`). Node built-ins only, its own content rule in the page, no address of a host in it
 
 **Rules the wallet keeps**

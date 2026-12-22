@@ -25,6 +25,7 @@ The files:
 - `wallet-client.js`: opens the wallet's window and passes the messages
 - `encode.js`: writes one contract call in the network's binary format by hand, so the page needs no library
 - `serve.mjs`: serves these files on your computer
+- `vercel.json`: settings for the host, see "Put it on a host"
 
 The page loads nothing from other sites. It asks the test network one question, the number of the latest ledger, to set the end date of a permission.
 
@@ -44,7 +45,9 @@ The browser must allow this page to open a window. A press on a button counts as
 
 ## Put it on a host
 
-The folder is a static site. No install and no build step. On a host, make a second project next to the wallet's, with `demo/dapp` as its root folder, no framework and no build command. Open it once with `?wallet=` and the wallet's address.
+The folder is a static site. No install and no build step. On a host, make a second project next to the wallet's, with `demo/dapp` as its root folder. Open it once with `?wallet=` and the wallet's address.
+
+For Vercel the folder has its own `vercel.json`. It says: no framework, no install, no build, and the folder itself is what gets served. The only project setting to make by hand is **Root Directory**, which must be `demo/dapp`. If a deploy fails with "No Output Directory named ... found", the project is looking for the output of a build that does not exist here. Check that Root Directory is set, and that Output Directory in the project settings is not overridden.
 
 The site and the wallet must be on different addresses. That is the point of the demo: the wallet treats the site as a stranger.
 
