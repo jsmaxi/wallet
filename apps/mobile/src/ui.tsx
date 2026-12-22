@@ -238,10 +238,14 @@ export function Placeholder({ label }: { label: string }) {
 }
 
 /** A calm, positive or neutral message that is not an error. */
-export function Notice({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
+export function Notice({ children, onDismiss, tone = 'good' }: {
+  children: ReactNode; onDismiss?: () => void;
+  /** `caution` for something to keep in mind, in the colours of a caution. */
+  tone?: 'good' | 'caution';
+}) {
   return (
-    <View style={[styles.notice, styles.noticeGood]} accessibilityLiveRegion="polite">
-      <View style={[styles.noticeBar, styles.barGood]} />
+    <View style={[styles.notice, tone === 'caution' ? styles.noticeWarn : styles.noticeGood]} accessibilityLiveRegion="polite">
+      <View style={[styles.noticeBar, tone === 'caution' ? styles.barWarn : styles.barGood]} />
       <Text style={styles.noticeTitle}>{children}</Text>
       {onDismiss ? (
         <Pressable accessibilityRole="button" onPress={onDismiss} style={styles.link}>
@@ -306,9 +310,17 @@ export function Groups({ groups }: { groups: string[] }) {
 }
 
 /** A small action that sits next to other content: paste, change, details. */
-export function TextButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+export function TextButton({ label, onPress, disabled = false, icon }: {
+  label: string; onPress: () => void; disabled?: boolean;
+  /** A sign in front of the words. */
+  icon?: IconName;
+}) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.link, disabled && styles.buttonOff]}>
+    <Pressable
+      accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+      style={[styles.link, icon ? styles.linkWithIcon : null, disabled && styles.buttonOff]}
+    >
+      {icon ? <View style={styles.linkIcon}><Icon name={icon} size={18} tone="link" /></View> : null}
       <Text style={styles.linkText}>{label}</Text>
     </Pressable>
   );
@@ -486,6 +498,8 @@ const styles = StyleSheet.create({
   placeholder: { height: 44, width: '60%', borderRadius: radius.m, backgroundColor: colors.line, marginTop: space.m },
   // As wide as its words, not as wide as the card: a press beside it does nothing.
   link: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', alignSelf: 'flex-start', marginRight: space.xl },
+  linkWithIcon: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
+  linkIcon: { marginRight: space.s },
   linkText: { ...body, color: colors.link, fontSize: sizes.label, fontWeight: weights.strong },
   foot: { ...body, color: colors.dim, fontSize: sizes.small, lineHeight: 17, marginTop: space.xl },
 });

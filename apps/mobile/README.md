@@ -42,14 +42,14 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
-Where things are: the first screen shows the balances, and right under them the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It lists the balances and then, one line each with a sign in front: **Test funds**, **Security** (the wallet's keys and spending limits), **About** and **View on the explorer**. Below that come **Name this wallet**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
+Where things are: the first screen shows the balances, and right under them the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It lists the balances and then, one line each with a sign in front: **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **About**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name this wallet**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
 
 1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC
 2. **Reload the page.** The same wallet opens again without a prompt
 3. **Sign out, then Sign in.** One prompt, the same wallet
 4. **A browser that has never seen the wallet.** Sign out, clear the site's data in the browser or open the address in a second browser, then Sign in. One prompt, the same wallet
 5. **Close a prompt on purpose.** The page should say that nothing was sent
-6. **Build check.** Press **About**, a link at the bottom of the first screen, then **Build check**. The verdict says "Workspace works" and the list says "All code came from this address"
+6. **Build check.** Press **About**, a link under the opening text of the first screen, then **Build check**. The verdict says "Workspace works" and the list says "All code came from this address"
 7. **Get test XLM.** On the first screen of the empty wallet press "Get test XLM". No device prompt. After about fifteen seconds the balance reads 1,000.00 XLM and a note next to the button says "1,000 XLM arrived"
 8. **Compare with the explorer.** In the wallet panel press "View on the explorer". The XLM balance there should be the same
 9. **Reload the page.** The balance is read again and shows the same figure
@@ -228,7 +228,7 @@ Every screen now takes its colours, type sizes and distances from one file, `src
 The fee sponsor needs no new version for these checks.
 
 83. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
-84. **The logo.** Signed out, the first screen shows the large logo above "Your wallet, opened by you alone". Every other screen shows the small logo at the top left and TESTNET at the top right. TESTNET can be pressed, see check 153
+84. **The logo.** Signed out, the first screen shows the large logo above "Your wallet. Move freely. Stay sovereign.". Every other screen shows the small logo at the top left and TESTNET at the top right. TESTNET can be pressed, see check 153
 85. **The browser tab.** The tab reads "JAYX Wallet" and shows the two birds of the logo as its icon, with no tile behind them. On a dark tab they are the lighter red and blue, on a light tab the darker pair
 86. **Everything as before.** Sign in and walk through Send up to the review, Receive, Paste a transaction with an example, and Security. Each reads as it did. On a narrow window nothing needs sideways scrolling
 87. **The keyboard.** Press the Tab key a few times. The control it reaches gets a blue ring. A button pressed with the mouse or a finger shows no ring
@@ -245,8 +245,8 @@ The first screen is a calm page: the balances, a way to hide them, the buttons S
 The fee sponsor needs no new version for these checks.
 
 91. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 330 passed. The type check prints no error
-92. **Open and close.** On a narrow window press the bar at the bottom. The panel slides up and the page behind it dims. It lists the balances and, under them, the lines Test funds, Security, About and View on the explorer. Press the bar again, or the dimmed page: it closes
-93. **Every action.** On the first screen press Send, Receive and Paste in turn and come back from each. From the panel open Test funds, Security and About in turn and come back from each. Each opens the screen it names, and the panel is closed again on return. In the panel Test funds, Security, About and View on the explorer stand one under the other, each with its own sign. Below a line follow the line for the wallet's name, then Display settings, and last, below a line of its own, Sign out
+92. **Open and close.** On a narrow window press the bar at the bottom. The panel slides up and the page behind it dims. It lists the balances and, under them, the lines Test funds, Contacts, Security, About, Support and View on the explorer. Press the bar again, or the dimmed page: it closes
+93. **Every action.** On the first screen press Send, Receive and Paste in turn and come back from each. From the panel open Test funds, Security and About in turn and come back from each. Each opens the screen it names, and the panel is closed again on return. In the panel Test funds, Contacts, Security, About, Support and View on the explorer stand one under the other, each with its own sign. Below a line follow the line for the wallet's name, then Display settings, and last, below a line of its own, Sign out
 94. **A payment from the first screen.** Press Send and make a small payment as in checks 11 and 12. After **Done** the first screen shows the lower balance
 95. **Hide the balances.** Press the eye at the top right of the first screen. Resting the pointer on it shows its title, "Hide the balances". All amounts become dots, on the page and on the bar, and the eye is crossed out. Reload the page: they are still hidden. Press the crossed-out eye, titled "Show the balances"
 96. **More detail.** Open the panel, press **Display settings** and choose **Full**. A line says when the balances were read, a token with a spending limit shows what is left of it, a token with a price shows what it is worth, and the choices under Display settings carry small signs
@@ -466,6 +466,33 @@ Good to know:
 173. **Shorter texts.** Open the panel and press **Test funds**. The card reads "Free test funds, with no real value. Each request adds 1,000 XLM or 1,000 JTEST." and, above the USDC button, "USDC comes from its issuer's faucet. Choose Stellar testnet there and paste this wallet's address."
 174. **The cross.** Press TESTNET. The card has a cross in its top right corner and no "Close" link. The cross closes the card
 175. **Sign out, apart.** Open the panel and scroll to its end. There is clear space between the last line above and **Sign out**, more than between any other two lines
+
+### Contacts, the balance list, Back on every screen and smaller things
+
+176. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 389 passed. The type check prints no error
+177. **The opening line.** Signed out, the first screen reads "Your wallet. Move freely. Stay sovereign." Right under the text about the passkey stands **About** with a round sign in front. There is no About link at the end of the page any more
+178. **The name on the passkey.** Under "New here" type `Trip` into **Wallet name (optional)** and press **Create wallet**. The device prompt, and later the device's list of passkeys, names the passkey "JAYX Trip (test)" with the date. Create a wallet with the field left empty: its passkey is named "JAYX testnet wallet" as before
+179. **The balance list.** On the first screen every token has one line: its coin and its symbol at the left, the amount at the right, and a thin line between two tokens. The worth of a priced token stands under its amount, at the right
+180. **The eye hides the address.** Press the eye. The amounts turn into dots, and so does the address on the bar of the wallet panel. The wallet's name stays. Press the eye again: both are back
+181. **Coming later.** Under the three main buttons a row titled COMING LATER holds five small tiles with a broken outline: Swap, Bridge, Perps, Stocks and NFTs. Press Swap: a line under the row says that Swap is not built yet. Press it again: the line is gone. Nothing else happens
+182. **Support, language and no logo in the panel.** Open the panel. If the build names a support address, the list has a line **Support**, which opens that address in the browser. The address comes from the build setting `EXPO_PUBLIC_SUPPORT_URL`. In a run without that setting the line is not there, which is right. Press **Display settings**: the last choice is **Language** with **EN** alone, chosen. On a wide window choose **Dock to: Left**: the narrow strip at the side shows its grip and no logo
+183. **Back stays, everywhere.** Open Send, Receive, Paste, Test funds, Security and Contacts in turn. Each has its Back, Cancel or Done button at the bottom of the screen at once, and it stays there while the page scrolls. Where the page is longer than the screen the sign **More below** stands above it. On a review, while the device is asked or the transaction is sent, Cancel is greyed
+184. **Add a contact.** Open the panel and press **Contacts**. The screen starts with a caution: a name is only a label. Type `Anna-B!` as the name: the field reads `AnnaB`. Paste an address with its last characters cut off and press **Save the contact**: a message says the address does not check out. Paste a whole address and save: the list shows the name, what kind of address it is and the address in groups of four
+185. **No two alike.** Try to save a second contact with the same name in other capitals: it is refused. Try to save the same address under another name: the message says under which name it is saved already
+186. **A secret key is not kept.** Only with a throwaway test key: paste a secret key into the address field. The field is emptied at once and a message says why
+187. **Change, remove, remove all.** Press **Change** on a contact: the form holds its name and address. Change the name and press **Save the change**. Press **Remove**: the line asks first. Press **Keep**, then Remove again and confirm: the contact is gone. Reload the page: the others are still there. Press **Remove all contacts** and confirm: the list is empty
+188. **Pick a contact in Send.** With a contact saved, press Send. A card **Contacts** lists the names. Press one: its address fills the field, shown in full, and a line reads "In your contacts as" with the name. Go on to the review: under the address a row reads IN YOUR CONTACTS AS with the name
+189. **Names in the activity list.** Save the sender or the recipient of a listed payment as a contact. On the first screen that line now reads the name in front of the short address
+
+Good to know:
+
+- Contacts are kept on this browser and nowhere else. They are not stored on the network, not sent to the fee sponsor and not told to a site that asks the wallet. There is one list for the browser, whichever wallet is open
+- A contact's name is a label and proves nothing. The checks of a payment do not look at the list: the review still shows the full address, and a first payment to an address is still pointed out
+- The wallet cannot know whether a saved address is right. A payment to a wrong address cannot be taken back
+- The name on a passkey is set when the passkey is made and cannot be changed by the app afterwards. Renaming the wallet in the panel changes the name in the app only
+- With the balances hidden, the Receive screen and the activity list still show addresses. Hiding is for a glance over the shoulder, not for more
+- The five tiles under COMING LATER do nothing. Each needs a protocol on the test network first
+- Not seen: any of this on a phone, and the passkey's name in a real device prompt. The test browser used a simulated passkey, which was handed the name "JAYX Trip2027abcd (test)"
 
 ## If the dev server page stays blank or will not load
 

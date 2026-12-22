@@ -59,7 +59,7 @@ export function AddCode({ wallet, onReady, onCancel }: { wallet: Wallet; onReady
 
   if (stage === 'explain') {
     return (
-      <Screen>
+      <Screen foot={<Button label="Cancel" kind="quiet" onPress={onCancel} />}>
         <Title>Add a recovery code</Title>
         <Card>
           <Heading>A second key, on paper</Heading>
@@ -73,7 +73,6 @@ export function AddCode({ wallet, onReady, onCancel }: { wallet: Wallet; onReady
             The code is shown once. This app does not store it and cannot show it again. If you lose it, remove it here and add a new one.
           </Hint>
           <Button label="Show me a code" kind="primary" onPress={show} />
-          <Button label="Cancel" kind="quiet" onPress={onCancel} />
         </Card>
       </Screen>
     );
@@ -81,7 +80,7 @@ export function AddCode({ wallet, onReady, onCancel }: { wallet: Wallet; onReady
 
   if (stage === 'show' && made) {
     return (
-      <Screen>
+      <Screen foot={<Button label="Cancel" kind="quiet" onPress={onCancel} />}>
         <Title>Write this code down</Title>
         <Hint>All 14 groups, in order. It is not a key of your wallet yet: that happens after the next two steps.</Hint>
         <Card>
@@ -95,14 +94,13 @@ export function AddCode({ wallet, onReady, onCancel }: { wallet: Wallet; onReady
           <Button label="Copy the code" onPress={() => void copy()} />
           <Hint>Other apps on this device can read what you copy. Copy it only to paste it straight into a password manager.</Hint>
           {note ? <Notice>{note}</Notice> : null}
-          <Button label="Cancel" kind="quiet" onPress={onCancel} />
         </Card>
       </Screen>
     );
   }
 
   return (
-    <Screen>
+    <Screen foot={<Button label="Cancel" kind="quiet" onPress={onCancel} />}>
       <Title>Check what you wrote</Title>
       <Hint>Type these two groups from your copy. This makes sure a readable copy exists before the wallet depends on it.</Hint>
       <Card>
@@ -115,7 +113,6 @@ export function AddCode({ wallet, onReady, onCancel }: { wallet: Wallet; onReady
         {wrong ? <Problem>These are not the groups {asked.map((position) => position + 1).join(' and ')} of the code. Look at your copy again.</Problem> : null}
         <Button label="Check" kind="primary" disabled={typed.some((text) => text.trim().length < 4)} onPress={check} />
         <TextButton label="Show the code again" onPress={() => setStage('show')} />
-        <Button label="Cancel" kind="quiet" onPress={onCancel} />
       </Card>
     </Screen>
   );

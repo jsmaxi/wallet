@@ -9,6 +9,7 @@ import {
 import type { Pipeline, PipelineState, RecipientKind, TokenInfo, Wallet } from '@jayx/core';
 import { lastPasskeyRequestAt, paidAddresses, pipelineOf } from '../wallet';
 import { useBackLock } from '../back';
+import { useContacts } from '../contacts';
 import { useBalances } from '../useBalances';
 import { useLimits } from '../useLimits';
 import { AmountField } from '../NumberPad';
@@ -51,6 +52,11 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
   const [details, setDetails] = useState(false);
   const [timing, setTiming] = useState<{ prepareMs: number | null; promptMs: number | null }>({ prepareMs: null, promptMs: null });
   const [recent] = useState(() => paidAddresses(wallet.address).slice(0, 4));
+  // The person's own names for addresses. They help to find an address. They take no part in the checks.
+  const saved = useContacts();
+  const savedAs = (address: string): string | null => saved.find((contact) => contact.address === address)?.name ?? null;
+  const pickable = saved.filter((contact) => contact.address !== wallet.address);
+  const [allContacts, setAllContacts] = useState(false);
 
   // One pipeline for as long as this screen is open.
   const [pipeline, setPipeline] = useState<Pipeline | null>(null);
@@ -182,7 +188,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
 
   if (step === 'recipient') {
     return (
-      <Screen>
+      <Screen foot={<Button label="Cancel" kind="quiet" onPress={onClose} />}>
         <Title>Send</Title>
         <Hint>Step 1 of 3. Who to pay.</Hint>
         <Card>
@@ -195,11 +201,24 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
             <>
               <Hint>{recipient.kind === 'account' ? 'An account address.' : 'A contract address: a smart wallet or another contract.'} Compare the start and the end with what you were given.</Hint>
               <Mono>{inGroups(recipient.address).join(' ')}</Mono>
+              {savedAs(recipient.address) !== null ? <Hint>In your contacts as {savedAs(recipient.address)}.</Hint> : null}
             </>
           ) : null}
           <Button label="Continue" kind="primary" disabled={!recipient.ok} onPress={() => setStep('amount')} />
-          <Button label="Cancel" kind="quiet" onPress={onClose} />
         </Card>
+        {pickable.length > 0 ? (
+          <Card>
+            <Heading>Contacts</Heading>
+            <Hint>Names you gave to addresses on this browser. Picking one fills in its address, which you still check.</Hint>
+            {(allContacts ? pickable : pickable.slice(0, 5)).map((contact) => (
+              <TextButton
+                key={contact.address} icon="book"
+                label={`${contact.name} · ${truncateMiddle(contact.address, 5, 4)}`} onPress={() => onRecipientText(contact.address)}
+              />
+            ))}
+            {pickable.length > 5 && !allContacts ? <TextButton label={`Show all ${pickable.length}`} onPress={() => setAllContacts(true)} /> : null}
+          </Card>
+        ) : null}
         {recent.length > 0 ? (
           <Card>
             <Heading>Paid before</Heading>
@@ -215,7 +234,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
 
   if (step === 'amount') {
     return (
-      <Screen>
+      <Screen foot={<Button label="Cancel" kind="quiet" onPress={onClose} />}>
         <Title>Send</Title>
         <Hint>Step 2 of 3. How much.</Hint>
         <Card>
@@ -249,7 +268,6 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
           ) : null}
           {!amountCheck.ok && amountCheck.problem !== 'empty' ? <Problem>{amountCheck.message}</Problem> : null}
           <Button label="Review" kind="primary" disabled={!recipient.ok || !amountCheck.ok || !pipeline} onPress={onReview} />
-          <Button label="Cancel" kind="quiet" onPress={onClose} />
         </Card>
       </Screen>
     );
@@ -259,7 +277,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
   if (state.phase === 'done' && state.result && prepared) {
     const hash = state.result.hash;
     return (
-      <Screen>
+      <Screen foot={<Button label="Done" kind="primary" onPress={onClose} />}>
         <Title>Sent</Title>
         <Amount value={formatUnits(prepared.intent.units, prepared.intent.token.decimals)} unit={prepared.intent.token.symbol} />
         <Hint>Confirmed on the test network in ledger {state.result.ledger}.</Hint>
@@ -267,7 +285,6 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
           <Row label="TO">{truncateMiddle(prepared.intent.to, 6, 6)}</Row>
           <Mono>{inGroups(prepared.intent.to).join(' ')}</Mono>
           <Row label="NETWORK FEE">Free for you</Row>
-          <Button label="Done" kind="primary" onPress={onClose} />
           <Button label="View on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'tx', hash))} />
           <Button label="Send another" kind="quiet" onPress={another} />
           <TextButton label={details ? 'Hide details' : 'Details'} onPress={() => setDetails(!details)} />
@@ -284,7 +301,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
   }
 
   return (
-    <Screen>
+    <Screen foot={state.phase === 'failed' ? <Button label="Back to the wallet" kind="quiet" onPress={onClose} /> : <Button label="Cancel" kind="quiet" disabled={busy} onPress={onClose} />}>
       <Title>{state.phase === 'failed' ? 'Not sent' : 'Review'}</Title>
       {state.phase === 'failed' ? null : <Hint>Step 3 of 3. Check it, then confirm with your passkey.</Hint>}
       {pasted ? (
@@ -317,7 +334,6 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
             <Button label="Try again" kind="primary" disabled={!recipient.ok || !amountCheck.ok} onPress={onReview} />
           ) : null}
           <Button label="Change the payment" kind={state.error?.kind === 'not-confirmed' || state.error?.safeToRetry ? 'secondary' : 'primary'} onPress={change} />
-          <Button label="Back to the wallet" kind="quiet" onPress={onClose} />
         </Card>
       ) : null}
 
@@ -337,6 +353,10 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
               <>
                 <Row label="TO">{truncateMiddle(prepared.summary.transfer.to, 6, 6)}</Row>
                 <Mono>{inGroups(prepared.summary.transfer.to).join(' ')}</Mono>
+                {savedAs(prepared.summary.transfer.to) !== null ? (
+                  // A label the person typed. The address above is what gets paid.
+                  <Row label="IN YOUR CONTACTS AS">{savedAs(prepared.summary.transfer.to)}</Row>
+                ) : null}
               </>
             ) : (
               <Row label="WHAT IT DOES">The wallet cannot explain this transaction.</Row>
@@ -397,7 +417,6 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
             {state.phase === 'signing' ? <Progress>Waiting for your device.</Progress> : null}
             {state.phase === 'submitting' ? <Progress>Signed. Sending to the network. This takes a few seconds. Keep this page open.</Progress> : null}
             <Button label="Change the payment" kind={prepared.blocked ? 'primary' : 'secondary'} disabled={busy} onPress={change} />
-            <Button label="Cancel" kind="quiet" disabled={busy} onPress={onClose} />
           </Card>
         </>
       ) : null}

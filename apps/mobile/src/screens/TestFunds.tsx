@@ -66,7 +66,7 @@ export function TestFunds({ wallet, onClose }: { wallet: Wallet; onClose: () => 
   useBackLock(busy);
 
   return (
-    <Screen>
+    <Screen foot={<Button label="Back to the wallet" kind="quiet" disabled={busy} onPress={onClose} />}>
       <Title>Test funds</Title>
       <Hint>Funds for trying the wallet on the test network. They are not real money.</Hint>
 
@@ -82,7 +82,6 @@ export function TestFunds({ wallet, onClose }: { wallet: Wallet; onClose: () => 
 
       <TestFundsCard balances={balances} funds={funds} empty={false} />
 
-      <Button label="Back to the wallet" kind="quiet" disabled={busy} onPress={onClose} />
     </Screen>
   );
 }

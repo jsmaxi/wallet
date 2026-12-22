@@ -9,7 +9,10 @@ import { Body, Button, Card, ErrorNotice, Field, Heading, Hint, Progress, Row, S
 type Readiness = 'preparing' | 'ready' | ExplainedError;
 
 // Shown in the device prompt and in the device's passkey list. The date and time are added for us.
+// With a wallet name the label carries it, so that two wallets can be told apart when signing in.
+// The longest it gets is 24 characters, which is all a label may have: 5 + 12 + 7.
 const PASSKEY_LABEL = 'JAYX testnet wallet';
+const passkeyLabel = (name: string): string => (name === '' ? PASSKEY_LABEL : `JAYX ${name} (test)`);
 
 export function Welcome({ state, onAbout, onRecover, asking }: {
   state: SessionState; onAbout: () => void; onRecover: () => void;
@@ -29,8 +32,8 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
   const [name, setName] = useState('');
   const create = () => {
     // Nothing may run between the press and create(): it opens the device prompt.
-    const made = session.create(PASSKEY_LABEL);
     const wanted = name;
+    const made = session.create(passkeyLabel(wanted));
     if (wanted === '') return;
     // The address is known only once the wallet exists. The name goes with the wallet that was just made.
     void made.then(() => {
@@ -44,8 +47,9 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
 
   return (
     <Screen hero>
-      <Title>Your wallet, opened by you alone</Title>
+      <Title>Your wallet. Move freely. Stay sovereign.</Title>
       <Body>No password and no recovery phrase. Your device keeps a passkey, and your fingerprint, face or PIN unlocks it.</Body>
+      <TextButton label="About" icon="info" onPress={onAbout} />
 
       {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
       {startFailed ? <Button label="Check again" kind="quiet" onPress={() => void session.retryStart()} /> : null}
@@ -63,7 +67,7 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
         <Heading>New here</Heading>
         <Hint>Your device asks you to confirm once. That creates the passkey and the wallet. It costs nothing.</Hint>
         <Field label="Wallet name (optional)" value={name} onChangeText={(next) => setName(typeWalletName(next))} placeholder="Savings" exact disabled={busy} />
-        <Hint>Up to {WALLET_NAME_MAX} letters and digits, kept on this browser only. You can add or change it later.</Hint>
+        <Hint>Up to {WALLET_NAME_MAX} letters and digits. It names the wallet here and its passkey on your device. Here it can be changed later, on the passkey it stays.</Hint>
         <Button
           label="Create wallet" kind="primary"
           disabled={readiness !== 'ready' || busy} busy={state.busy === 'creating'}
@@ -95,8 +99,6 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
         <Hint>If the wallet has a recovery code, the code gets you back in and puts a new passkey on this device.</Hint>
         <Button label="Recover with a code" disabled={busy} onPress={onRecover} />
       </Card>
-
-      <TextButton label="About" onPress={onAbout} />
     </Screen>
   );
 }

@@ -4,11 +4,9 @@
 // It is given everything it shows: it reads nothing, signs nothing and keeps nothing itself.
 // One layout for all four edges: only the direction changes.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WALLET_NAME_MAX, typeWalletName } from '@jayx/core';
-import { useScheme } from './appearance';
 import { ALWAYS_SCROLLBAR } from './pageHead';
-import { SYMBOL_ON_DARK, SYMBOL_ON_LIGHT, drawingUri } from './brand';
 import { WIDE_WINDOW } from './prefs';
 import type { Density, DockEdge, ThemeChoice } from './prefs';
 import { TARGET, colors, figures, fonts, motion, radius, safe, sizes, space, weights } from './theme';
@@ -65,8 +63,9 @@ const DENSITIES: { value: Density; label: string; note: string; icon: IconName }
   { value: 'condensed', label: 'Condensed', note: 'Balances and the list', icon: 'shrink' },
   { value: 'full', label: 'Full', note: 'With limits, details and signs', icon: 'expand' },
 ];
-// The symbol on the closed side rail, in the colours for the scheme in use.
-const railIcon = { dark: drawingUri(SYMBOL_ON_DARK), light: drawingUri(SYMBOL_ON_LIGHT) };
+const LANGUAGES: { value: 'en'; label: string; note: string; icon: IconName }[] = [
+  { value: 'en', label: 'EN', note: 'English', icon: 'globe' },
+];
 
 export function WalletSheet(props: {
   open: boolean; onOpenChange: (open: boolean) => void;
@@ -133,7 +132,6 @@ export function WalletSheet(props: {
   }, [open]);
 
   const toggle = () => props.onOpenChange(!open);
-  const scheme = useScheme();
   const first = tokens && tokens.length > 0 ? tokens[0] : null;
   const toggleLabel = open ? 'Close the wallet panel' : 'Open the wallet panel';
 
@@ -143,7 +141,7 @@ export function WalletSheet(props: {
       style={[styles.bar, edge === 'top' && styles.barTop]}
     >
       <View style={[styles.grip, edge === 'top' ? styles.gripBelow : styles.gripAbove]} />
-      <View style={styles.barSide}><Owner name={props.name} address={props.address} /></View>
+      <View style={styles.barSide}><Owner name={props.name} address={props.address} hidden={hidden} /></View>
       {/* Closed, the bar says how much there is. Open, the list right under it does. */}
       {first && !open ? (
         <Text style={styles.barAmount} numberOfLines={1} accessibilityLabel={hidden ? 'Balance hidden' : `${first.amount} ${first.symbol}`}>
@@ -153,7 +151,8 @@ export function WalletSheet(props: {
     </Pressable>
   ) : (
     <Pressable accessibilityRole="button" accessibilityLabel={toggleLabel} aria-expanded={open} onPress={toggle} style={styles.rail}>
-      <Image source={{ uri: railIcon[scheme] }} accessibilityLabel="" resizeMode="contain" style={styles.railIcon} />
+      {/* Equal room above and below keeps the grip in the middle of the rail. */}
+      <View style={styles.railIcon} />
       <View style={styles.gripUpright} />
       <View style={styles.railIcon} />
     </Pressable>
@@ -163,7 +162,7 @@ export function WalletSheet(props: {
     <View style={[styles.content, edge === 'top' && styles.contentTop, !vertical && styles.contentSide]}>
       {/* Sideways the handle is too narrow for words, so the open part says whose wallet this is. */}
       {vertical ? null : (
-        <View style={styles.owner}><Owner name={props.name} address={props.address} /></View>
+        <View style={styles.owner}><Owner name={props.name} address={props.address} hidden={hidden} /></View>
       )}
       {tokens === null ? <Hint>Reading the balances.</Hint> : tokens.map((token) => (
         <View key={token.symbol} style={styles.token}>
@@ -221,6 +220,8 @@ export function WalletSheet(props: {
             <Choice label="Colours" value={props.theme} onChange={props.onTheme} options={THEMES} signs={full} />
             <Choice label="Dock to" value={edge} onChange={props.onEdge} options={EDGES} signs={full} />
             <Choice label="Show" value={density} onChange={props.onDensity} options={DENSITIES} signs={full} />
+            {/* One language for now. The choice is here so that it has its place when a second one comes. */}
+            <Choice label="Language" value={'en' as const} onChange={() => {}} options={LANGUAGES} signs={full} />
           </>
         ) : null}
       </View>
@@ -280,12 +281,12 @@ export function WalletSheet(props: {
   );
 }
 
-/** Whose wallet this is: its name where it has one, and its address. */
-function Owner({ name, address }: { name: string | null; address: string }) {
+/** Whose wallet this is: its name where it has one, and its address. With the balances hidden the address is hidden too: it leads to everything the wallet ever did. */
+function Owner({ name, address, hidden }: { name: string | null; address: string; hidden: boolean }) {
   return (
     <>
       {name === null ? <Text style={styles.barLabel}>WALLET</Text> : <Text style={styles.barName} numberOfLines={1}>{name}</Text>}
-      <Text style={styles.barAddress} numberOfLines={1}>{address}</Text>
+      <Text style={styles.barAddress} numberOfLines={1} accessibilityLabel={hidden ? 'Address hidden' : address}>{hidden ? HIDDEN : address}</Text>
     </>
   );
 }

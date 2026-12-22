@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, sumWorth, truncateMiddle } from '@jayx/core';
 import type { SessionState, Wallet } from '@jayx/core';
+import { SUPPORT_URL } from '../config';
 import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
 import { useBackCloses } from '../back';
 import { Icon, IconButton, useTurn } from '../icons';
@@ -20,7 +21,7 @@ import { usePrices } from '../usePrices';
 import { useWalletName, walletNames } from '../walletName';
 import { HIDDEN_AMOUNT, WalletSheet, sheetCovers, sheetRoom } from '../WalletSheet';
 import type { SheetToken } from '../WalletSheet';
-import { Amount, Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, Title } from '../ui';
+import { Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, Title } from '../ui';
 import { TokenIcon, tokenArtFor } from '../TokenIcon';
 import { TestFundsCard } from './TestFunds';
 
@@ -28,12 +29,17 @@ const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { h
 const minute = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 // What worth is counted in, and how it is written: a worth with two decimals, the price of one with up to four.
 const QUOTE = TESTNET.priceFeed;
+// What a wallet like this is expected to do one day. None of it is built: each needs a protocol on the test network first.
+const LATER: { icon: IconName; label: string }[] = [
+  { icon: 'swap', label: 'Swap' }, { icon: 'bridge', label: 'Bridge' }, { icon: 'chart', label: 'Perps' },
+  { icon: 'bars', label: 'Stocks' }, { icon: 'image', label: 'NFTs' },
+];
 const worthText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 2 });
 const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 4 });
 
-export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSettings, onAbout }: {
+export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onContacts, onSettings, onAbout }: {
   state: SessionState; wallet: Wallet;
-  onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onSettings: () => void; onAbout: () => void;
+  onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onSettings: () => void; onAbout: () => void;
 }) {
   const { balances, funds } = useBalances(wallet.address);
   const { activity, state: recent } = useActivity(wallet.address);
@@ -48,6 +54,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
   const [width, setWidth] = useState(0);
   // Null: the person has not opened or closed the panel yet.
   const [pressed, setPressed] = useState<boolean | null>(null);
+  // Which of the things that are not built yet was pressed last, to say so right under it.
+  const [later, setLater] = useState<string | null>(null);
 
   const edge = dockFor(chosenEdge, width);
   // A panel that stands beside the page starts open. One that would lie over the page starts closed.
@@ -105,14 +113,17 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
             // The token that worth is counted in gets no line of its own: its amount already says it.
             const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null && item.token.priceTicker !== QUOTE.quote;
             return (
-              // Each balance with its coin in front. The first is the large one.
-              <View key={item.token.contract} style={styles.balance}>
-                <View style={index > 0 ? styles.coinSmall : styles.coin}><TokenIcon art={tokenArtFor(item.token)} size={index > 0 ? 28 : 40} /></View>
-                <View style={styles.balanceAmount}>
-                  <Amount
-                    small={index > 0}
-                    value={hidden ? HIDDEN_AMOUNT : formatUnits(item.units, item.token.decimals, { minFraction: 2 })} unit={item.token.symbol}
-                  />
+              // One line for each token: its coin and symbol at the left, how much there is at the right.
+              <View key={item.token.contract} style={[styles.balance, index > 0 && styles.balanceNext]}>
+                <View style={styles.coin}><TokenIcon art={tokenArtFor(item.token)} size={32} /></View>
+                <Text style={styles.symbol}>{item.token.symbol}</Text>
+                <View style={styles.balanceSide}>
+                  <Text
+                    style={styles.balanceValue} numberOfLines={1}
+                    accessibilityLabel={hidden ? 'Balance hidden' : `${formatUnits(item.units, item.token.decimals, { minFraction: 2 })} ${item.token.symbol}`}
+                  >
+                    {hidden ? HIDDEN_AMOUNT : formatUnits(item.units, item.token.decimals, { minFraction: 2 })}
+                  </Text>
                   {shown ? (
                     // Short for the eye, in full for a screen reader: the worth of the amount, then the price of one.
                     <Text
@@ -152,6 +163,22 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
           {/* For a transaction that another site or tool made. It is previewed and explained before anything is signed. */}
           <ActionTile icon="paste" label="Paste" spoken="Paste a transaction" onPress={onPaste} />
         </View>
+
+        {/* The place for what is not built yet. Each tile says so when pressed, and does nothing else. */}
+        <Text style={styles.laterTitle}>COMING LATER</Text>
+        <View style={styles.laterRow}>
+          {LATER.map((item) => (
+            <Pressable
+              key={item.label} accessibilityRole="button" accessibilityLabel={`${item.label}, coming later`} aria-expanded={later === item.label}
+              onPress={() => setLater(later === item.label ? null : item.label)}
+              style={({ pressed: down }) => [styles.later, (down || later === item.label) && styles.laterOn]}
+            >
+              <Icon name={item.icon} size={20} tone="soft" />
+              <Text style={styles.laterText} numberOfLines={1}>{item.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {later !== null ? <Hint>{later} is not built yet. It needs a protocol on the test network first.</Hint> : null}
 
         {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
         {recovered ? (
@@ -229,9 +256,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
         tokens={tokens} total={total} updated={funds.updatedAt ? clock(funds.updatedAt) : null}
         links={[
           { label: 'Test funds', icon: 'drop', onPress: onFunds },
+          { label: 'Contacts', icon: 'book', onPress: onContacts },
           // The wallet's keys and limits. "Settings" would say too little, and the panel's own display settings sit right below.
           { label: 'Security', icon: 'shield', onPress: onSettings },
           { label: 'About', icon: 'info', onPress: onAbout },
+          // Where questions and faults are reported, on another site. The line is there only when the build names such a place.
+          ...(SUPPORT_URL !== null ? [{ label: 'Support', icon: 'help' as const, onPress: () => void Linking.openURL(SUPPORT_URL as string) }] : []),
         ]}
         onExplorer={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))}
         // Last, and apart from the rest: it is the one line that closes the wallet.
@@ -266,17 +296,29 @@ const styles = StyleSheet.create({
 
   // A balance line. The coins share one column, so the amounts start at the same place. The space
   // above a coin is the space the amount beside it keeps above itself.
-  balance: { flexDirection: 'row', alignItems: 'center' },
-  coin: { width: 40, alignItems: 'center', marginRight: space.m, marginTop: space.s },
-  coinSmall: { width: 40, alignItems: 'center', marginRight: space.m, marginTop: space.xs },
-  balanceAmount: { flex: 1 },
-  worth: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, lineHeight: 18, ...figures, marginTop: -2, marginBottom: space.xs },
+  balance: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: space.s },
+  balanceNext: { borderTopWidth: 1, borderTopColor: colors.line },
+  coin: { width: 32, alignItems: 'center', marginRight: space.m },
+  symbol: { fontFamily: fonts.text, color: colors.text, fontSize: sizes.body, fontWeight: weights.strong },
+  balanceSide: { flex: 1, alignItems: 'flex-end', marginLeft: space.m },
+  balanceValue: { fontFamily: fonts.display, color: colors.text, fontSize: 22, lineHeight: 28, fontWeight: weights.bold, ...figures },
+  worth: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, lineHeight: 18, ...figures, textAlign: 'right' },
   total: {
     flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap',
     marginTop: space.s, paddingTop: space.s, borderTopWidth: 1, borderTopColor: colors.line,
   },
   totalLabel: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8, marginRight: space.m },
   totalValue: { fontFamily: fonts.display, color: colors.text, fontSize: sizes.heading, fontWeight: weights.strong, ...figures },
+
+  // What is not built yet: five small tiles with a broken outline, so that they do not read as buttons that do something.
+  laterTitle: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8, marginTop: space.l },
+  laterRow: { flexDirection: 'row', marginTop: space.s, marginRight: -space.s },
+  later: {
+    flexGrow: 1, flexBasis: 0, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingVertical: space.s, marginRight: space.s,
+    borderRadius: radius.l, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.edge,
+  },
+  laterOn: { backgroundColor: colors.raised },
+  laterText: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, fontWeight: weights.strong, marginTop: 2 },
 
   // The main actions, side by side and equally wide.
   actions: { flexDirection: 'row', marginTop: space.l, marginRight: -space.s },

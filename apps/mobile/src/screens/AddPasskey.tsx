@@ -53,13 +53,12 @@ export function AddPasskey(props: {
 
   if (spare) {
     return (
-      <Screen>
+      <Screen foot={<Button label="Cancel" kind="quiet" onPress={onCancel} />}>
         <Title>Add another passkey</Title>
         <Card>
           <Heading>A passkey is waiting</Heading>
           <Body>A passkey was made a moment ago and is not a key of this wallet yet. Go on with it, so that no second one is made.</Body>
           <Button label="Go on with that passkey" kind="primary" onPress={() => onReady(spare.key)} />
-          <Button label="Cancel" kind="quiet" onPress={onCancel} />
           <Hint>If you leave it, the passkey stays on its device, unused. It can be deleted in the device's passkey settings.</Hint>
         </Card>
       </Screen>
@@ -67,7 +66,7 @@ export function AddPasskey(props: {
   }
 
   return (
-    <Screen>
+    <Screen foot={<Button label="Cancel" kind="quiet" disabled={waiting} onPress={onCancel} />}>
       <Title>Add another passkey</Title>
       <Card>
         <Heading>A second key, on a second device</Heading>
@@ -88,7 +87,6 @@ export function AddPasskey(props: {
         {make && !waiting ? <Button label="Create the passkey" kind="primary" onPress={create} /> : null}
         {!make && error ? <Button label="Try again" onPress={() => { setError(null); setAttempt(attempt + 1); }} /> : null}
         <Hint>Two prompts follow, one after the other: this one makes the new passkey. After the review, a second one asks for the passkey you are signed in with.</Hint>
-        <Button label="Cancel" kind="quiet" disabled={waiting} onPress={onCancel} />
       </Card>
     </Screen>
   );

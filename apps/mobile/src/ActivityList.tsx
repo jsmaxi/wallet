@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TESTNET, explorerLink, formatUnits, truncateMiddle } from '@jayx/core';
 import type { ActivityItem, ActivityKind, ActivityState } from '@jayx/core';
+import { useContacts } from './contacts';
 import { Icon } from './icons';
 import { TARGET, colors, figures, fonts, radius, sizes, space, weights } from './theme';
 import { Card, Heading, Hint, Problem, Progress, TextButton } from './ui';
@@ -26,9 +27,13 @@ const when = (time: number | null): string => (time === null
   ? ''
   : new Date(time).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
 
-function detail(item: ActivityItem): string {
-  if (item.kind === 'received') return `From ${truncateMiddle(item.other ?? '', 5, 4)}`;
-  if (item.kind === 'sent') return `To ${truncateMiddle(item.other ?? '', 5, 4)}`;
+/** Who the other side is: the name from the person's own contacts where there is one, and always the address. */
+function detail(item: ActivityItem, nameOf: (address: string) => string | null): string {
+  const other = item.other ?? '';
+  const name = nameOf(other);
+  const who = name === null ? truncateMiddle(other, 5, 4) : `${name} · ${truncateMiddle(other, 4, 4)}`;
+  if (item.kind === 'received') return `From ${who}`;
+  if (item.kind === 'sent') return `To ${who}`;
   return item.kind === 'made' ? 'Newly made' : 'Destroyed';
 }
 
@@ -40,6 +45,8 @@ export function ActivityCard({ state, hiddenAs, onRead, onExplore }: {
   state: ActivityState; hiddenAs: string | null; onRead: () => void; onExplore: () => void;
 }) {
   const [all, setAll] = useState(false);
+  const saved = useContacts();
+  const nameOf = (address: string): string | null => saved.find((contact) => contact.address === address)?.name ?? null;
   // Why the list covers the time it does: said on request, behind the small calendar.
   const [why, setWhy] = useState(false);
   const shown = all ? state.items : state.items.slice(0, FIRST_LINES);
@@ -68,13 +75,13 @@ export function ActivityCard({ state, hiddenAs, onRead, onExplore }: {
         return (
           <Pressable
             key={item.id} accessibilityRole="link" style={styles.line}
-            accessibilityLabel={`${words.title} ${hiddenAs ?? formatUnits(item.units, item.token.decimals)} ${item.token.symbol}. ${detail(item)}. ${time}. Opens the transaction on the explorer.`}
+            accessibilityLabel={`${words.title} ${hiddenAs ?? formatUnits(item.units, item.token.decimals)} ${item.token.symbol}. ${detail(item, nameOf)}. ${time}. Opens the transaction on the explorer.`}
             onPress={() => void Linking.openURL(explorerLink(TESTNET, 'tx', item.hash))}
           >
             <Text style={styles.mark}>{words.mark}</Text>
             <View style={styles.middle}>
               <Text style={styles.title}>{words.title}</Text>
-              <Text style={styles.detail} numberOfLines={1}>{detail(item)}</Text>
+              <Text style={styles.detail} numberOfLines={1}>{detail(item, nameOf)}</Text>
             </View>
             <View style={styles.side}>
               <Text style={styles.amount}>{amount} <Text style={styles.unit}>{item.token.symbol}</Text></Text>

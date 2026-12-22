@@ -158,7 +158,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
 
   if (step === 'list') {
     return (
-      <Screen>
+      <Screen foot={<Button label="Back to the wallet" kind="quiet" onPress={onClose} />}>
         <Title>Security</Title>
         <Card>
           <Heading>Ways into this wallet</Heading>
@@ -209,14 +209,13 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
           {held.status === 'ready' ? <Hint>To change a limit, remove it and set a new one. Counting then starts again.</Hint> : null}
         </Card>
         <Button label="Read again" kind="quiet" disabled={held.refreshing || owned.refreshing} busy={held.refreshing || owned.refreshing} onPress={readAgain} />
-        <Button label="Back to the wallet" kind="quiet" onPress={onClose} />
       </Screen>
     );
   }
 
   if (step === 'amount') {
     return (
-      <Screen>
+      <Screen foot={<Button label="Cancel" kind="quiet" onPress={back} />}>
         <Title>Set a limit</Title>
         <Hint>The most that payments of {token.symbol} from this wallet may add up to within {periodWords(LEDGERS_PER_DAY)}.</Hint>
         <Card>
@@ -226,7 +225,6 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
           </Hint>
           {!amountCheck.ok && amountCheck.problem !== 'empty' ? <Problem>{amountCheck.message}</Problem> : null}
           <Button label="Review" kind="primary" disabled={!amountCheck.ok || !changes} onPress={reviewSet} />
-          <Button label="Cancel" kind="quiet" onPress={back} />
         </Card>
       </Screen>
     );
@@ -245,7 +243,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
       ? owned.keys.find((key) => signerKey(key.signer) === removing && key.removal && key.removal.length > 0 && key.removal[0] !== gone) ?? null
       : null;
     return (
-      <Screen>
+      <Screen foot={<Button label="Done" kind={rest ? 'secondary' : 'primary'} onPress={back} />}>
         <Title>Changed</Title>
         <Body>{prepared.effect}</Body>
         <Hint>Confirmed on the test network in ledger {state.result.ledger}.</Hint>
@@ -277,7 +275,6 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
               <Button label="Remove its next rule" kind="primary" onPress={() => reviewRemoval(rest)} />
             </>
           ) : null}
-          <Button label="Done" kind={rest ? 'secondary' : 'primary'} onPress={back} />
           <Button label="View on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'tx', hash))} />
         </Card>
       </Screen>
@@ -285,7 +282,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   }
 
   return (
-    <Screen>
+    <Screen foot={state.phase === 'failed' ? <Button label="Back to the settings" kind="primary" onPress={() => { readAgain(); back(); }} /> : <Button label="Cancel" kind="quiet" disabled={busy} onPress={back} />}>
       <Title>{state.phase === 'failed' ? 'Not changed' : 'Review the change'}</Title>
       {state.phase === 'failed' ? null : <Hint>Check it, then confirm with your passkey.</Hint>}
 
@@ -300,7 +297,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
         </Card>
       ) : null}
 
-      {state.phase === 'failed' ? (
+      {state.phase === 'failed' && (state.error?.kind === 'not-confirmed' || subject === 'code' || subject === 'passkey') ? (
         <Card>
           {state.error?.kind === 'not-confirmed' ? (
             <>
@@ -314,7 +311,6 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
           {subject === 'passkey' ? (
             <Hint>The passkey that was made is not a key of the wallet. Press "Add another passkey" again to go on with it. If you leave it, it stays on its device, unused.</Hint>
           ) : null}
-          <Button label="Back to the settings" kind="primary" onPress={() => { readAgain(); back(); }} />
         </Card>
       ) : null}
 
@@ -362,7 +358,6 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
             )}
             {state.phase === 'signing' ? <Progress>Waiting for your device.</Progress> : null}
             {state.phase === 'submitting' ? <Progress>Signed. Sending to the network. This takes a few seconds. Keep this page open.</Progress> : null}
-            <Button label="Cancel" kind="quiet" disabled={busy} onPress={back} />
           </Card>
         </>
       ) : null}

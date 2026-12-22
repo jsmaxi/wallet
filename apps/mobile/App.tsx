@@ -11,6 +11,7 @@ import { BuildCheck } from './src/screens/BuildCheck';
 import { Home } from './src/screens/Home';
 import { Paste } from './src/screens/Paste';
 import { Receive } from './src/screens/Receive';
+import { Contacts } from './src/screens/Contacts';
 import { Recover } from './src/screens/Recover';
 import { Send } from './src/screens/Send';
 import { Settings } from './src/screens/Settings';
@@ -31,6 +32,7 @@ export default function App() {
   const [showReceive, setShowReceive] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showFunds, setShowFunds] = useState(false);
+  const [showContacts, setShowContacts] = useState(false);
   const [showPaste, setShowPaste] = useState(false);
   const [showRecover, setShowRecover] = useState(false);
   // A pasted transaction that is a plain payment is reviewed by Send, like any other payment.
@@ -43,7 +45,7 @@ export default function App() {
   const signedIn = state.status === 'signed-in';
   useEffect(() => {
     if (signedIn) return;
-    setShowSend(false); setShowReceive(false); setShowSettings(false); setShowFunds(false); setShowPaste(false); setPastedPayment(null);
+    setShowSend(false); setShowReceive(false); setShowSettings(false); setShowFunds(false); setShowContacts(false); setShowPaste(false); setPastedPayment(null);
   }, [signedIn]);
 
   // Each full screen is one step for the browser's Back button, which closes the top one.
@@ -53,6 +55,7 @@ export default function App() {
   useBackCloses(showReceive, () => setShowReceive(false));
   useBackCloses(showSettings, () => setShowSettings(false));
   useBackCloses(showFunds, () => setShowFunds(false));
+  useBackCloses(showContacts, () => setShowContacts(false));
   useBackCloses(showPaste, () => setShowPaste(false));
   useBackCloses(pastedPayment !== null, () => setPastedPayment(null));
   useBackCloses(showRecover, () => setShowRecover(false));
@@ -106,11 +109,12 @@ export default function App() {
     if (showReceive) return <Receive wallet={state.wallet} onClose={() => setShowReceive(false)} />;
     if (showSettings) return <Settings wallet={state.wallet} onClose={() => setShowSettings(false)} />;
     if (showFunds) return <TestFunds wallet={state.wallet} onClose={() => setShowFunds(false)} />;
+    if (showContacts) return <Contacts onClose={() => setShowContacts(false)} />;
     return (
       <Home
         state={state} wallet={state.wallet}
         onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onPaste={() => setShowPaste(true)}
-        onFunds={() => setShowFunds(true)} onSettings={() => setShowSettings(true)} onAbout={() => setShowAbout(true)}
+        onFunds={() => setShowFunds(true)} onContacts={() => setShowContacts(true)} onSettings={() => setShowSettings(true)} onAbout={() => setShowAbout(true)}
       />
     );
   }

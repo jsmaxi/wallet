@@ -257,6 +257,16 @@ Known, not done:
 - The phone's own Back button and gesture have not been tried. A native Android build would need its own Back handling
 - The explorer has no page for a code hash that this was checked against, so the wallet code has no link
 
+### Contacts and a sixth pass (2026-12-22)
+
+- **Contacts.** Engine module `contacts` (names of 1 to 20 letters, digits and single spaces; at most 100; no two with one name or one address; a secret key is named and never kept; a saved list is re-checked entry by entry). App: one list per browser in local storage, screen **Contacts** behind a panel line (add, change, remove with a second press, remove all), a **Contacts** card in Send's first step, a row IN YOUR CONTACTS AS in the payment review, the name in front of the short address in Activity. The checks of a payment do not read the list
+- **Back stays on every screen.** Each screen hands its Back, Cancel or Done button to `Screen({foot})`, so it is in view at once and the "More below" sign comes with it. Send, Paste and Security reviews keep "Change the payment" and the like inside the card
+- **First screen.** Balances are a list: coin and symbol at the left, amount at the right, a line between tokens. A row COMING LATER with five tiles (Swap, Bridge, Perps, Stocks, NFTs) that only say they are not built. Not sticky: the three main buttons stay the only filled ones
+- **Panel.** Line **Support**, shown only when the build setting `EXPO_PUBLIC_SUPPORT_URL` holds an `https` address (so the code names no account), **Language** with EN alone under Display settings, no logo on the side rail, the eye also hides the address on the bar
+- **Signed out.** New opening line, **About** with a sign right under the opening text, the wallet name goes into the passkey's label ("JAYX <name> (test)", 24 characters at most, which is all a label may have)
+- Passed in a test browser at 375 px with a simulated passkey. Not type-checked on the PC. Not seen: a phone, a real device prompt
+- Planned, not built: adding tokens from a list and several wallets on one browser, see `docs/19-assets-and-accounts-plan.md`
+
 ### Small things, fifth pass (2026-12-22)
 
 - **Sign out stands apart.** The last part of the panel has its own style with about fifty points of clear space above the line, so a press meant for a line above it does not sign out

@@ -120,7 +120,7 @@ export function Paste({ wallet, onClose, onPayment }: {
 
   if (step === 'paste') {
     return (
-      <Screen>
+      <Screen foot={<Button label="Cancel" kind="quiet" onPress={onClose} />}>
         <Title>Paste a transaction</Title>
         <Hint>For a transaction that another site or tool made and asks this wallet to sign.</Hint>
         <Card>
@@ -145,7 +145,6 @@ export function Paste({ wallet, onClose, onPayment }: {
             </>
           ) : null}
           <Button label="Review" kind="primary" disabled={!pasted.ok || !checked || !checked.ok || (!checked.payment && !calls)} onPress={review} />
-          <Button label="Cancel" kind="quiet" onPress={onClose} />
         </Card>
         <Card>
           <Heading>Try an example</Heading>
@@ -164,13 +163,12 @@ export function Paste({ wallet, onClose, onPayment }: {
   if (state.phase === 'done' && state.result && prepared) {
     const hash = state.result.hash;
     return (
-      <Screen>
+      <Screen foot={<Button label="Done" kind="primary" onPress={onClose} />}>
         <Title>Done</Title>
         <Body>The call was signed by your passkey and confirmed on the test network in ledger {state.result.ledger}.</Body>
         <Card>
           <WhatItDoes review={prepared} wallet={wallet.address} />
           <Row label="NETWORK FEE">Free for you</Row>
-          <Button label="Done" kind="primary" onPress={onClose} />
           <Button label="View on the explorer" onPress={() => void Linking.openURL(explorerLink(TESTNET, 'tx', hash))} />
           <Button label="Paste another" kind="quiet" onPress={another} />
         </Card>
@@ -179,7 +177,7 @@ export function Paste({ wallet, onClose, onPayment }: {
   }
 
   return (
-    <Screen>
+    <Screen foot={state.phase === 'failed' ? <Button label="Back to the wallet" kind="quiet" onPress={onClose} /> : <Button label="Cancel" kind="quiet" disabled={busy} onPress={onClose} />}>
       <Title>{state.phase === 'failed' ? 'Not sent' : 'Review the call'}</Title>
       {state.phase === 'failed' ? null : <Hint>Read what it does. Confirm only if you asked for exactly this.</Hint>}
 
@@ -203,7 +201,6 @@ export function Paste({ wallet, onClose, onPayment }: {
             </>
           ) : null}
           <Button label="Back to the pasted text" kind="primary" onPress={back} />
-          <Button label="Back to the wallet" kind="quiet" onPress={onClose} />
         </Card>
       ) : null}
 
@@ -231,7 +228,6 @@ export function Paste({ wallet, onClose, onPayment }: {
             {state.phase === 'signing' ? <Progress>Waiting for your device.</Progress> : null}
             {state.phase === 'submitting' ? <Progress>Signed. Sending to the network. This takes a few seconds. Keep this page open.</Progress> : null}
             <Button label="Back to the pasted text" kind={prepared.blocked ? 'primary' : 'secondary'} disabled={busy} onPress={back} />
-            <Button label="Cancel" kind="quiet" disabled={busy} onPress={onClose} />
           </Card>
         </>
       ) : null}

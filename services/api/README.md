@@ -100,6 +100,8 @@ stellar keys secret sponsor-testnet
    - `/api/sponsor` on the project's address shows the status, with `"network": "testnet"`
    - the app opens at the project's address, a wallet can be created, and a payment shows "The sponsor" under "FEE PAID BY" in the review's details
 
+Optional: add `EXPO_PUBLIC_SUPPORT_URL` with the full `https` address where people report questions and faults, such as the repository's issue list. The app then shows a **Support** line in the wallet panel that opens it. Without the variable the line is not there. It is read when the app is built, so redeploy after setting it.
+
 The function allows calls from the project's own addresses, which Vercel provides. `ALLOWED_ORIGINS` is only needed for a further address, such as a custom domain.
 
 A passkey belongs to the address it was created on. Wallets made on the project's address open only there. Use the production address for anything you want to keep, because every preview deployment has an address of its own.

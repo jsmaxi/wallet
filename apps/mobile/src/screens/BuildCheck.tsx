@@ -10,7 +10,7 @@ import {
   parseAddress, truncateMiddle, inGroups, parseAmount, formatUnits, explainError, nativeToken,
 } from '@jayx/core';
 import { colors, fonts, radius, sizes, space, tones, weights } from '../theme';
-import { Body, Screen, Title } from '../ui';
+import { Body, Button, Screen, Title } from '../ui';
 
 type Status = 'ok' | 'fail' | 'warn';
 type Row = { status: Status; label: string; detail: string };
@@ -107,12 +107,9 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Screen>
+    <Screen foot={<Button label="Back" kind="quiet" onPress={onClose} />}>
       <Title>Build check</Title>
       <Body>Checks that this build is put together correctly. Nothing is sent and no wallet is created here.</Body>
-      <Pressable accessibilityRole="button" onPress={onClose} style={styles.button}>
-        <Text style={styles.buttonText}>Back</Text>
-      </Pressable>
 
       <View style={styles.card}>
         <Text style={styles.h2}>This build</Text>

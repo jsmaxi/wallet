@@ -33,7 +33,7 @@ export function Receive({ wallet, onClose }: { wallet: Wallet; onClose: () => vo
   }
 
   return (
-    <Screen>
+    <Screen foot={<Button label="Back to the wallet" kind="quiet" onPress={onClose} />}>
       <Title>Receive</Title>
       <Hint>Let the sender scan this code, or send them the address.</Hint>
 
@@ -46,7 +46,6 @@ export function Receive({ wallet, onClose }: { wallet: Wallet; onClose: () => vo
         <Button label="Copy address" kind="primary" onPress={() => void copy()} />
         {canShare ? <Button label="Share address" onPress={() => void share()} /> : null}
         {note ? <Hint>{note}</Hint> : null}
-        <Button label="Back to the wallet" kind="quiet" onPress={onClose} />
       </Card>
 
       <Card>

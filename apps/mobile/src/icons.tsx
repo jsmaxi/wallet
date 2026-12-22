@@ -39,6 +39,15 @@ const SHAPES = {
   'arrow-left': '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   'arrow-right': '<path d="M5 12h14M13 6l6 6-6 6"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  book: '<path d="M7 3h11v18H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><circle cx="12" cy="9.5" r="2"/><path d="M8.8 15c.7-1.9 5.7-1.9 6.4 0"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.5-1.2 1-1.2 1.9M12 17h.01"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.4 3 14.6 0 18M12 3c-3 3.4-3 14.6 0 18"/>',
+  // What is not built yet: swap, bridge, perps, stocks, NFTs.
+  swap: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
+  bridge: '<path d="M3 17h18M5 17V8M19 17V8M5 8c3 5 11 5 14 0M9 17v-5.6M15 17v-5.6"/>',
+  chart: '<path d="M3 17l5-6 4 3 7-8M15 6h4v4"/>',
+  bars: '<path d="M6 20V11M12 20V4M18 20v-6"/>',
+  image: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5 5 5"/><circle cx="15" cy="9" r="1.5"/>',
   shrink: '<path d="M4 10h6V4M20 14h-6v6M10 10L3 3M14 14l7 7"/>',
   expand: '<path d="M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7"/>',
 } as const;
