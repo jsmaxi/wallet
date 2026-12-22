@@ -22,7 +22,7 @@ export type Risk = {
     | 'not-a-call' | 'changes-wallet' | 'needs-other-signature' | 'nothing-to-approve'
     | 'approval-unlimited' | 'approval-long' | 'approval' | 'approval-ends'
     | 'cannot-explain' | 'approves-other' | 'further-calls' | 'funds-leave'
-    | 'not-paid-for' | 'approval-outside-limit' | 'token-not-listed'
+    | 'not-paid-for' | 'approval-outside-limit' | 'token-not-listed' | 'asked-by-site'
     // For changes to the wallet's own keys, made in the wallet:
     | 'adds-way-in' | 'removes-way-in' | 'one-way-in-left';
   level: RiskLevel;
@@ -173,6 +173,8 @@ export type CallRiskInput = {
   paidFor?: boolean;
   /** True when the token an allowance is about has a spending limit in this wallet. */
   tokenHasLimit?: boolean;
+  /** Set when a site asked for the call: the site's address as the browser gave it. */
+  askedBy?: string;
 };
 
 /** An allowance of this many units or more is treated as unlimited, whatever the balance. */
@@ -197,6 +199,11 @@ export function assessCall(input: CallRiskInput): Risk[] {
     return token ? `${formatUnits(move.units, token.decimals)} ${token.symbol}` : `${move.units} units of the unlisted token ${truncateMiddle(move.token)}`;
   };
   const call = summary.call;
+
+  if (input.askedBy !== undefined) {
+    add('asked-by-site', 'info', `Asked by ${input.askedBy}.`,
+      'The wallet cannot know who runs that site. What the call does is read from the network\'s own preview, not from what the site says about it.');
+  }
 
   if (!call) {
     add('not-a-call', 'block', 'This is not a contract call.', 'The wallet signs contract calls only. Nothing can be confirmed.');

@@ -1,8 +1,11 @@
 // App shell: shows the screen that matches the sign-in state held by the engine.
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { Linking } from 'react-native';
 import type { TokenInfo } from '@jayx/core';
 import { session } from './src/wallet';
+import { siteWindow } from './src/adapters/siteWindow';
 import { useBackCloses } from './src/back';
+import { FRAMED } from './src/framed';
 import { About } from './src/screens/About';
 import { BuildCheck } from './src/screens/BuildCheck';
 import { Home } from './src/screens/Home';
@@ -11,9 +14,10 @@ import { Receive } from './src/screens/Receive';
 import { Recover } from './src/screens/Recover';
 import { Send } from './src/screens/Send';
 import { Settings } from './src/screens/Settings';
+import { SiteRequest } from './src/screens/SiteRequest';
 import { TestFunds } from './src/screens/TestFunds';
 import { Welcome } from './src/screens/Welcome';
-import { Progress, Screen, Title } from './src/ui';
+import { Body, Button, Card, Progress, Screen, Title } from './src/ui';
 import { setPageHead } from './src/pageHead';
 
 // The page's title, icon and colours, before the first screen is drawn.
@@ -32,7 +36,7 @@ export default function App() {
   // A pasted transaction that is a plain payment is reviewed by Send, like any other payment.
   const [pastedPayment, setPastedPayment] = useState<{ to: string; token: TokenInfo; units: bigint } | null>(null);
 
-  useEffect(() => { void session.start(); }, []);
+  useEffect(() => { if (!FRAMED) void session.start(); }, []);
   // A recovery ends with the wallet open. Its screen must not come back after a later sign-out.
   useEffect(() => { if (state.status === 'signed-in') setShowRecover(false); }, [state.status]);
   // The screens of an open wallet go with it.
@@ -53,6 +57,18 @@ export default function App() {
   useBackCloses(pastedPayment !== null, () => setPastedPayment(null));
   useBackCloses(showRecover, () => setShowRecover(false));
 
+  // Inside another site's page the wallet shows nothing of itself and does nothing.
+  if (FRAMED) {
+    return (
+      <Screen>
+        <Title>Open the wallet in its own tab</Title>
+        <Card>
+          <Body>This page is being shown inside another page. A wallet must not run there: the page around it could cover its buttons or guide what you press.</Body>
+          <Button label="Open the wallet in a new tab" kind="primary" onPress={() => void Linking.openURL(String((globalThis as any).location.origin))} />
+        </Card>
+      </Screen>
+    );
+  }
   // About lies over whatever was open, and the build check over About.
   if (showBuildCheck) return <BuildCheck onClose={() => setShowBuildCheck(false)} />;
   if (showAbout) return <About onClose={() => setShowAbout(false)} onBuildCheck={() => setShowBuildCheck(true)} />;
@@ -62,6 +78,18 @@ export default function App() {
         <Title>Opening</Title>
         <Progress>Looking for a wallet on this browser.</Progress>
       </Screen>
+    );
+  }
+  // A window that a site opened shows that site's one request and nothing else of the wallet.
+  if (siteWindow) {
+    return (
+      <SiteRequest
+        ask={siteWindow}
+        wallet={state.status === 'signed-in' && state.wallet ? state.wallet : null}
+        signIn={(asking) => (showRecover
+          ? <Recover onClose={() => setShowRecover(false)} />
+          : <Welcome state={state} onAbout={() => setShowAbout(true)} onRecover={() => setShowRecover(true)} asking={asking} />)}
+      />
     );
   }
   if (state.status === 'signed-in' && state.wallet) {

@@ -1,0 +1,58 @@
+# Demo site
+
+A small page that stands in for any site that wants something from a wallet. It shows how a site and this wallet work together: the site asks, the wallet explains what the request would do, and the person decides in the wallet.
+
+It runs on the Stellar test network only. Nothing on it has value. Not audited. Not associated with the Stellar Development Foundation.
+
+## What it does
+
+- **Connect a wallet.** The wallet opens in a window of its own and asks whether this site may know the wallet's address
+- **Ask for 1 JTEST, for a day.** A permission for "this site's account" to take 1 of the test token. The wallet shows a caution and lets it through after a tick and the device prompt
+- **Ask for everything, for a day.** The same permission without an upper bound. The wallet stops it
+- **Ask to add a key to the wallet.** A change to the wallet itself. The wallet stops it
+
+"This site's account" is the account whose key is all zeros. Nobody holds it, so a permission given to it can never be used.
+
+## How it talks to the wallet
+
+There is no browser extension. The wallet is a site, and the page opens the wallet's own address in a new window for each request. The two windows pass messages. The wallet takes the name of the asking site from the browser, never from the message.
+
+The methods follow the web wallet interface of the Stellar ecosystem (SEP-43) with the additions proposed for contract accounts: `getAddress`, `getNetwork`, `submitOperations` and `getOperationsStatus`. The site says which contract call it wants. The wallet builds the transaction, signs it and sends it. That proposal is a draft and may change. The window and its messages are this project's own and not part of any standard.
+
+The files:
+
+- `index.html`, `page.css`, `page.js`: the page
+- `wallet-client.js`: opens the wallet's window and passes the messages
+- `encode.js`: writes one contract call in the network's binary format by hand, so the page needs no library
+- `serve.mjs`: serves these files on your computer
+
+The page loads nothing from other sites. It asks the test network one question, the number of the latest ledger, to set the end date of a permission.
+
+## Run it
+
+It needs Node and nothing else. From the repository root:
+
+```sh
+node demo/dapp/serve.mjs
+```
+
+Then open `http://localhost:4180/?wallet=WALLET_ADDRESS`, with the address where the wallet runs in place of `WALLET_ADDRESS`. The page remembers it. You can also type it into the field at the bottom of the page.
+
+In a cloud development environment, forward port 4180 and open the forwarded address instead. Use the wallet's forwarded address for `?wallet=`.
+
+The browser must allow this page to open a window. A press on a button counts as permission in every current browser. If nothing opens, look for a blocked pop-up sign in the address bar.
+
+## Put it on a host
+
+The folder is a static site. No install and no build step. On a host, make a second project next to the wallet's, with `demo/dapp` as its root folder, no framework and no build command. Open it once with `?wallet=` and the wallet's address.
+
+The site and the wallet must be on different addresses. That is the point of the demo: the wallet treats the site as a stranger.
+
+## What a site cannot do
+
+- It cannot sign or send anything. It only asks
+- It learns the wallet's address only after the person agrees
+- When the wallet says no, the site is not told why
+- It cannot put the wallet inside its own page. Shown in a frame, the wallet draws one sentence and a button to open itself in a tab. The wallet's host also tells the browser not to show it in a frame at all
+
+The checks for all of this are in `apps/mobile/README.md`, under "A site asks the wallet".

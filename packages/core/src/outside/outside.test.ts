@@ -219,3 +219,22 @@ test('a closed device prompt prepares the same call again', async () => {
   await flow.confirm();
   assert.equal(flow.getState().phase, 'done');
 });
+
+test('a call a site asked for names the site in the review, and is judged by the same rules', async () => {
+  const small = setup(SMALL);
+  await small.flow.prepare({ data: 'DATA', askedBy: 'https://site.example' });
+  // The worst comes first, so the note about the site follows the warning.
+  assert.deepEqual(codes(small.flow), ['caution:approval', 'info:asked-by-site']);
+  assert.match(small.flow.getState().prepared?.risks.find((risk) => risk.code === 'asked-by-site')?.title ?? '', /https:\/\/site\.example/);
+  assert.equal(small.flow.getState().prepared?.blocked, false);
+
+  const huge = setup(HUGE);
+  await huge.flow.prepare({ data: 'DATA', askedBy: 'https://site.example' });
+  assert.equal(huge.flow.getState().prepared?.blocked, true);
+  assert.ok(codes(huge.flow).includes('info:asked-by-site'));
+  assert.ok(!huge.log.some((line) => line.startsWith('arm')));
+
+  const pasted = setup(SMALL);
+  await pasted.flow.prepare({ data: 'DATA' });
+  assert.ok(!codes(pasted.flow).includes('info:asked-by-site'));
+});

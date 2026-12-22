@@ -4,90 +4,23 @@
 // never gets as far as the device prompt.
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Linking } from 'react-native';
-import {
-  TESTNET, checkPasted, describeCall, describeWalletCall, explorerLink, formatUnits, inGroups, nativeToken, periodWords, readPaste, truncateMiddle,
-  worstLevel,
-} from '@jayx/core';
-import type { OutsideCalls, OutsideCallsState, OutsideReview, TokenInfo, Wallet } from '@jayx/core';
+import { TESTNET, checkPasted, describeCall, explorerLink, readPaste, worstLevel } from '@jayx/core';
+import type { OutsideCalls, OutsideCallsState, TokenInfo, Wallet } from '@jayx/core';
 import { exampleTransaction, outsideCallsOf, readPasted } from '../wallet';
 import { useBackLock } from '../back';
 import type { ExampleKind } from '../wallet';
-import {
-  Body, Button, Card, Check, ErrorNotice, Field, Heading, Hint, Mono, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
-} from '../ui';
+import { CallCard, WhatItDoes } from '../CallReview';
+import { Body, Button, Card, Check, ErrorNotice, Field, Heading, Hint, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title } from '../ui';
 
 const IDLE: OutsideCallsState = {
   phase: 'idle', prepared: null, result: null, error: null, refreshed: false, verifying: false, finding: null, verifyError: null,
 };
-
-// Network fees are always counted in the network's own token.
-const feeToken = nativeToken(TESTNET);
 
 const EXAMPLES: { kind: ExampleKind; label: string }[] = [
   { kind: 'small-permission', label: 'A small permission to spend the test token' },
   { kind: 'unlimited-permission', label: 'An unlimited permission to spend the test token' },
   { kind: 'adds-a-key', label: 'A new key for this wallet' },
 ];
-
-/** The amount of a token in words: "1 JTEST", or the smallest units when the token is not on the list. */
-function amountWords(units: bigint, token: TokenInfo | null, contract: string): string {
-  return token ? `${formatUnits(units, token.decimals)} ${token.symbol}` : `${units} of the smallest units of token ${truncateMiddle(contract)}`;
-}
-
-/** What the call does, built only from the network's preview. */
-function WhatItDoes({ review, wallet }: { review: OutsideReview; wallet: string }) {
-  const { summary } = review;
-  if (summary.kind === 'approve' && summary.approve) {
-    const facts = summary.approve;
-    const remaining = facts.validUntilLedger - review.latestLedger;
-    return (
-      <>
-        <Heading>{facts.units === 0n ? 'Ends a permission to spend' : 'A permission to spend'}</Heading>
-        <Body>
-          {facts.units === 0n
-            ? 'After this, the address below can no longer take this token from your wallet.'
-            : 'Nothing moves now. The address below may take the amount from your wallet later, without asking again.'}
-        </Body>
-        <Row label="WHO MAY TAKE IT">{truncateMiddle(facts.spender, 6, 6)}</Row>
-        <Mono>{inGroups(facts.spender).join(' ')}</Mono>
-        <Row label="UP TO">{amountWords(facts.units, facts.token, facts.tokenContract)}</Row>
-        {facts.units > 0n ? (
-          <Row label="UNTIL">{remaining > 0 ? `Ledger ${facts.validUntilLedger}, ${periodWords(remaining)} from now` : `Ledger ${facts.validUntilLedger}, which has passed`}</Row>
-        ) : null}
-        {review.balance !== null && facts.token ? <Row label="YOU HOLD">{amountWords(review.balance, facts.token, facts.tokenContract)}</Row> : null}
-        {facts.owner !== wallet ? <Row label="TAKEN FROM">{truncateMiddle(facts.owner, 6, 6)}, which is not this wallet</Row> : null}
-      </>
-    );
-  }
-  if (summary.kind === 'transfer' && summary.transfer) {
-    const facts = summary.transfer;
-    return (
-      <>
-        <Heading>A payment</Heading>
-        <Row label="AMOUNT">{amountWords(facts.units, facts.token, facts.tokenContract)}</Row>
-        <Row label="FROM">{facts.from === wallet ? 'This wallet' : `${truncateMiddle(facts.from, 6, 6)}, which is not this wallet`}</Row>
-        <Row label="TO">{truncateMiddle(facts.to, 6, 6)}</Row>
-        <Mono>{inGroups(facts.to).join(' ')}</Mono>
-      </>
-    );
-  }
-  if (summary.kind === 'wallet' && summary.call) {
-    return (
-      <>
-        <Heading>A change to this wallet</Heading>
-        <Body>This call {describeWalletCall(summary.call.fn)}.</Body>
-        <Row label="THE CALL">{describeCall(summary.call)}</Row>
-      </>
-    );
-  }
-  return (
-    <>
-      <Heading>A call the wallet cannot explain</Heading>
-      <Body>The wallet knows payments and permissions to spend. This is something else, so it can only be shown as it is.</Body>
-      <Row label="THE CALL">{summary.call ? describeCall(summary.call) : 'Not a contract call'}</Row>
-    </>
-  );
-}
 
 export function Paste({ wallet, onClose, onPayment }: {
   wallet: Wallet; onClose: () => void;
@@ -100,7 +33,6 @@ export function Paste({ wallet, onClose, onPayment }: {
   const [secretNote, setSecretNote] = useState('');
   const [making, setMaking] = useState<ExampleKind | null>(null);
   const [read, setRead] = useState(false);
-  const [details, setDetails] = useState(false);
 
   // One flow for as long as this screen is open.
   const [calls, setCalls] = useState<OutsideCalls | null>(null);
@@ -170,7 +102,6 @@ export function Paste({ wallet, onClose, onPayment }: {
     }
     if (!calls) return;
     setRead(false);
-    setDetails(false);
     setStep('call');
     void calls.prepare({ data: pasted.data, notes: pasted.notes });
   }
@@ -278,37 +209,7 @@ export function Paste({ wallet, onClose, onPayment }: {
 
       {prepared && (state.phase === 'ready' || busy) ? (
         <>
-          <Card>
-            <WhatItDoes review={prepared} wallet={wallet.address} />
-            <Row label="NETWORK FEE">Free for you</Row>
-            <Hint>This comes from the network's own preview of the call, not from what the pasted text says about itself.</Hint>
-            {prepared.notes.map((line) => <Hint key={line}>{line}</Hint>)}
-            <TextButton label={details ? 'Hide details' : 'Details'} onPress={() => setDetails(!details)} />
-            {details ? (
-              <>
-                <Row label="THE CALL, AS THE NETWORK PREVIEWED IT">{prepared.summary.call ? describeCall(prepared.summary.call) : 'Not a contract call'}</Row>
-                <Row label="YOUR PASSKEY APPROVES">{prepared.summary.approvals.length > 0 ? prepared.summary.approvals.join('\n') : 'Nothing'}</Row>
-                <Row label="FUNDS THAT LEAVE THE WALLET NOW">
-                  {!prepared.summary.movesKnown ? 'The network reported none that could be read'
-                    : prepared.summary.leaving.length === 0 ? 'None'
-                      : prepared.summary.leaving.map((move) => `${amountWords(move.units, TESTNET.tokens.find((item) => item.contract === move.token) ?? null, move.token)} to ${truncateMiddle(move.to)}`).join('\n')}
-                </Row>
-                {prepared.expiresAtLedger !== null ? (
-                  <>
-                    <Row label="SIGNED UNDER">
-                      {prepared.ruleId === null ? 'A rule chosen when signing' : `Rule ${prepared.ruleId} of wallet ${truncateMiddle(wallet.address)}`}
-                    </Row>
-                    <Row label="SIGNATURE VALID UNTIL">Ledger {prepared.expiresAtLedger}, about five minutes after the review was made</Row>
-                  </>
-                ) : (
-                  <Row label="SIGNATURE">None was prepared, because this call cannot be confirmed</Row>
-                )}
-                <Row label="FEE PAID BY">
-                  The {prepared.feePaidBy === 'development' ? 'test fee account' : 'sponsor'}, about {formatUnits(prepared.resourceFee, feeToken.decimals)} {feeToken.symbol}
-                </Row>
-              </>
-            ) : null}
-          </Card>
+          <CallCard review={prepared} wallet={wallet.address} source="pasted" />
 
           {prepared.risks.map((risk) => <RiskNote key={risk.code} risk={risk} />)}
 

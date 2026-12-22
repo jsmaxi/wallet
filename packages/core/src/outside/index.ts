@@ -43,12 +43,14 @@ export type OutsideIntent = {
   data: string;
   /** Sentences from reading the pasted text, shown with the review. */
   notes?: string[];
+  /** Set when a site asked for this call: the site's address as the browser gave it. */
+  askedBy?: string;
 };
 
 /** A call from outside that is ready for review. */
 export type OutsideReview = {
   intent: OutsideIntent;
-  form: 'envelope' | 'call';
+  form: 'envelope' | 'call' | 'operation';
   /** What of the paste was left behind, one sentence each. */
   notes: string[];
   summary: CallSummary;
@@ -138,6 +140,7 @@ export function createOutsideCalls(options: OutsideCallsOptions): OutsideCalls {
           wallet, summary, tokens, balance, latestLedger: simulation.latestLedger, origin: 'outside',
           paidFor: options.paidFor ? options.paidFor(summary) : true,
           tokenHasLimit,
+          askedBy: intent.askedBy,
         });
         const blocked = risks.some((risk) => risk.level === 'block');
 

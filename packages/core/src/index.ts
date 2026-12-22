@@ -48,6 +48,13 @@ export type { PasteProblem, PasteText, PastedFacts, PastedCheck } from './intake
 export { createOutsideCalls, sponsorPaysFor } from './outside/index.ts';
 export type { OutsideCallPort, OutsideIntent, OutsideReview, OutsideCalls, OutsideCallsState, OutsideCallsOptions } from './outside/index.ts';
 
+export {
+  readSite, readSiteRequest, checkAsked, siteResult, siteError, SITE_CHANNEL, SITE_CODES, SITE_READY, REFUSED_MESSAGE,
+} from './requests/index.ts';
+export type {
+  Site, SiteCheck, SiteCode, SiteRequest, SiteRefusal, SiteRequestRead, AskedCheck, SiteAnswer, OperationsOutcome,
+} from './requests/index.ts';
+
 export { createKeys } from './keys/index.ts';
 export type { Keys, KeysState, KeysOptions } from './keys/index.ts';
 

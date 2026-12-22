@@ -3,14 +3,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { explainError } from '@jayx/core';
 import type { ExplainedError, SessionState } from '@jayx/core';
 import { feePayer, session } from '../wallet';
-import { Body, Button, Card, ErrorNotice, Heading, Hint, Progress, Screen, TextButton, Title } from '../ui';
+import { Body, Button, Card, ErrorNotice, Heading, Hint, Progress, Row, Screen, TextButton, Title } from '../ui';
 
 type Readiness = 'preparing' | 'ready' | ExplainedError;
 
 // Shown in the device prompt and in the device's passkey list. The date and time are added for us.
 const PASSKEY_LABEL = 'JAYX testnet wallet';
 
-export function Welcome({ state, onAbout, onRecover }: { state: SessionState; onAbout: () => void; onRecover: () => void }) {
+export function Welcome({ state, onAbout, onRecover, asking }: {
+  state: SessionState; onAbout: () => void; onRecover: () => void;
+  /** Set in a window that a site opened: the site waits for an answer, and no wallet is open here yet. */
+  asking?: { site: string; onRefuse: () => void };
+}) {
   // The account that pays the network fees is made ready before "Create wallet" can be pressed,
   // so that the passkey prompt opens at once and nothing can fail between prompt and wallet.
   const [readiness, setReadiness] = useState<Readiness>('preparing');
@@ -30,6 +34,15 @@ export function Welcome({ state, onAbout, onRecover }: { state: SessionState; on
 
       {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
       {startFailed ? <Button label="Check again" kind="quiet" onPress={() => void session.retryStart()} /> : null}
+
+      {asking ? (
+        <Card>
+          <Heading>A site is waiting for an answer</Heading>
+          <Row label="ASKED BY">{asking.site}</Row>
+          <Hint>No wallet is open on this browser. Sign in or create one first. The request is shown after that, and nothing is answered before you decide.</Hint>
+          <Button label="Refuse and close" kind="quiet" disabled={busy} onPress={asking.onRefuse} />
+        </Card>
+      ) : null}
 
       <Card>
         <Heading>New here</Heading>

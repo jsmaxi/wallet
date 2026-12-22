@@ -129,3 +129,12 @@ test('a transfer from someone else, or of a token that is not listed, is not a p
   const unlisted = checkPasted(facts({ call: transferCall(WALLET, ACCOUNT, 25_000_000n, SOME_CONTRACT) }), CONTEXT);
   assert.ok(unlisted.ok && unlisted.payment === null);
 });
+
+test('a lone operation is taken as the call it holds, and a sender it named is left behind with a note', () => {
+  const plain = checkPasted(facts({ form: 'operation' }), CONTEXT);
+  assert.ok(plain.ok && plain.form === 'operation' && plain.notes.length === 0);
+  const named = checkPasted(facts({ form: 'operation', hasSource: true, carriedApprovals: 1 }), CONTEXT);
+  assert.ok(named.ok && named.notes.length === 2);
+  assert.match(named.ok ? named.notes[0] ?? '' : '', /sender of its own/);
+  assert.equal(refusal(facts({ form: 'operation', operation: 'other', operationName: 'payment', call: null })), 'not-a-contract-call');
+});

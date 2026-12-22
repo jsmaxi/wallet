@@ -526,7 +526,24 @@ function takeApart(data: string): { facts: PastedFacts; func: xdr.HostFunction |
     const args = reads(() => xdr.InvokeContractArgs.fromXdr(data, 'base64'));
     if (args) func = xdr.HostFunction.hostFunctionTypeInvokeContract(args);
   }
-  if (!func) return unreadable;
+  if (!func) {
+    // Last, one operation by itself: what a site sends when it asks the wallet to make the transaction.
+    const operation = reads(() => xdr.Operation.fromXdr(data, 'base64')) as unknown as (LooseOperation & { sourceAccount?: unknown }) | null;
+    if (!operation) return unreadable;
+    const body = operation.body;
+    const invoke = body?.type === 'invokeHostFunction' ? body.invokeHostFunctionOp : undefined;
+    const held = invoke?.hostFunction ?? null;
+    const kind = held ? functionFacts(held) : { operation: 'other' as const, call: null };
+    const carried = invoke?.auth;
+    return {
+      facts: {
+        readable: true, form: 'operation', operations: 1, operation: kind.operation, operationName: String(body?.type ?? 'unknown'),
+        call: kind.call, hasMemo: false, carriedApprovals: Array.isArray(carried) ? carried.length : 0, signatures: 0,
+        hasSource: operation.sourceAccount !== null && operation.sourceAccount !== undefined,
+      },
+      func: kind.operation === 'contract-call' ? held : null,
+    };
+  }
   const what = functionFacts(func);
   return {
     facts: {

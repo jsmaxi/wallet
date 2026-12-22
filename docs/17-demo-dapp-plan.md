@@ -1,6 +1,6 @@
 # 17 — Plan: a site asks the wallet (demo dapp)
 
-Written 2026-12-22 on the user's "Plan it", after the question whether the wallet should work with existing dapps and whether a demo dapp is needed. **Status: plan only. Nothing in it is started. It waits for the five choices at the end.** It would be slice 24 (slices 19 to 23 are the submission, `16-submission-plan.md`). Checks would start at 137.
+Written 2026-12-22 on the user's "Plan it", after the question whether the wallet should work with existing dapps and whether a demo dapp is needed. **Status: written 2026-12-22 after the user's "Start, as recommended" (choice A for all five). It passed with a stand-in for the second window and a simulated passkey. Not type-checked, and not yet run with a real browser window and a real passkey. See "Progress" at the end.** It is slice 24 (slices 19 to 23 are the submission, `16-submission-plan.md`). Its checks are 137 to 148 in `apps/mobile/README.md`.
 
 ## Why a demo site and not an existing dapp
 
@@ -146,3 +146,65 @@ Cut order if time runs out: the "add a key" button, payments from a site, the ho
 5. **Place in the demo**
    - A. It replaces step 4 of the demo ("Paste"). Paste stays in the app and is the fallback if a window will not open (recommended)
    - B. An extra step after Paste
+
+## Progress
+
+### Slice 24, written 2026-12-22
+
+Choices taken (all A): the demo page lives in `demo/dapp` for a second host project, nothing is remembered about a site, the demo asks to connect plus a small and an unlimited permission (and to add a key), the page has no library, and it replaces demo step 4 with Paste as the fallback.
+
+**What was built**
+
+- Engine, new module `requests` (`packages/core/src/requests`): `readSite` (a site is the address the browser reports: `https`, or `http` on this computer only, never a page without an address), `readSiteRequest` (the four methods, answer codes -1 to -6), `checkAsked` (one bare contract call for this wallet, nothing else), answer builders. 14 tests
+- Engine, small additions: `intake` knows the form `operation` and notes a sender the operation named. `outside` passes on `askedBy`. `risk` adds the note `asked-by-site`. 362 tests in all
+- App: `src/adapters/siteWindow.ts` (the messages), `src/screens/SiteRequest.tsx` (the screens of a window a site opened), `src/CallReview.tsx` (the review card, moved out of the Paste screen so both show the same), `Welcome` shows "A site is waiting" when no wallet is open, `stellar.ts` reads one lone operation after the three forms it already knew
+- App, frame rule: `src/framed.ts`. Shown inside another page, the app draws one sentence and a button to open itself in a tab, and starts nothing. The host headers below say the same to the browser
+- Host: `vercel.json` sends `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` with every page **(unverified until the next deploy)**
+- Demo site: `demo/dapp` (`index.html`, `page.css`, `page.js`, `wallet-client.js`, `encode.js`, `serve.mjs`, `README.md`). Node built-ins only, its own content rule in the page, no address of a host in it
+
+**Rules the wallet keeps**
+
+- An ask window is one that has an opener and whose address ends in `#ask`. Every other window ignores messages entirely
+- Only the opener is listened to, and it gets one request. A second message is ignored
+- Who asks is `event.origin`. Answers go to that address only. The first "ready" goes to `*` because the address is not known yet, and it carries nothing
+- A call that a rule blocks is never signed and the device is not asked, as for a pasted call
+- A no is answered as -4 with one fixed sentence. The site is not told why
+- **Nothing about the wallet is answered before the person presses.** Answered without a press: which network (public), a malformed request, a method or form the wallet does not take. Held for a press and then answered as a plain no: a request that names another account, a payment out of this wallet, a call whose preview fails. Otherwise a site could test a guessed address by how a request fails. This was found while testing and fixed the same day
+- After the person has confirmed, the outcome is told at once: `success` with the transaction, `failed` when the network turned it down, `pending` when it is not certain that nothing was sent. An error answer after that point means for certain that nothing was sent
+- The answer to `submitOperations` carries `status` and `txHash` next to `requestId`. The draft has only `requestId` there. The demo's client keeps them and answers `getOperationsStatus` from that, because the wallet keeps no list between windows and answers -6 to a status question in a new window
+
+**Checked, and how**
+
+- The three hand-made operations of the demo page are byte for byte what the SDK builds, and the network's command-line tool decodes them to the expected calls. An address with a typing error is refused by the page's own reader
+- Two addresses on this computer, the demo page on one and the wallet on the other, real test network, simulated passkey, the sponsor running in the page with a raised fee limit:
+  - connect: the wallet names the site by its address, shares after a press, the page shows the address
+  - small permission: review with CAUTION and the "Asked by" note, Confirm off until the tick, signed and confirmed, the page gets `success` and the transaction
+  - unlimited permission and new key: STOP, no Confirm button, no prompt, the page gets -4
+  - closed prompt: the review stays, nothing is answered, a second Confirm then succeeds and the site's own `requestId` comes back
+  - no wallet open: "A site is waiting", then sign in, then the request
+  - hostile or wrong messages, each answered once: a whole transaction (-3), an operation with a sender (-3), two operations (-5), a classic payment operation (-5), another network (-5), `signTransaction` (-5), a status question (-6)
+  - two requests at once: only the first is shown and answered
+  - a message from a window that did not open the wallet: ignored
+  - no request within 20 seconds: "Nothing to answer"
+- Paste still works as before with the moved review card, and now also reads a lone operation
+- Shown inside a frame of another page, with and without `#ask`: the app shows "Open the wallet in its own tab" and nothing else
+- 375 px wide, both colour schemes: nothing runs off the side, no control under 44 points
+
+**Not checked**
+
+- **A real second window.** The test browser used here turns "open a window" into a plain page change with no opener, so the two sides ran as two frames of a test page, with the frame of the demo page standing in for the opener. Opening, the tie between the windows, the window closing itself, and "closed without an answer" are therefore unseen. So is the passkey prompt in an opened window with a real passkey
+- A message the wallet sends while its window is closing did not arrive in the test arrangement. The demo's client does not rely on it: it notices the closed window
+- The type check. Nothing written here has been through it
+- The host headers, and the demo page on a host
+- A phone
+
+**Fees**
+
+- The network's preview reserved about 45.5 XLM for the small permission on 2026-12-22 (test network state is over its target, see `15-shell-plan.md`). A sponsor limit below that refuses it. The demo depends on the limit set on the host for as long as fees stay there
+
+**Not covered, known**
+
+- The page that opened the wallet can point the opened window at another address at any time. That is how browser windows work. The address bar of the window is the only sign
+- Nothing is remembered: no list of sites, no list of requests
+- One operation per request. No payment on a site's request. No `signMessage`
+- `docs/16` and `docs/09` still describe demo step 4 as Paste. They change with the submission work

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <!-- This page loads its own three files and asks the test network one question. Nothing else. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://soroban-testnet.stellar.org; base-uri 'none'; form-action 'none'">
+  <title>Demo site</title>
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <main>
+    <p class="tag">DEMO · TEST NETWORK</p>
+    <h1>A site that asks a wallet</h1>
+    <p>
+      This page stands in for any site that wants something from your wallet. It runs on the Stellar test network.
+      Nothing here has value. The account it names as its own is an address that nobody holds, so a permission given to it can never be used.
+    </p>
+
+    <section>
+      <h2>1. Connect</h2>
+      <p>The wallet opens in a window of its own and asks whether this site may know your wallet's address.</p>
+      <button id="connect" type="button" class="main">Connect a wallet</button>
+      <p id="connected" class="result" hidden></p>
+    </section>
+
+    <section>
+      <h2>2. Ask for something</h2>
+      <p>Each button sends the wallet one contract call. The wallet shows what the call would do, in its own words, and you decide there.</p>
+      <button id="small" type="button" disabled>Ask for 1 JTEST, for a day</button>
+      <button id="everything" type="button" disabled>Ask for everything, for a day</button>
+      <button id="key" type="button" disabled>Ask to add a key to the wallet</button>
+      <p class="hint">A well-made wallet lets the first one through after a warning, and stops the other two.</p>
+    </section>
+
+    <section>
+      <h2>What happened</h2>
+      <ol id="log" aria-live="polite"></ol>
+      <p id="empty" class="hint">Nothing yet.</p>
+    </section>
+
+    <section>
+      <h2>Which wallet</h2>
+      <p class="hint">The address this page opens when it needs the wallet.</p>
+      <label for="wallet">Wallet address</label>
+      <input id="wallet" type="url" spellcheck="false" autocomplete="off">
+      <button id="save" type="button">Use this address</button>
+      <p id="saved" class="hint" aria-live="polite"></p>
+    </section>
+
+    <p class="hint">Not audited. A demo, not a product. Not associated with the Stellar Development Foundation.</p>
+  </main>
+  <script type="module" src="page.js"></script>
+</body>
+</html>

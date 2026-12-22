@@ -368,6 +368,45 @@ Good to know:
 - The contract address was not taken on trust: the network itself derives it from the asset USDC and its issuer, and the contract answers with that same asset when asked for its name
 - JTEST stays. It is the token anyone can get in one press, which a demo needs
 
+### A site asks the wallet
+
+Until now a transaction from somewhere else had to be pasted. Now a site can ask the wallet directly. The site opens the wallet's own address in a new window, the window shows who is asking and what the request would do, and you decide there. The site gets one answer. When the answer is no, it is not told why.
+
+The repository has a small demo site for this in `demo/dapp`. It needs Node and nothing else. In a second terminal, from the repository root:
+
+```sh
+node demo/dapp/serve.mjs
+```
+
+Open it on port 4180 with the wallet's address added once, as in `?wallet=WALLET_ADDRESS`. In the cloud environment, forward port 4180 and use the two forwarded addresses. The site and the wallet must be on different addresses.
+
+These checks need a wallet with at least 1 JTEST. With the fee sponsor, see the note on fees under the list.
+
+137. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 362 passed. The type check prints no error
+138. **Connect.** On the demo site press **Connect a wallet**. A new window opens with the wallet. It says "A site asks for your address" and under ASKED BY it names the demo site's address, not a name the site chose. Press **Share the address**. The window says "Shared" and closes by itself. The demo site shows "Connected" with your wallet's address
+139. **Say no.** Press **Connect a wallet** again and press **Refuse**. The window closes. The demo site lists "The wallet said no. It does not tell a site why."
+140. **Close the window.** Press **Connect a wallet** once more and close the wallet's window with its close button. After a moment the demo site lists the same no
+141. **A small permission.** Press **Ask for 1 JTEST, for a day**. The wallet's window says "A site asks you to approve a call" and shows the same review as a pasted transaction: "A permission to spend", who may take it (an address ending in `AWHF`), up to 1 JTEST, until about a day from now. There is a CAUTION, and a NOTE that starts with "Asked by" and the site's address. **Confirm with passkey** stays off until you tick the box. Confirm. One device prompt, then "Done". Close the window. The demo site lists that the wallet approved it, with a link to the transaction
+142. **Everything.** Press **Ask for everything, for a day**. The review shows STOP: "This is an unlimited permission to take funds from your wallet". There is no Confirm button and no device prompt, only **Refuse and close**. Press it. The demo site lists a plain no
+143. **A new key.** Press **Ask to add a key to the wallet**. The review says "A change to this wallet" and shows STOP: "This would change your wallet itself". Press **Refuse and close**
+144. **Close the prompt.** Ask for the small permission again, tick the box, press Confirm and close the device prompt. The window says the prompt was closed and gets the same call ready again. The demo site has heard nothing yet. Press **Refuse**
+145. **No wallet open.** In the wallet's own tab, sign out. On the demo site press **Connect a wallet**. The window shows a card "A site is waiting for an answer" with the site's address, above the usual buttons to create a wallet or sign in. Sign in. The request for the address appears. Share it
+146. **The wallet by itself is unchanged.** Open the wallet's address in a tab of its own and add `#ask` to the end by hand. It shows the normal wallet. Only a window that a site opened shows a request
+147. **One operation in Paste.** The Paste screen now also reads one operation by itself, the form a site sends. This is for information. No example is given here, because the data holds the wallet's own address
+148. **On the host.** After the next deploy, open the wallet's address and look at the response headers of the page in the browser's network tools. They include `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`. The app still opens and works
+
+If a step fails, press **Details** in the message and say which step it was.
+
+Good to know:
+
+- Nothing is remembered about a site. The wallet asks again every time, also for the address
+- A site can ask for one contract call at a time. A payment out of the wallet is not made on a site's request: that stays in Send, with its own checks
+- The wallet answers a few things without asking you, because they say nothing about your wallet: which network it uses, and that a request is malformed or of a kind it does not take. Anything that could tell a site something about your wallet waits for your press
+- Fees on the test network are far above normal at the time of writing. The network's preview reserved about 45 XLM for the small permission. A fee sponsor with a lower limit refuses it, and the window then says so. The test fee account of the dev server has no limit
+- A site cannot show the wallet inside its own page. There the app draws one sentence and a button to open itself in a tab, and nothing else
+- The methods follow a proposal for the Stellar wallet interface that is still a draft. The window and its messages are this project's own
+- Not tried yet: a real second window. The checks above were run with a stand-in for it, with both sites on different addresses and a simulated passkey. Checks 138 to 145 with a real browser window and a real passkey are the first real run
+
 ## If the dev server page stays blank or will not load
 
 Test the exported build instead. It is also closer to what gets deployed.

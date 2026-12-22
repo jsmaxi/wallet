@@ -121,8 +121,8 @@ export type PastedFacts =
   | { readable: false }
   | {
       readable: true;
-      /** envelope: a whole transaction. call: a bare contract call. */
-      form: 'envelope' | 'fee-bump' | 'call';
+      /** envelope: a whole transaction. call: a bare contract call. operation: one operation of a transaction, without the transaction. */
+      form: 'envelope' | 'fee-bump' | 'call' | 'operation';
       /** How many operations the transaction has. 1 for a bare call. */
       operations: number;
       /** What the first operation is. */
@@ -135,12 +135,14 @@ export type PastedFacts =
       /** Approvals that came with the call. They are never used. */
       carriedApprovals: number;
       signatures: number;
+      /** True when a lone operation names a sender of its own. It is never used. */
+      hasSource?: boolean;
     };
 
 export type PastedCheck =
   | {
       ok: true;
-      form: 'envelope' | 'call';
+      form: 'envelope' | 'call' | 'operation';
       call: Invocation;
       /**
        * Set when the call is a plain payment of a listed token out of this wallet. Such a call is
@@ -175,6 +177,7 @@ export function checkPasted(facts: PastedFacts, context: { wallet: string; token
   if (facts.form === 'envelope') {
     notes.push('The wallet took the one contract call out of the transaction. The sender, sequence number, fee and time limits of the transaction itself are not used.');
   }
+  if (facts.hasSource) notes.push('The operation named a sender of its own. It is not used.');
   if (facts.hasMemo) notes.push('The transaction carried a memo. A memo is not carried over.');
   if (facts.signatures > 0) notes.push('The transaction was already signed by someone. Those signatures are not used.');
   if (facts.carriedApprovals > 0) notes.push('The approvals that came with the call are not used. The network\'s preview says what has to be approved.');
