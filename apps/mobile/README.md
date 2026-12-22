@@ -413,7 +413,7 @@ Good to know:
 ### Coins, the network marker and the waiting line
 
 152. **Coins in front of the balances.** On the first screen each balance has a small coin in front of it: a light one with a dark sign for XLM, a grey one with a six-sided sign for JTEST, a blue one with a dollar sign for USDC. The amounts start at the same place on every line. Open the wallet panel: its list has the same coins, smaller. Switch between dark and light in **Display settings**: every coin stays clear on both
-153. **The network marker.** Press TESTNET at the top right of any screen. A card opens with two choices, **Testnet** (in use) and **Mainnet** (coming later). Press **Mainnet**. A note says that mainnet is coming later and that the wallet stays on testnet. **Testnet** is still the chosen one. Press **Close**, or press TESTNET again: the card goes
+153. **The network marker.** Press TESTNET at the top right of any screen. A card opens with two choices, **Testnet** (in use) and **Mainnet** (coming later). Press **Mainnet**. A note says that mainnet is coming later and that the wallet stays on testnet. **Testnet** is still the chosen one. Press the cross in the card's corner, or press TESTNET again: the card goes
 154. **One waiting sign.** Sign out and press **Sign in**. While the wallet is being found, the button shows a turning sign, and the line under it, "Finding your wallet and checking it against the network.", has none. The same holds for **Create wallet** and for **Check** on the recovery screen
 
 Good to know:
@@ -426,7 +426,7 @@ Good to know:
 
 155. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 368 passed. The type check prints no error
 156. **The main buttons.** The first screen has three buttons under the balances: Send, Receive and Paste, each with a sign over its name. With funds in the wallet Send is the filled one. The wallet panel no longer has these buttons
-157. **Sign out is last.** Open the panel. The last line is **Sign out**, below a line of its own and after Display settings
+157. **Sign out is last.** Open the panel. The last line is **Sign out**, below a line of its own, after Display settings and set well apart from what is above it
 158. **Name the wallet.** In the panel press **Name this wallet**. A field opens. Type `my wallet!`: the field reads `mywallet`, because a name is made of letters and digits only. Type more than 12 characters: it stops at 12. Press **Save the name**. The bar now shows the name above the address, and the line reads **Rename this wallet**. Open Receive: it shows the name above the address
 159. **Change and remove the name.** Press **Rename this wallet**, change the name and save: the bar follows. Press it again, empty the field and press **Remove the name**: the bar reads WALLET again. Reload the page in between: a saved name is still there
 160. **A name at creation.** Sign out. Under "New here" type a name into **Wallet name (optional)** and press **Create wallet**. The new wallet opens with that name on the bar. Sign out and create another wallet with the field left empty: it opens without a name
@@ -444,9 +444,9 @@ Good to know:
 162. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 378 passed. The type check prints no error
 163. **The panel scrolls.** Open the panel and press **Display settings**. The open panel has a thin scrollbar at its right side, and it is there also when everything fits. Scroll down: the last line is **Sign out**. On a phone the browser may draw its scrollbar only while you scroll. That is the phone's own way and is fine
 164. **At the side, in a short window.** On a wide window choose **Dock to: Right**, then make the window low, about a third of the screen. The panel is as tall as the window and no taller, it scrolls, and **Sign out** can be reached. Do the same with **Left**
-165. **System, and signs beside the choices.** Under **Colours** the first choice reads **System**. Choose **Full** under **Show**: every choice now carries a small sign at its end, a screen, a moon and a sun for the colours, a screen with a bar at one edge for each dock side, arrows pointing in for Condensed and out for Full. Choose **Condensed**: the signs are gone and the words stand alone
-166. **Worth.** With some test XLM in the wallet, the first screen shows a small line under the XLM balance, like "About 114.18 USDC, at 0.1141 USDC each". Under the balances a line reads **WORTH IN ALL** with the sum. The note below says whose prices these are and of what time, and that a token without a price, such as JTEST, is not counted. USDC has no line of its own, because its amount already is its worth
-167. **Worth follows the eye.** Press the eye. The amounts and every worth turn into dots. The price of one XLM stays, since it says nothing about this wallet
+165. **System, and signs beside the choices.** Under **Colours** the first choice reads **System**. Choose **Full** under **Show**: every choice now carries a small sign at its end, a screen, a moon and a sun for the colours, an arrow pointing to its edge for each dock side, arrows pointing in for Condensed and out for Full. Choose **Condensed**: the signs are gone and the words stand alone
+166. **Worth.** With some test XLM in the wallet, the first screen shows a small line under the XLM balance, like "≈ 114.18 USDC @ 0.1141": what the amount is worth, then the price of one XLM. Under the balances a line reads **WORTH IN ALL** with the sum. The note below says whose prices these are and of what time, and that a token without a price, such as JTEST, is not counted. USDC has no line of its own, because its amount already is its worth
+167. **Worth follows the eye.** Press the eye. The amounts and every worth turn into dots. The price of one XLM after the @ stays, since it says nothing about this wallet
 168. **Worth in the panel.** Open the panel. It lists **Worth in all** under the tokens. With **Full** chosen, a token with a price also shows what it is worth
 169. **Prices are read seldom.** Open the browser's network tools and press Refresh on the first screen a few times within a minute. The balances are read each time, and the prices are not read again. They are read again after about five minutes
 170. **No prices, nothing breaks.** Only if you can do this easily: in the network tools block the requests of the wallet for a minute, or go offline and back, then reload. If the prices cannot be read, the worth lines and the sum are simply not there, no message appears about them, and everything else works
@@ -458,6 +458,14 @@ Good to know:
 - The feed is read through the same network address as the balances. No other site is contacted, and nothing about the wallet is sent to anyone for it: the question is "what does XLM cost", not "what does this wallet hold"
 - A price older than an hour is not shown. Nothing in the wallet is decided by a price: no warning, no limit and no fee depends on it
 - A worth is cut off after two decimals and never rounded up, like every amount in the wallet
+
+### About keeps its Back button, shorter texts and a cross
+
+171. **Back stays.** Open the panel and press **About**. The **Back** button is at the bottom of the screen at once, without scrolling, and it stays there while the page scrolls
+172. **More below.** While the end of the About page is not in view, a small sign with a down arrow reads **More below**, just above the Back button. Press it: the page moves down by most of a screen. Scroll to the end: the sign is gone. Scroll up again: it is back
+173. **Shorter texts.** Open the panel and press **Test funds**. The card reads "Free test funds, with no real value. Each request adds 1,000 XLM or 1,000 JTEST." and, above the USDC button, "USDC comes from its issuer's faucet. Choose Stellar testnet there and paste this wallet's address."
+174. **The cross.** Press TESTNET. The card has a cross in its top right corner and no "Close" link. The cross closes the card
+175. **Sign out, apart.** Open the panel and scroll to its end. There is clear space between the last line above and **Sign out**, more than between any other two lines
 
 ## If the dev server page stays blank or will not load
 

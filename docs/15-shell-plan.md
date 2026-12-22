@@ -257,6 +257,16 @@ Known, not done:
 - The phone's own Back button and gesture have not been tried. A native Android build would need its own Back handling
 - The explorer has no page for a code hash that this was checked against, so the wallet code has no link
 
+### Small things, fifth pass (2026-12-22)
+
+- **Sign out stands apart.** The last part of the panel has its own style with about fifty points of clear space above the line, so a press meant for a line above it does not sign out
+- **Arrows for the dock sides.** Down, up, left and right, in place of the screen-with-a-bar drawings, which were hard to tell apart at 20 points
+- **A foot for a long screen.** `Screen` takes `foot`: a bar that stays at the bottom while the page scrolls above it. About puts its Back button there. With a foot, a sign "More below" with a down arrow floats just above the bar for as long as more than 24 points of the page are below what shows. Pressing it moves the page down by four fifths of what shows (at once for a person who asked for less movement). It is found from the scroll position, the size of the view and the length of the content, so it also goes when the content happens to fit
+- **Only About has a foot.** Other long screens (Security, Send) keep their buttons in the flow, because their main button belongs under what it acts on
+- **Shorter texts** on the test funds card: one line for what a request gives, one for where USDC comes from. That JTEST is this project's own token is still said on About
+- **A cross closes the network card**, in its top right corner, with the spoken name "Close". `Choice` can keep its label for a screen reader only (`spokenLabelOnly`), since the card now has a title line of its own
+- Seen at phone size with a simulated passkey: all of the above, no control under 44 points, no error in the console. Not type-checked. 378 tests
+
 ### Panel and worth, fourth pass (2026-12-22)
 
 - **The open panel always scrolls and shows it.** Its scrolling part carries a mark (`data-jayx-scrollbar`) that the page's one stylesheet turns into `overflow-y: scroll` with a thin scrollbar in the scheme's greys and room kept for it, so the content does not jump when the bar appears. A phone browser that draws its scrollbars over the content shows them while scrolling only: that is the device's choice and is left alone **(unverified on a phone)**. A native build would use the platform's own setting
@@ -267,7 +277,7 @@ Known, not done:
 - **Counted in USDC, as asked.** Worth of a token = its dollar price over USDC's dollar price. USDC itself therefore is worth exactly its amount and gets no line of its own. Without USDC's price there are no rates at all
 - **Lazy.** One store for the app. A read is not repeated within five minutes (one minute after a failed read), also when Refresh is pressed. The screen looks again every five minutes while the page is in view and when the person comes back to it
 - **Nothing breaks without a price.** A failed read is not reported anywhere. Prices read earlier stay until the feed's own time stamp is an hour old, then disappear. A price that is zero, negative, from more than ten minutes in the future or not a number is not used. With no rates the first screen and the panel look exactly as before
-- **Shown:** under a priced balance "About N USDC, at P USDC each", under the balances "WORTH IN ALL", in the panel "Worth in all" and, in Full, the worth per token. Hidden balances hide every worth, the price of one token stays. The note says that test funds have no value, whose prices these are and of what time, and which held tokens are not counted. About lists the feed among the contracts the build relies on
+- **Shown:** under a priced balance "≈ N USDC @ P" (the owner's wording, read out in full to a screen reader as "About N USDC, at P USDC each"), under the balances "WORTH IN ALL", in the panel "Worth in all" and, in Full, the worth per token. Hidden balances hide every worth, the price of one token stays. The note says that test funds have no value, whose prices these are and of what time, and which held tokens are not counted. About lists the feed among the contracts the build relies on
 - **Prices decide nothing.** No warning, limit, fee or review depends on them. They are display only, so a wrong price can mislead the eye but cannot move funds
 - Seen at phone size in both schemes with a simulated passkey: 1,000 test XLM read as about 114.18 USDC at 0.1141 each, JTEST named as not counted, worth hidden with the balances, the panel's lines, and with the price reads made to fail no worth anywhere, no message and no error in the console
 - Not type-checked. 378 tests

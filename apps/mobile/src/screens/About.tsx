@@ -67,7 +67,8 @@ export function About({ onClose, onBuildCheck }: { onClose: () => void; onBuildC
   const otherNetwork = facts !== null && facts.passphrase !== TESTNET.passphrase;
 
   return (
-    <Screen>
+    // The way back stays at the bottom of the screen: this page is long, and its end is not the place to look for it.
+    <Screen foot={<Button label="Back" kind="quiet" onPress={onClose} />}>
       <Title>About</Title>
       <Body>JAYX Wallet. A test build for the Stellar test network.</Body>
 
@@ -123,8 +124,6 @@ export function About({ onClose, onBuildCheck }: { onClose: () => void; onBuildC
           </View>
         ))}
       </Card>
-
-      <Button label="Back" kind="quiet" onPress={onClose} />
     </Screen>
   );
 }

@@ -1,11 +1,12 @@
 // Shared building blocks for the screens. Their look comes from theme.ts and the brand drawings.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { ViewStyle } from 'react-native';
+import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ViewStyle } from 'react-native';
 import type { ExplainedError, Risk } from '@jayx/core';
 import { useScheme } from './appearance';
-import { Icon } from './icons';
+import { Icon, IconButton } from './icons';
+import { useReducedMotion } from './useReducedMotion';
 import type { IconName } from './icons';
 import { LOGO_HORIZONTAL, LOGO_HORIZONTAL_ON_LIGHT, LOGO_STACKED, LOGO_STACKED_ON_LIGHT, drawingUri } from './brand';
 import { TARGET, colors, figures, fonts, radius, safe, sizes, space, tones, weights } from './theme';
@@ -37,24 +38,55 @@ function roomBeside(edge: Edge, size: number): ViewStyle | null {
   return null;
 }
 
+/** Less than this left to scroll counts as the end of the page. */
+const END_SLACK = 24;
+
 /**
  * The frame of every screen: the logo and the test network marker on top, the short disclaimer at the
  * end, and content kept clear of a notch, rounded corners and the home bar.
  * `hero` shows the large logo, for the first screen a visitor sees.
  */
-export function Screen({ children, hero = false, clear }: {
+export function Screen({ children, hero = false, clear, foot }: {
   children: ReactNode; hero?: boolean;
   /** Room to leave at one edge for something that sits over the screen there, such as the closed wallet panel. */
   clear?: { edge: Edge; size: number };
+  /**
+   * Stays in view at the bottom of the screen while the page scrolls: for the one control a long
+   * page must not hide, such as the way back. With it, a sign shows for as long as there is more
+   * of the page below.
+   */
+  foot?: ReactNode;
 }) {
   const scheme = useScheme();
+  const still = useReducedMotion();
   // The network chooser under the marker: closed, open, or open after the main network was asked for.
   const [network, setNetwork] = useState<'closed' | 'open' | 'asked'>('closed');
-  return (
+  // How far the page has been scrolled, how much of it shows and how long it is: together they say
+  // whether there is more below. Only kept for a screen with a foot.
+  const scroller = useRef<ScrollView>(null);
+  const seen = useRef({ offset: 0, view: 0, content: 0 });
+  const [more, setMore] = useState(false);
+  const measure = (patch: { offset?: number; view?: number; content?: number }) => {
+    seen.current = { ...seen.current, ...patch };
+    const { offset, view, content } = seen.current;
+    setMore(view > 0 && content - (offset + view) > END_SLACK);
+  };
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+    measure({ offset: contentOffset.y, view: layoutMeasurement.height, content: contentSize.height });
+  };
+  const onLayout = (event: LayoutChangeEvent) => measure({ view: event.nativeEvent.layout.height });
+  const onContentSize = (_width: number, height: number) => measure({ content: height });
+  const further = () => scroller.current?.scrollTo({ y: seen.current.offset + seen.current.view * 0.8, animated: !still });
+
+  const page = (
     <ScrollView
+      ref={scroller}
       style={clear ? [styles.page, roomBeside(clear.edge, clear.size)] : styles.page}
-      contentContainerStyle={clear ? [styles.content, roomInside(clear.edge, clear.size)] : styles.content}
+      contentContainerStyle={foot ? [styles.content, styles.contentOverFoot] : clear ? [styles.content, roomInside(clear.edge, clear.size)] : styles.content}
       keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={foot ? 100 : undefined}
+      onScroll={foot ? onScroll : undefined} onLayout={foot ? onLayout : undefined} onContentSizeChange={foot ? onContentSize : undefined}
     >
       <View style={styles.topLine}>
         {hero ? <View /> : <Image source={{ uri: logoUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.logo} />}
@@ -67,9 +99,13 @@ export function Screen({ children, hero = false, clear }: {
       </View>
       {network !== 'closed' ? (
         <View style={styles.card}>
+          <View style={styles.cardHead}>
+            <Text style={styles.cardHeadText}>Network</Text>
+            <View style={styles.cardClose}><IconButton icon="close" label="Close" size={22} onPress={() => setNetwork('closed')} /></View>
+          </View>
           {/* The test network stays chosen whatever is pressed: there is no other network in this build. */}
           <Choice
-            label="Network" value={'testnet' as 'testnet' | 'mainnet'}
+            label="Network" spokenLabelOnly value={'testnet' as 'testnet' | 'mainnet'}
             onChange={(next) => setNetwork(next === 'mainnet' ? 'asked' : 'open')}
             options={[{ value: 'testnet', label: 'Testnet', note: 'In use' }, { value: 'mainnet', label: 'Mainnet', note: 'Coming later' }]}
           />
@@ -82,13 +118,28 @@ export function Screen({ children, hero = false, clear }: {
           ) : (
             <Hint>This wallet runs on the Stellar test network. Funds here have no real value.</Hint>
           )}
-          <TextButton label="Close" onPress={() => setNetwork('closed')} />
         </View>
       ) : null}
       {hero ? <Image source={{ uri: heroUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.hero} /> : null}
       {children}
       <Text style={styles.foot}>{SHORT_DISCLAIMER}</Text>
     </ScrollView>
+  );
+  if (!foot) return page;
+  return (
+    <View style={styles.frame}>
+      {page}
+      <View style={styles.footBar}>
+        {/* Floats over the end of what shows, and goes once the end of the page is in view. */}
+        {more ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="More below. Scroll down" onPress={further} style={styles.more}>
+            <Icon name="arrow-down" size={16} tone="text" />
+            <Text style={styles.moreText}>More below</Text>
+          </Pressable>
+        ) : null}
+        <View style={styles.footInner}>{foot}</View>
+      </View>
+    </View>
   );
 }
 
@@ -146,6 +197,8 @@ export function Amount({ value, unit, small = false }: { value: string; unit: st
  */
 export function Choice<T extends string>(props: {
   label: string; value: T; onChange: (value: T) => void; disabled?: boolean;
+  /** The label is said by a screen reader but not shown, for a group that stands under a title of its own. */
+  spokenLabelOnly?: boolean;
   options: { value: T; label: string; note?: string; icon?: IconName }[];
   /** Whether the options' signs are shown. Without them the words stand alone. */
   signs?: boolean;
@@ -153,7 +206,7 @@ export function Choice<T extends string>(props: {
   const signs = props.signs !== false;
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={props.label}>
-      <Text style={styles.fieldLabel}>{props.label}</Text>
+      {props.spokenLabelOnly ? null : <Text style={styles.fieldLabel}>{props.label}</Text>}
       <View style={styles.choiceRow}>
         {props.options.map((option) => {
           const on = option.value === props.value;
@@ -341,6 +394,24 @@ const styles = StyleSheet.create({
     width: '100%', maxWidth: 560, alignSelf: 'center',
     paddingTop: safe('top', EDGE_SPACE.top), paddingBottom: safe('bottom', EDGE_SPACE.bottom), paddingLeft: safe('left', EDGE_SPACE.left), paddingRight: safe('right', EDGE_SPACE.right),
   },
+  // A screen with a foot: the page scrolls above a bar that stays.
+  frame: { flex: 1, backgroundColor: colors.ink },
+  contentOverFoot: { paddingBottom: space.xl },
+  footBar: { backgroundColor: colors.ink, borderTopWidth: 1, borderTopColor: colors.line },
+  footInner: {
+    width: '100%', maxWidth: 560, alignSelf: 'center',
+    paddingBottom: safe('bottom', space.m), paddingLeft: safe('left', EDGE_SPACE.left), paddingRight: safe('right', EDGE_SPACE.right),
+  },
+  more: {
+    position: 'absolute', bottom: '100%', alignSelf: 'center', marginBottom: space.s,
+    flexDirection: 'row', alignItems: 'center', minHeight: TARGET, paddingHorizontal: space.l,
+    borderRadius: TARGET / 2, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.edge,
+  },
+  moreText: { ...body, color: colors.text, fontSize: sizes.hint, fontWeight: weights.strong, marginLeft: space.s },
+  // The title line of a card that can be closed: the cross sits in the corner without making the line taller.
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
+  cardHeadText: { ...body, color: colors.soft, fontSize: sizes.hint, fontWeight: weights.strong },
+  cardClose: { marginVertical: -10, marginRight: -10 },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   logo: { width: Math.round(LOGO_HEIGHT * LOGO_HORIZONTAL.ratio), height: LOGO_HEIGHT },
   hero: { width: Math.round(HERO_HEIGHT * LOGO_STACKED.ratio), height: HERO_HEIGHT, alignSelf: 'center', marginTop: space.l, marginBottom: space.s },

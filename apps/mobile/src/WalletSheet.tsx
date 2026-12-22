@@ -58,8 +58,8 @@ const THEMES: { value: ThemeChoice; label: string; icon: IconName }[] = [
   { value: 'light', label: 'Light', icon: 'sun' },
 ];
 const EDGES: { value: DockEdge; label: string; icon: IconName }[] = [
-  { value: 'bottom', label: 'Bottom', icon: 'dock-bottom' }, { value: 'top', label: 'Top', icon: 'dock-top' },
-  { value: 'left', label: 'Left', icon: 'dock-left' }, { value: 'right', label: 'Right', icon: 'dock-right' },
+  { value: 'bottom', label: 'Bottom', icon: 'arrow-down' }, { value: 'top', label: 'Top', icon: 'arrow-up' },
+  { value: 'left', label: 'Left', icon: 'arrow-left' }, { value: 'right', label: 'Right', icon: 'arrow-right' },
 ];
 const DENSITIES: { value: Density; label: string; note: string; icon: IconName }[] = [
   { value: 'condensed', label: 'Condensed', note: 'Balances and the list', icon: 'shrink' },
@@ -173,7 +173,7 @@ export function WalletSheet(props: {
           </View>
           <View style={styles.tokenSide}>
             <Text style={styles.tokenAmount} accessibilityLabel={hidden ? 'Hidden' : token.amount}>{hidden ? HIDDEN : token.amount}</Text>
-            {full && !hidden && token.worth ? <Text style={styles.tokenNote}>About {token.worth}</Text> : null}
+            {full && !hidden && token.worth ? <Text style={styles.tokenNote} accessibilityLabel={`About ${token.worth}`}>≈ {token.worth}</Text> : null}
             {full && token.limitLeft !== null ? (
               <Text style={styles.tokenNote}>{hidden ? 'A spending limit is set' : `${token.limitLeft} left of the spending limit`}</Text>
             ) : null}
@@ -225,8 +225,9 @@ export function WalletSheet(props: {
         ) : null}
       </View>
 
+      {/* Set well apart from the lines above it, so that a press meant for one of them does not sign out. */}
       {props.ending.length > 0 ? (
-        <View style={styles.tune}>
+        <View style={styles.ending}>
           {props.ending.map((link) => <SheetRow key={link.label} icon={link.icon} label={link.label} disabled={link.disabled} onPress={link.onPress} />)}
         </View>
       ) : null}
@@ -390,4 +391,5 @@ const styles = StyleSheet.create({
   rowDown: { backgroundColor: colors.raised },
   rowText: { ...text, flexShrink: 1, color: colors.text, fontSize: sizes.body, fontWeight: weights.strong, marginLeft: space.m },
   tune: { borderTopWidth: 1, borderTopColor: colors.line, marginTop: space.xs },
+  ending: { borderTopWidth: 1, borderTopColor: colors.line, marginTop: space.xxl, paddingTop: space.m },
 });

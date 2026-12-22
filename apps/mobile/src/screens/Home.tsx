@@ -114,9 +114,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
                     value={hidden ? HIDDEN_AMOUNT : formatUnits(item.units, item.token.decimals, { minFraction: 2 })} unit={item.token.symbol}
                   />
                   {shown ? (
-                    <Text style={styles.worth}>
-                      {hidden ? null : `About ${worthText(line.worth as bigint)} ${QUOTE.quoteSymbol}, at `}
-                      {`${priceText(line.price as bigint)} ${QUOTE.quoteSymbol} each`}
+                    // Short for the eye, in full for a screen reader: the worth of the amount, then the price of one.
+                    <Text
+                      style={styles.worth}
+                      accessibilityLabel={`${hidden ? 'Worth hidden' : `About ${worthText(line.worth as bigint)} ${QUOTE.quoteSymbol}`}, at ${priceText(line.price as bigint)} ${QUOTE.quoteSymbol} each`}
+                    >
+                      {`≈ ${hidden ? HIDDEN_AMOUNT : worthText(line.worth as bigint)} ${QUOTE.quoteSymbol} @ ${priceText(line.price as bigint)}`}
                     </Text>
                   ) : null}
                 </View>
