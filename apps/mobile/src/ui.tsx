@@ -147,6 +147,7 @@ export function Placeholder({ label }: { label: string }) {
 export function Notice({ children, onDismiss }: { children: ReactNode; onDismiss?: () => void }) {
   return (
     <View style={[styles.notice, styles.noticeGood]} accessibilityLiveRegion="polite">
+      <View style={[styles.noticeBar, styles.barGood]} />
       <Text style={styles.noticeTitle}>{children}</Text>
       {onDismiss ? (
         <Pressable accessibilityRole="button" onPress={onDismiss} style={styles.link}>
@@ -250,8 +251,10 @@ const RISK_WORD: Record<Risk['level'], string> = { block: 'STOP', caution: 'CAUT
 /** A risk finding. The level is said in words and by a mark, never by colour alone. */
 export function RiskNote({ risk }: { risk: Risk }) {
   const tone = risk.level === 'block' ? styles.noticeBad : risk.level === 'caution' ? styles.noticeWarn : styles.noticeCalm;
+  const bar = risk.level === 'block' ? styles.barBad : risk.level === 'caution' ? styles.barWarn : styles.barCalm;
   return (
     <View style={[styles.notice, tone]} accessibilityRole={risk.level === 'info' ? undefined : 'alert'}>
+      <View style={[styles.noticeBar, bar]} />
       <Text style={styles.riskWord}>{risk.level === 'block' ? '\u2716' : risk.level === 'caution' ? '\u26A0' : '\u2139'} {RISK_WORD[risk.level]}</Text>
       <Text style={styles.noticeTitle}>{risk.title}</Text>
       <Text style={styles.noticeAction}>{risk.detail}</Text>
@@ -265,6 +268,7 @@ export function ErrorNotice({ error, onDismiss }: { error: ExplainedError; onDis
   const calm = error.kind === 'prompt-cancelled' || error.kind === 'prompt-blocked';
   return (
     <View style={[styles.notice, calm ? styles.noticeCalm : styles.noticeBad]} accessibilityRole="alert">
+      <View style={[styles.noticeBar, calm ? styles.barCalm : styles.barBad]} />
       <Text style={styles.noticeTitle}>{error.title}</Text>
       <Text style={styles.noticeAction}>{error.action}</Text>
       <View style={styles.noticeRow}>
@@ -284,6 +288,8 @@ export function ErrorNotice({ error, onDismiss }: { error: ExplainedError; onDis
 
 const body = { fontFamily: fonts.text };
 const display = { fontFamily: fonts.display };
+/** The width of the bar down the side of a notice. */
+const NOTICE_BAR = 4;
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.ink },
@@ -300,7 +306,8 @@ const styles = StyleSheet.create({
   body: { ...body, color: colors.soft, fontSize: sizes.body, lineHeight: 22, marginTop: space.s },
   hint: { ...body, color: colors.faint, fontSize: sizes.hint, lineHeight: 19, marginTop: space.s },
   mono: { color: colors.soft, fontSize: sizes.hint, lineHeight: 20, marginTop: space.s, fontFamily: fonts.mono },
-  card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
+  // No outline: a card is told from the page by its ground alone.
+  card: { backgroundColor: colors.card, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.button, borderRadius: radius.l, paddingVertical: 14, paddingHorizontal: 18, marginTop: space.m, minHeight: 48 },
   buttonPrimary: { backgroundColor: colors.action },
   buttonQuiet: { backgroundColor: 'transparent', borderColor: colors.edge, borderWidth: 1 },
@@ -311,11 +318,17 @@ const styles = StyleSheet.create({
   spinner: { marginRight: 10 },
   progress: { flexDirection: 'row', alignItems: 'center', marginTop: space.m },
   progressText: { ...body, color: colors.soft, fontSize: sizes.label, lineHeight: 20, flex: 1 },
-  notice: { borderRadius: radius.l, borderWidth: 1, padding: 14, marginTop: space.l },
-  noticeGood: { backgroundColor: tones.done.ground, borderColor: tones.done.edge },
-  noticeCalm: { backgroundColor: tones.info.ground, borderColor: tones.info.edge },
-  noticeWarn: { backgroundColor: tones.caution.ground, borderColor: tones.caution.edge },
-  noticeBad: { backgroundColor: tones.stop.ground, borderColor: tones.stop.edge },
+  // No outline. A bar down the side says what kind of notice it is, together with its word and sign.
+  notice: { borderRadius: radius.l, overflow: 'hidden', paddingVertical: 14, paddingRight: 14, paddingLeft: 14 + NOTICE_BAR, marginTop: space.l },
+  noticeBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: NOTICE_BAR },
+  noticeGood: { backgroundColor: tones.done.ground },
+  noticeCalm: { backgroundColor: tones.info.ground },
+  noticeWarn: { backgroundColor: tones.caution.ground },
+  noticeBad: { backgroundColor: tones.stop.ground },
+  barGood: { backgroundColor: tones.done.edge },
+  barCalm: { backgroundColor: tones.info.edge },
+  barWarn: { backgroundColor: tones.caution.edge },
+  barBad: { backgroundColor: tones.stop.edge },
   noticeTitle: { ...body, color: colors.text, fontSize: sizes.body, fontWeight: weights.bold },
   noticeAction: { ...body, color: colors.soft, fontSize: sizes.label, lineHeight: 20, marginTop: space.xs },
   noticeRow: { flexDirection: 'row', marginTop: space.xs },

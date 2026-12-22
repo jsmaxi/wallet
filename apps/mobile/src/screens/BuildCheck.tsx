@@ -181,7 +181,7 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
 
 const text = { fontFamily: fonts.text };
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
+  card: { backgroundColor: colors.card, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
   h2: { ...text, color: colors.text, fontSize: sizes.heading, fontWeight: weights.bold },
   hint: { ...text, color: colors.faint, fontSize: sizes.hint, lineHeight: 19, marginTop: 6 },
   input: { ...text, color: colors.text, backgroundColor: colors.ink, borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: space.m, paddingHorizontal: space.m, marginTop: space.m, marginBottom: 10, fontSize: sizes.input, minHeight: 48 },
@@ -195,7 +195,8 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, marginLeft: 10 },
   badge: { ...text, width: 48, textAlign: 'center', fontSize: sizes.tiny, fontWeight: weights.bold, paddingVertical: 3, borderRadius: radius.s, overflow: 'hidden', alignSelf: 'flex-start' },
   ok: { backgroundColor: tones.done.ground, color: tones.done.mark },
-  fail: { backgroundColor: tones.stop.ground, color: tones.stop.mark },
+  // On the page's own ground: red words keep their contrast there in both schemes.
+  fail: { backgroundColor: colors.ink, color: tones.stop.mark },
   warn: { backgroundColor: tones.caution.ground, color: tones.caution.mark },
   label: { ...text, color: colors.text, fontSize: sizes.label, fontWeight: weights.strong },
   detail: { ...text, color: colors.soft, fontSize: sizes.hint, lineHeight: 18, marginTop: 2 },

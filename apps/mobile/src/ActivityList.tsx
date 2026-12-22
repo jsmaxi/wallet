@@ -5,13 +5,15 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TESTNET, explorerLink, formatUnits, truncateMiddle } from '@jayx/core';
 import type { ActivityItem, ActivityKind, ActivityState } from '@jayx/core';
-import { colors, figures, fonts, radius, sizes, space, weights } from './theme';
+import { Icon } from './icons';
+import { TARGET, colors, figures, fonts, radius, sizes, space, weights } from './theme';
 import { Card, Heading, Hint, Problem, Progress, TextButton } from './ui';
 
 /** How many lines show before "Show all". */
 const FIRST_LINES = 5;
 /** How long the network keeps the records this list is read from. */
 const KEPT = 'the past 7 days';
+const KEPT_SHORT = '7 days';
 
 const WORDS: Record<ActivityKind, { title: string; sign: string; mark: string }> = {
   received: { title: 'Received', sign: '+', mark: '\u2193' },
@@ -30,14 +32,35 @@ function detail(item: ActivityItem): string {
   return item.kind === 'made' ? 'Newly made' : 'Destroyed';
 }
 
-/** `hiddenAs` is shown in place of every amount while the balances are hidden. */
-export function ActivityCard({ state, hiddenAs, onRead }: { state: ActivityState; hiddenAs: string | null; onRead: () => void }) {
+/**
+ * `hiddenAs` is shown in place of every amount while the balances are hidden.
+ * `onExplore` opens the wallet on the explorer, where everything older than the list is.
+ */
+export function ActivityCard({ state, hiddenAs, onRead, onExplore }: {
+  state: ActivityState; hiddenAs: string | null; onRead: () => void; onExplore: () => void;
+}) {
   const [all, setAll] = useState(false);
+  // Why the list covers the time it does: said on request, behind the small calendar.
+  const [why, setWhy] = useState(false);
   const shown = all ? state.items : state.items.slice(0, FIRST_LINES);
   const reading = state.status !== 'ready';
   return (
     <Card>
-      <Heading>Activity</Heading>
+      <View style={styles.head}>
+        <View style={styles.headTitle}><Heading>Activity</Heading></View>
+        <Pressable
+          accessibilityRole="button" accessibilityLabel={`Shows ${KEPT}. Why`} aria-expanded={why}
+          onPress={() => setWhy(!why)} style={styles.spanTarget}
+        >
+          {({ pressed }) => (
+            <View style={[styles.span, (why || pressed) && styles.spanOn]}>
+              <Icon name="calendar" size={16} tone="soft" />
+              <Text style={styles.spanText}>{KEPT_SHORT}</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
+      {why ? <Hint>The list is read from the network, which keeps these records for 7 days. Anything older is on the explorer.</Hint> : null}
       {shown.map((item) => {
         const words = WORDS[item.kind];
         const amount = hiddenAs ?? `${words.sign}${formatUnits(item.units, item.token.decimals)}`;
@@ -70,12 +93,13 @@ export function ActivityCard({ state, hiddenAs, onRead }: { state: ActivityState
           <Problem>Not all of {KEPT} could be read, so something may be missing here.</Problem>
           <TextButton label="Read the rest" onPress={onRead} />
         </>
-      ) : (
-        <Hint>
-          {state.items.length === 0 ? `Nothing came in or went out in ${KEPT}. ` : `This is ${KEPT}. `}
-          The network keeps these records no longer than that. Anything older is on the explorer.
-        </Hint>
-      )}
+      ) : state.items.length === 0 ? (
+        <Hint>Nothing came in or went out in {KEPT}.</Hint>
+      ) : null}
+      <Pressable accessibilityRole="link" accessibilityLabel="Explore full activity. Opens the explorer." onPress={onExplore} style={styles.explore}>
+        <Text style={styles.exploreText}>Explore full activity</Text>
+        <Icon name="external" size={16} tone="link" />
+      </Pressable>
     </Card>
   );
 }
@@ -83,6 +107,16 @@ export function ActivityCard({ state, hiddenAs, onRead }: { state: ActivityState
 const text = { fontFamily: fonts.text };
 
 const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET, marginTop: -space.s },
+  headTitle: { flex: 1 },
+  // The time the list covers, as a small press-me sign. Its outline says it can be pressed.
+  // What takes the press is taller than the sign, so that a finger finds it.
+  spanTarget: { minHeight: TARGET, justifyContent: 'center' },
+  span: { flexDirection: 'row', alignItems: 'center', minHeight: 32, paddingHorizontal: space.m, borderRadius: 16, borderWidth: 1, borderColor: colors.edge },
+  spanOn: { backgroundColor: colors.raised },
+  spanText: { ...text, ...figures, color: colors.soft, fontSize: sizes.hint, fontWeight: weights.strong, marginLeft: 6 },
+  explore: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: TARGET, marginTop: space.xs },
+  exploreText: { ...text, color: colors.link, fontSize: sizes.label, fontWeight: weights.strong, marginRight: 6 },
   line: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: space.s, borderBottomWidth: 1, borderBottomColor: colors.line },
   mark: {
     ...text, width: 32, height: 32, lineHeight: 32, textAlign: 'center', borderRadius: radius.m, overflow: 'hidden', marginRight: space.m,

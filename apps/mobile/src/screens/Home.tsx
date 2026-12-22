@@ -1,13 +1,15 @@
 // Signed in: the first screen. A calm page with the balances and what would make the wallet safer,
 // and over it the wallet panel, which holds every action and slides in from an edge.
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { TESTNET, explorerLink, formatUnits, truncateMiddle } from '@jayx/core';
 import type { SessionState, Wallet } from '@jayx/core';
 import { forgetRecoveredHere, session, wasRecoveredHere } from '../wallet';
 import { useBackCloses } from '../back';
+import { Icon, IconButton } from '../icons';
+import type { IconName } from '../icons';
 import { dockFor, prefs, usePrefs } from '../prefs';
-import { colors, fonts, sizes, space, tones, weights } from '../theme';
+import { colors, fonts, radius, sizes, space, weights } from '../theme';
 import { ActivityCard } from '../ActivityList';
 import { useActivity } from '../useActivity';
 import { useBalances } from '../useBalances';
@@ -15,7 +17,7 @@ import { useKeys } from '../useKeys';
 import { useLimits } from '../useLimits';
 import { HIDDEN_AMOUNT, WalletSheet, sheetCovers, sheetRoom } from '../WalletSheet';
 import type { SheetToken } from '../WalletSheet';
-import { Amount, Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, TextButton, Title } from '../ui';
+import { Amount, Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, Title } from '../ui';
 import { TestFundsCard } from './TestFunds';
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -58,17 +60,24 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
 
   // What would make the wallet safer, read from its own rules. Each open step leads to Settings.
   const rulesRead = keys.status === 'ready' && limits.status === 'ready';
-  const steps = [
-    { done: keys.hasCode, label: 'A recovery code is set', todo: 'Add a recovery code' },
-    { done: limits.items.some((entry) => entry.limit !== null), label: 'A spending limit is set', todo: 'Set a spending limit' },
-    { done: keys.keys.filter((key) => key.kind === 'passkey' && key.opens).length > 1, label: 'A second passkey is set', todo: 'Add another passkey' },
+  const steps: { done: boolean; icon: IconName; label: string; todo: string; why: string }[] = [
+    { done: keys.hasCode, icon: 'key', label: 'A recovery code is set', todo: 'Add a recovery code', why: 'A way back in if this device is lost' },
+    { done: limits.items.some((entry) => entry.limit !== null), icon: 'gauge', label: 'A spending limit is set', todo: 'Set a spending limit', why: 'Caps what can leave in a day' },
+    { done: keys.keys.filter((key) => key.kind === 'passkey' && key.opens).length > 1, icon: 'device', label: 'A second passkey is set', todo: 'Add another passkey', why: 'A second key that opens the wallet' },
   ];
   const stepsDone = steps.filter((step) => step.done).length;
 
   return (
     <View style={styles.root} onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
       <Screen clear={{ edge, size: sheetRoom(edge, open, width) }}>
-        <Title>{TESTNET.tokens.length > 1 ? 'Balances' : 'Balance'}</Title>
+        <View style={styles.head}>
+          <View style={styles.headTitle}><Title>{TESTNET.tokens.length > 1 ? 'Balances' : 'Balance'}</Title></View>
+          <IconButton icon={hidden ? 'eye-off' : 'eye'} label={hidden ? 'Show the balances' : 'Hide the balances'} onPress={() => prefs.set({ hidden: !hidden })} />
+          <IconButton
+            icon="refresh" label="Refresh" disabled={funds.refreshing || funds.funding !== 'idle'}
+            onPress={() => { void balances?.refresh(); void activity?.read(); }}
+          />
+        </View>
         {funds.items.length > 0 ? (
           funds.items.map((item, index) => (
             <Amount
@@ -83,10 +92,6 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
           {funds.status === 'loading' && !funds.error ? 'Reading the balances from the test network.' : null}
           {funds.updatedAt ? `Test funds, no real value. Updated ${clock(funds.updatedAt)}.` : null}
         </Hint>
-        <View style={styles.line}>
-          <TextButton label={hidden ? 'Show the balances' : 'Hide the balances'} onPress={() => prefs.set({ hidden: !hidden })} />
-          <TextButton label="Refresh" disabled={funds.refreshing || funds.funding !== 'idle'} onPress={() => { void balances?.refresh(); void activity?.read(); }} />
-        </View>
 
         {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
         {recovered ? (
@@ -102,20 +107,42 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
 
         {fundsCard ? <TestFundsCard balances={balances} funds={funds} empty={empty} /> : null}
 
-        <ActivityCard state={recent} hiddenAs={hidden ? HIDDEN_AMOUNT : null} onRead={() => void activity?.read()} />
+        <ActivityCard
+          state={recent} hiddenAs={hidden ? HIDDEN_AMOUNT : null} onRead={() => void activity?.read()}
+          onExplore={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))}
+        />
 
         {ready && !empty ? (
           <Card>
             <Heading>Make this wallet safer</Heading>
             {rulesRead ? (
               <>
-                <Hint>{stepsDone} of {steps.length} done. Read from the wallet's own rules on the network.</Hint>
-                {steps.map((step) => (
-                  <View key={step.todo} style={styles.step}>
-                    <Text style={[styles.mark, step.done && styles.markDone]} accessibilityLabel={step.done ? 'Done' : 'Not done'}>{step.done ? '\u2713' : '\u25CB'}</Text>
-                    {step.done ? <Text style={styles.stepText}>{step.label}</Text> : <TextButton label={step.todo} onPress={onSettings} />}
+                <View style={styles.meter} accessibilityLabel={`${stepsDone} of ${steps.length} done`}>
+                  {steps.map((step, index) => <View key={step.todo} style={[styles.part, index < stepsDone && styles.partDone]} />)}
+                  <Text style={styles.count}>{stepsDone} of {steps.length} done</Text>
+                </View>
+                {steps.map((step) => (step.done ? (
+                  <View key={step.todo} style={styles.step} accessibilityLabel={`Done: ${step.label}`}>
+                    <View style={[styles.tile, styles.tileDone]}><Icon name="check" size={20} tone="white" /></View>
+                    <View style={styles.stepBody}>
+                      <Text style={styles.stepTitle}>{step.label}</Text>
+                      <Text style={styles.stepNote}>Done</Text>
+                    </View>
                   </View>
-                ))}
+                ) : (
+                  <Pressable
+                    key={step.todo} accessibilityRole="button" accessibilityLabel={step.todo} onPress={onSettings}
+                    style={({ pressed }) => [styles.step, pressed && styles.stepDown]}
+                  >
+                    <View style={styles.tile}><Icon name={step.icon} size={20} tone="link" /></View>
+                    <View style={styles.stepBody}>
+                      <Text style={styles.stepTitle}>{step.todo}</Text>
+                      <Text style={styles.stepNote}>{step.why}</Text>
+                    </View>
+                    <Icon name="chevron" size={18} tone="faint" />
+                  </Pressable>
+                )))}
+                <Hint>Read from the wallet's own rules on the network.</Hint>
               </>
             ) : keys.error ?? limits.error ? (
               <Hint>The wallet's rules could not be read just now. Settings shows them and can read them again.</Hint>
@@ -160,9 +187,22 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onSet
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  line: { flexDirection: 'row', flexWrap: 'wrap' },
-  step: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
-  mark: { width: 28, color: colors.faint, fontFamily: fonts.text, fontSize: sizes.heading, fontWeight: weights.bold },
-  markDone: { color: tones.done.mark },
-  stepText: { flex: 1, color: colors.text, fontFamily: fonts.text, fontSize: sizes.body, lineHeight: 21, marginRight: space.s },
+  // The title with the two icon buttons at its end. They sit on the title's line, a little out to the edge.
+  head: { flexDirection: 'row', alignItems: 'flex-end', marginRight: -space.s },
+  headTitle: { flex: 1 },
+
+  // How far along: one short bar for each step, filled for those that are done.
+  meter: { flexDirection: 'row', alignItems: 'center', marginTop: space.m, marginBottom: space.xs },
+  part: { width: 28, height: 6, borderRadius: 3, marginRight: 6, backgroundColor: colors.line },
+  partDone: { backgroundColor: colors.action },
+  count: { color: colors.faint, fontFamily: fonts.text, fontSize: sizes.hint, fontWeight: weights.strong, marginLeft: space.xs },
+
+  // One step: a tile with its sign, what it is and why, and an arrow where there is something to do.
+  step: { flexDirection: 'row', alignItems: 'center', minHeight: 60, marginTop: space.s, paddingVertical: space.s, paddingHorizontal: space.m, borderRadius: radius.l, backgroundColor: colors.raised },
+  stepDown: { backgroundColor: colors.button },
+  tile: { width: 36, height: 36, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center', marginRight: space.m, backgroundColor: colors.card },
+  tileDone: { backgroundColor: colors.action },
+  stepBody: { flex: 1, marginRight: space.s },
+  stepTitle: { color: colors.text, fontFamily: fonts.text, fontSize: sizes.body, fontWeight: weights.strong, lineHeight: 21 },
+  stepNote: { color: colors.faint, fontFamily: fonts.text, fontSize: sizes.small, lineHeight: 17 },
 });

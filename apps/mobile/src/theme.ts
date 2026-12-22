@@ -7,9 +7,11 @@ const web = Platform.OS === 'web';
 
 export type Scheme = 'dark' | 'light';
 
-// Five colours carry the look: the red and the blue of the logo, black, white and grey.
+// Five colours carry the look: the red of the logo, Ultramarine, black, white and grey.
 // Grey comes in steps, so that a card, a line and a quiet text can each be told from the ground.
-// The red and the blue are the logo's own, in the form the brand gives for a dark and for a light ground.
+// The red is the logo's own, in the form the brand gives for a dark and for a light ground.
+// Ultramarine is the app's own blue, deeper than the blue of the logo, which stays in the logo.
+// It fills the main button. Text that can be pressed is a plainer blue, so that it reads as blue and not as violet.
 const DARK = {
   // Ground, from the page to what lies on it.
   ink: '#000000',
@@ -27,10 +29,10 @@ const DARK = {
   /** White that stays white: text on the blue of the main action, and the paper of a QR code. */
   white: '#FFFFFF',
 
-  /** Jay blue: the one colour of the main action. */
-  action: '#1F64E5',
-  /** The blue for text that can be pressed and for the chosen option. */
-  link: '#4C8DFF',
+  /** Ultramarine: the one colour of the main action. Lifted a little here, so that the button stands off the dark ground. */
+  action: '#3F4CF5',
+  /** A clear blue for text that can be pressed and for the chosen option. */
+  link: '#78A2FF',
   /** A button that is not the main action, and the text on it. */
   button: '#2E2E2E',
   buttonText: '#FFFFFF',
@@ -38,9 +40,9 @@ const DARK = {
   /** Laid over the page while the wallet panel is open over it. */
   cover: 'rgba(0, 0, 0, 0.7)',
 
-  // Colours that carry a meaning: ground, edge and mark for each.
-  doneGround: '#1F1F1F', doneEdge: '#4C8DFF', doneMark: '#4C8DFF',
-  infoGround: '#1F1F1F', infoEdge: '#3D3D3D', infoMark: '#CFCFCF',
+  // Colours that carry a meaning: for each the ground, the edge (the bar down a notice's side) and the mark.
+  doneGround: '#1F1F1F', doneEdge: '#78A2FF', doneMark: '#78A2FF',
+  infoGround: '#1F1F1F', infoEdge: '#5A5A5A', infoMark: '#CFCFCF',
   cautionGround: '#1F1F1F', cautionEdge: '#FFFFFF', cautionMark: '#FFFFFF',
   stopGround: '#1F1F1F', stopEdge: '#F2495C', stopMark: '#F2495C',
 };
@@ -48,7 +50,7 @@ const DARK = {
 const LIGHT: typeof DARK = {
   ink: '#FFFFFF',
   card: '#F4F4F4',
-  raised: '#EFEFEF',
+  raised: '#EBEBEB',
   line: '#D4D4D4',
   edge: '#767676',
 
@@ -58,21 +60,21 @@ const LIGHT: typeof DARK = {
   dim: '#6A6A6A',
   white: '#FFFFFF',
 
-  action: '#1F64E5',
-  link: '#1F64E5',
+  action: '#2B2FD9',
+  link: '#1A46CC',
   button: '#E2E2E2',
   buttonText: '#000000',
 
   cover: 'rgba(0, 0, 0, 0.45)',
 
-  doneGround: '#EFEFEF', doneEdge: '#1F64E5', doneMark: '#1F64E5',
-  infoGround: '#EFEFEF', infoEdge: '#C4C4C4', infoMark: '#2B2B2B',
-  cautionGround: '#EFEFEF', cautionEdge: '#000000', cautionMark: '#000000',
-  // White under a stop, so that the red words on it keep their full contrast.
-  stopGround: '#FFFFFF', stopEdge: '#D7263D', stopMark: '#D7263D',
+  doneGround: '#EBEBEB', doneEdge: '#1A46CC', doneMark: '#1A46CC',
+  infoGround: '#EBEBEB', infoEdge: '#A8A8A8', infoMark: '#2B2B2B',
+  cautionGround: '#EBEBEB', cautionEdge: '#000000', cautionMark: '#000000',
+  // Red words are not set on this ground: the red would fall below 4.5 to 1. The red is the bar.
+  stopGround: '#EBEBEB', stopEdge: '#D7263D', stopMark: '#D7263D',
 };
 
-type ColorName = keyof typeof DARK;
+export type ColorName = keyof typeof DARK;
 
 /** Every colour of both schemes, by name. */
 export const palettes: Record<Scheme, Record<ColorName, string>> = { dark: DARK, light: LIGHT };

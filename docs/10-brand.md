@@ -59,34 +59,38 @@ Honest limits:
 
 ### Colours in the app
 
-Reworked 2026-12-22: **five colours carry the app: the logo's red and blue, black, white and grey.** Grey comes in steps. The app has a dark and a light scheme, chosen in the wallet panel (dark, light, or as the device is set) and kept in the browser. Kept in `apps/mobile/src/theme.ts`. Ratios computed with the WCAG formula.
+Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, black, white and grey.** Ultramarine is the app's own blue, deeper than Jay, chosen the same day from four measured candidates because Jay read as a standard web blue. Jay stays in the logo. Grey comes in steps. The app has a dark and a light scheme, chosen in the wallet panel (dark, light, or as the device is set) and kept in the browser. Kept in `apps/mobile/src/theme.ts`. Ratios computed with the WCAG formula.
 
 | Name | Dark | Light | Use | Contrast, dark / light |
 |---|---|---|---|---|
 | ink | `#000000` | `#FFFFFF` | Page ground | — |
 | card | `#141414` | `#F4F4F4` | Cards, the wallet panel | — |
-| raised | `#1F1F1F` | `#EFEFEF` | Chosen option, pad keys, notice ground | — |
-| line | `#2E2E2E` | `#D4D4D4` | Card outline, dividers | decoration only |
-| edge | `#757575` | `#767676` | Outline of fields, choices, quiet buttons | on ink 4.6 / 4.5, on card 4.0 / 4.1 |
+| raised | `#1F1F1F` | `#EBEBEB` | Chosen option, pad keys, notice ground | against the card 1.12 / 1.08 |
+| line | `#2E2E2E` | `#D4D4D4` | Dividers, outline of a pad key | decoration only |
+| edge | `#757575` | `#767676` | Outline of fields, choices, quiet buttons, the wallet panel | on ink 4.6 / 4.5, on card 4.0 / 4.1 |
 | text | `#FFFFFF` | `#000000` | Main text | on card 18.4 / 19.1 |
 | soft | `#CFCFCF` | `#2B2B2B` | Body text | on card 11.8 / 12.9 |
 | faint | `#A8A8A8` | `#555555` | Hints, labels | on card 7.7 / 6.8 |
 | dim | `#8F8F8F` | `#6A6A6A` | Footer, field examples | on ink 6.5 / 5.4, on card 5.7 / 4.9 |
-| action | `#1F64E5` (Jay) | `#1F64E5` (Jay) | The main button | white on it 5.2 |
-| link | `#4C8DFF` (Jay on dark) | `#1F64E5` (Jay) | Text that can be pressed, chosen option, focus ring | on ink 6.6 / 5.2, on card 5.8 / 4.8, on raised 5.1 / 4.6 |
+| action | `#3F4CF5` | `#2B2FD9` (Ultramarine) | The main button | white on it 5.9 / 8.4, against the card 3.1 / 7.6 |
+| link | `#78A2FF` | `#1A46CC` | Text that can be pressed, chosen option, focus ring | on ink 8.4 / 7.5, on card 7.4 / 6.8, on raised 6.6 / 6.3 |
 | button | `#2E2E2E` | `#E2E2E2` | A button that is not the main one | its text on it 13.6 / 16.2 |
 | red | `#F2495C` (Cardinal on dark) | `#D7263D` (Cardinal) | Stop | on ink 5.9 / 5.0, on card 5.2 / 4.5 |
 
-| Meaning | Ground | Outline | Mark |
+| Meaning | Ground | Bar down the side | Mark |
 |---|---|---|---|
-| done | raised | link blue | link blue |
-| info (NOTE) | raised | a faint grey (`#3D3D3D` / `#C4C4C4`) | soft text |
+| done | raised | link colour | link colour |
+| info (NOTE) | raised | a faint grey (`#5A5A5A` / `#A8A8A8`) | soft text |
 | caution | raised | text colour: white on dark, black on light | text colour |
-| stop | raised on dark, white on light | red | red |
+| stop | raised | red | red |
 
+- The dark scheme's button is a step lighter than Ultramarine itself (`#3F4CF5`), because `#2B2FD9` stands only 2.2 : 1 off a dark card. Links on dark use a tint, as Ultramarine itself would be too dark to read there
+- Before the change the accent was Jay: white on the button 5.2, links 5.1 on dark and 4.6 on light at worst. Every pair is now higher
 - **Blue is what can be pressed or is done. Red is stop and nothing else.** Before 2026-12-22 the app had a green, an amber and a red of its own and Cardinal appeared in the logo only (decided 2026-12-21). The five-colour rule replaces that
-- With no amber, a caution and a note differ by their word and sign (CAUTION ⚠, NOTE ℹ) and by the strength of their outline. Every meaning is said by a word and a sign, never by colour alone
-- The light stop notice has a white ground because red text on the grey of a card would fall to 4.3 : 1
+- With no amber, a caution and a note differ by their word and sign (CAUTION ⚠, NOTE ℹ) and by the strength of the bar down their side. Every meaning is said by a word and a sign, never by colour alone
+- **Cards and notices have no outline** (2026-12-22). A card is told from the page by its ground alone. A notice carries a bar 4 points wide down its side in the colour of its meaning: red vs its ground 4.6 / 4.2, caution 16.5 / 17.6, note 2.4 / 2.0 (the faint one on purpose). Fields, choices, quiet buttons, pad keys and the wallet panel keep their outline, because each is something to press or type into
+- **Links are a plainer blue than the button** (2026-12-22): the first Ultramarine tints read as violet in running text. The filled button keeps Ultramarine
+- No red words on a notice's ground in the light scheme: red there is 4.2 : 1. Red words stand on the page or on a card (5.0 and 4.5)
 - The logo has a drawing for each ground. The app shows the on-dark one in the dark scheme and the plain one in the light scheme
 - The page icon keeps its Ink tile in both schemes. Ink `#0B1426` and Mist `#F3F5F9` remain brand colours for the logo, the icons and print. They are not grounds in the app any more
 - How it switches: in the browser every colour is a named style value (`--jx-…`) and the scheme is an attribute on the page, so a change needs no screen to be drawn again. A native build would get the dark values

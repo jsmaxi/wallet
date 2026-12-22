@@ -81,6 +81,9 @@ export async function readEventRange(): Promise<{ oldest: number; latest: number
   return { oldest: Math.min(latest, Number(health?.oldestLedger) + OLDEST_MARGIN), latest };
 }
 
+/** One page of events as the data service answers it. Nothing in it is taken on trust. */
+type EventsAnswer = { events?: unknown; cursor?: unknown } | null | undefined;
+
 /** The ledger a place marker of the data service points at. */
 function markerLedger(marker: unknown): number {
   try { return Number(BigInt(String(marker).split('-')[0] ?? '') >> 32n); } catch { return -1; }
@@ -121,11 +124,13 @@ export async function readTokenEvents(wallet: string, from: number, to: number):
   const events: TokenEvent[] = [];
   let marker: string | null = null;
   for (let page = 0; page < EVENT_PAGES; page++) {
-    const at = marker;
-    const result = await retryWhenBusy(() => askNetwork('getEvents', at === null
+    // Said outright what each of these is: the place marker of one page comes out of the answer to the page before.
+    const at: string | null = marker;
+    const result: EventsAnswer = await retryWhenBusy((): Promise<EventsAnswer> => askNetwork('getEvents', at === null
       ? { startLedger: from, endLedger: to, filters, pagination: { limit: EVENT_PAGE } }
       : { filters, pagination: { cursor: at, limit: EVENT_PAGE } }));
-    const list: unknown[] = Array.isArray(result?.events) ? result.events : [];
+    const found: unknown = result?.events;
+    const list: unknown[] = Array.isArray(found) ? found : [];
     let past = false;
     for (const raw of list) {
       const event = plainEvent(raw);
