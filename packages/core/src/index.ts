@@ -7,6 +7,13 @@ export type { AddressKind, AddressProblem, ParsedAddress } from './address/index
 
 export { WALLET_NAME_MAX, checkWalletName, typeWalletName } from './names/index.ts';
 export type { WalletNameCheck } from './names/index.ts';
+export {
+  ADDED_TOKENS_MAX, readTokenList, searchTokenList, readTokenAsk, checkToken, tokenOrigin, sponsorPaysToken, readTokens, createTokens,
+} from './tokens/index.ts';
+export type {
+  ListEntry, TokenList, TokenListRead, TokenAsk, TokenAskRead, TokenCandidate, TokenFacts, TokenCaution, TokenCheck,
+  TokensSaved, TokensState, TokenChange, Tokens, TokensOptions,
+} from './tokens/index.ts';
 export { readSignIns, noteSignIn, dayWithEnding, zoneWords, signInWords } from './signins/index.ts';
 export type { SignIns, LocalMoment } from './signins/index.ts';
 export { CONTACT_NAME_MAX, CONTACTS_MAX, checkContactName, typeContactName, readContacts, createContacts } from './contacts/index.ts';
@@ -16,7 +23,7 @@ export { parseAmount, formatUnits, maxSendable, shareBps, pressAmountKey, MAX_UN
 export type { AmountProblem, ParsedAmount, FormatOptions, AmountKey } from './amount/index.ts';
 
 export { TESTNET, ACCOUNT_OPENING_UNITS, LEDGERS_PER_DAY, explorerLink, nativeToken } from './network/index.ts';
-export type { NetworkConfig, TokenInfo, PriceFeed, ExplorerTarget } from './network/index.ts';
+export type { NetworkConfig, TokenInfo, TokenListSource, PriceFeed, ExplorerTarget } from './network/index.ts';
 
 export { createSession } from './session/index.ts';
 export type { Session, SessionState, SessionStatus, SessionActivity } from './session/index.ts';
@@ -76,7 +83,7 @@ export type {
 
 export { createActivity, readTokenEvent } from './activity/index.ts';
 export type {
-  Activity, ActivityState, ActivityOptions, ActivityPort, ActivityRange, ActivityItem, ActivityKind, ActivitySaved, TokenEvent,
+  Activity, ActivityState, ActivityOptions, ActivityPort, ActivityRange, ActivityItem, ActivityKind, ActivitySaved, TokenEvent, UnlistedSender,
 } from './activity/index.ts';
 
 export { createLimits } from './limits/index.ts';

@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { Balances, BalancesState } from '@jayx/core';
 import { balancesOf } from './wallet';
+import { useTokenListKey } from './tokenList';
 
 const NOT_READ_YET: BalancesState = {
-  status: 'loading', items: [], updatedAt: null, refreshing: false, error: null, funding: 'idle', fundingToken: null, fundingError: null, arrived: null,
+  status: 'loading', items: [], unread: [], updatedAt: null, refreshing: false, error: null, funding: 'idle', fundingToken: null, fundingError: null, arrived: null,
 };
 
 /**
@@ -13,6 +14,7 @@ const NOT_READ_YET: BalancesState = {
  */
 export function useBalances(address: string): { balances: Balances | null; funds: BalancesState } {
   const [balances, setBalances] = useState<Balances | null>(null);
+  const list = useTokenListKey(address);
   useEffect(() => {
     const store = balancesOf(address);
     setBalances(store);
@@ -25,7 +27,8 @@ export function useBalances(address: string): { balances: Balances | null; funds
       store.dispose();
       setBalances(null);
     };
-  }, [address]);
+    // Made again when the wallet's token list changes, so that it reads the list as it now is.
+  }, [address, list]);
   const subscribe = useCallback((listener: () => void) => (balances ? balances.subscribe(listener) : () => {}), [balances]);
   const read = useCallback(() => (balances ? balances.getState() : NOT_READ_YET), [balances]);
   const funds = useSyncExternalStore(subscribe, read, read);

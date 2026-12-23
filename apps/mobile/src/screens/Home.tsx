@@ -3,8 +3,8 @@
 // lies the wallet panel, which slides in from an edge and holds everything else.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, sumWorth, truncateMiddle } from '@jayx/core';
-import type { SessionState, Wallet } from '@jayx/core';
+import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, sumWorth, tokenOrigin, truncateMiddle } from '@jayx/core';
+import type { SessionState, TokenInfo, Wallet } from '@jayx/core';
 import { SUPPORT_URL } from '../config';
 import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
 import { useBackCloses } from '../back';
@@ -17,6 +17,7 @@ import { ActivityCard } from '../ActivityList';
 import { useActivity } from '../useActivity';
 import { useBalances } from '../useBalances';
 import { useKeys } from '../useKeys';
+import { useTokens } from '../tokenList';
 import { useLastSignIn } from '../lastSignIn';
 import { useLimits } from '../useLimits';
 import { usePrices } from '../usePrices';
@@ -54,10 +55,12 @@ const unpricedWords = (symbols: string[]): string => (symbols.length > 3
 const worthText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 2 });
 const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 4 });
 
-export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onContacts, onSettings, onAbout }: {
+export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onContacts, onTokens, onSettings, onAbout }: {
   state: SessionState; wallet: Wallet;
-  onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onSettings: () => void; onAbout: () => void;
+  onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onTokens: () => void; onSettings: () => void; onAbout: () => void;
 }) {
+  // The wallet's own token list. Hidden tokens are read like the others and left off this screen.
+  const tokenList = useTokens(wallet.address);
   const { balances, funds } = useBalances(wallet.address);
   const { activity, state: recent } = useActivity(wallet.address);
   const keys = useKeys(wallet.address).state;
@@ -103,12 +106,17 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   const fundsCard = empty || funds.funding !== 'idle' || funds.arrived !== null || funds.fundingError !== null;
 
   // What the balances are worth. Without prices every worth is null and nothing about it is shown.
-  const worth = sumWorth(funds.items, priced.rates);
+  const inView = funds.items.filter((item) => !tokenList.hidden.includes(item.token.contract));
+  const worth = sumWorth(inView, priced.rates);
   const worthOf = (contract: string) => worth.lines.find((line) => line.token.contract === contract) ?? null;
   const total = QUOTE !== null && ready && worth.total !== null ? `${worthText(worth.total)} ${QUOTE.quoteSymbol}` : null;
 
   // What the wallet holds comes first, the largest worth on top. Tokens with nothing in them come last.
-  const holdings = orderHoldings(funds.items, priced.rates);
+  // A token the person added that did not answer has a line too, at the end, so that it is not simply missing.
+  const unread: { token: TokenInfo; units: bigint | null }[] = tokenList.shown
+    .filter((token) => funds.unread.includes(token.contract)).map((token) => ({ token, units: null }));
+  const holdings: { token: TokenInfo; units: bigint | null }[] = [...orderHoldings(inView, priced.rates), ...(ready ? unread : [])];
+  const hiddenTokens = tokenList.hidden.length;
   const listed = holdings.slice(0, lines);
   const notListed = holdings.length - listed.length;
 
@@ -148,7 +156,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
           </Text>
         ) : null}
         <View style={styles.head}>
-          <View style={styles.headTitle}><Title>{TESTNET.tokens.length > 1 ? 'Balances' : 'Balance'}</Title></View>
+          <View style={styles.headTitle}><Title>Balances</Title></View>
           <IconButton icon={hidden ? 'eye-off' : 'eye'} label={hidden ? 'Show the balances' : 'Hide the balances'} onPress={() => prefs.set({ hidden: !hidden })} />
           <IconButton
             icon="refresh" label="Refresh" turn="full" disabled={funds.refreshing || funds.funding !== 'idle'}
@@ -160,20 +168,29 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
           if (listed.length === 0) return null;
           const rows = listed.map((item, index) => {
             const line = worthOf(item.token.contract);
+            const origin = tokenOrigin(item.token, tokenList.all);
             // The token that worth is counted in gets no line of its own: its amount already says it.
             const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null && item.token.priceTicker !== QUOTE.quote;
             return (
               // One line for each token: its coin and symbol at the left, how much there is at the right.
               <View key={item.token.contract} style={[styles.balance, index > 0 && styles.balanceNext]}>
                 <View style={styles.coin}><TokenIcon art={tokenArtFor(item.token)} size={32} /></View>
-                <Text style={styles.symbol}>{item.token.symbol}</Text>
+                {/* A token the person added, or one that shares its code with another, says where it comes from. */}
+                <View>
+                  <Text style={styles.symbol}>{item.token.symbol}</Text>
+                  {origin !== null ? <Text style={styles.origin} accessibilityLabel={item.token.issuer ? `of the issuer ${origin}` : `the contract ${origin}`}>{origin}</Text> : null}
+                </View>
                 <View style={styles.balanceSide}>
-                  <Text
-                    style={styles.balanceValue} numberOfLines={1}
-                    accessibilityLabel={hidden ? 'Balance hidden' : `${formatUnits(item.units, item.token.decimals, { minFraction: 2 })} ${item.token.symbol}`}
-                  >
-                    {hidden ? HIDDEN_AMOUNT : formatUnits(item.units, item.token.decimals, { minFraction: 2 })}
-                  </Text>
+                  {item.units === null ? (
+                    <Text style={styles.unreadValue}>could not be read</Text>
+                  ) : (
+                    <Text
+                      style={styles.balanceValue} numberOfLines={1}
+                      accessibilityLabel={hidden ? 'Balance hidden' : `${formatUnits(item.units, item.token.decimals, { minFraction: 2 })} ${item.token.symbol}`}
+                    >
+                      {hidden ? HIDDEN_AMOUNT : formatUnits(item.units, item.token.decimals, { minFraction: 2 })}
+                    </Text>
+                  )}
                   {shown ? (
                     // Short for the eye, in full for a screen reader: the worth of the amount, then the price of one.
                     <Text
@@ -210,6 +227,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
             <Text style={styles.totalValue} accessibilityLabel={hidden ? 'Hidden' : `About ${total}`}>{hidden ? HIDDEN_AMOUNT : `≈ ${total}`}</Text>
           </View>
         ) : null}
+        {/* Where the list is kept: add a token, hide one, or look at what arrived unasked. */}
+        <View style={styles.tokensLine}>
+          <TextButton
+            label={hiddenTokens === 0 ? 'Tokens' : `Tokens (${hiddenTokens} hidden)`} icon="sliders" onPress={onTokens}
+          />
+        </View>
         <Hint>
           {funds.status === 'loading' && !funds.error ? 'Reading the balances from the test network.' : null}
           {funds.updatedAt ? `Test funds, no real value. Updated ${clock(funds.updatedAt)}.` : null}
@@ -386,6 +409,9 @@ const styles = StyleSheet.create({
   balanceNext: { borderTopWidth: 1, borderTopColor: colors.line },
   coin: { width: 32, alignItems: 'center', marginRight: space.m },
   symbol: { fontFamily: fonts.text, color: colors.text, fontSize: sizes.body, fontWeight: weights.strong },
+  origin: { fontFamily: fonts.mono, color: colors.soft, fontSize: 11, lineHeight: 14 },
+  unreadValue: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.hint },
+  tokensLine: { alignItems: 'flex-start', marginTop: space.xs },
   balanceSide: { flex: 1, alignItems: 'flex-end', marginLeft: space.m },
   balanceValue: { fontFamily: fonts.display, color: colors.text, fontSize: 22, lineHeight: 28, fontWeight: weights.bold, ...figures },
   worth: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, lineHeight: 18, ...figures, textAlign: 'right' },

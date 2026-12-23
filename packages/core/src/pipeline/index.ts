@@ -104,6 +104,11 @@ export type PipelineOptions = {
     /** The spending-limit policy contract. */
     limitPolicy: string;
   };
+  /**
+   * Does whoever pays the network fee pay to send this token? Knowing it here stops a payment the
+   * fee payer would refuse before the device prompt. Absent: every token is paid for.
+   */
+  paysFor?: (token: TokenInfo) => boolean;
   /** Has this wallet paid the address before? Used for the "first payment" note. */
   paidBefore?: (address: string) => boolean;
   /** Called once a payment is confirmed on the network. */
@@ -152,6 +157,7 @@ export function createPipeline(options: PipelineOptions): Pipeline {
           paidBefore: options.paidBefore ? options.paidBefore(to.text) : false,
           limit: rule ? rule.limit : null,
           pastLimit: intent.pastLimit === true,
+          paidFor: options.paysFor ? options.paysFor(intent.token) : true,
         });
         return {
           handle: prepared.handle,

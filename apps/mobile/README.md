@@ -42,7 +42,7 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
-Where things are: the first screen shows the wallet's full address with its name in brackets, then the balances, and right under them the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It holds no balances, since the first screen shows them. It lists, one line each with a sign in front: **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **About**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name this wallet**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
+Where things are: the first screen shows the wallet's full address with its name in brackets, then the balances with the link **Tokens** (the wallet's own token list) under them, and then the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It holds no balances, since the first screen shows them. It lists, one line each with a sign in front: **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **About**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name this wallet**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
 
 1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC, and 0.00 EURC one line further down the list
 2. **Reload the page.** The same wallet opens again without a prompt
@@ -549,9 +549,37 @@ What was tried: all four edges in a test browser at phone size, with a mouse and
 
 What the line is and is not: it is kept in this browser and nowhere else. It is not stored on the network and not sent to the fee sponsor. It knows nothing about a sign-in on another device or in another browser, so it is no proof that nobody else used the wallet. Clearing the site's data removes it.
 
+### Your own token list
+
+The wallet is built with four tokens. A person can add more, hide what they do not want to see, and look at what arrived unasked. The list is kept in this browser, for this wallet. Nothing in these checks needs the passkey or pays a fee, except check 223.
+
+214. **Where it is.** On the first screen, under the balances, press **Tokens**. The screen has four parts: **Your list**, **Add from a list**, **Add by address** and **Found in this wallet**. Your list shows the four built-in tokens with their balances. XLM has no button. The others have **Hide**
+215. **Add from a list.** Press **Fetch the list of StellarExpert**. About 50 tokens appear, ten at a time, with a search field. Several are called USDC, each with a different issuer. The one that is built in reads **On your list**
+216. **A second USDC.** Press **Look at it** on a USDC that is not on your list. A review opens with the code, the kind **Classic asset**, the issuer and the contract in full, and a caution: another USDC is on your list already, the two are different tokens, and this one gets no price. The **Add** button works only after the box is ticked. Add it
+217. **How it shows.** Go back to the wallet. Both USDC lines now carry the start and the end of their issuer under the code. The added one has the plain grey coin, not the blue one, and no worth line. Open **Send**, go to the amount step: the token choice names the issuer on both as well
+218. **A custom contract.** In the list, find an entry that reads **No code given** and press **Look at it**. The review says **Custom contract**, shows what the contract calls itself, and cautions that its own code decides what a balance and a payment mean and that the fee sponsor does not pay to send it. Add it. On the first screen it shows the start and the end of its contract address
+219. **Add by address.** Under **Add by address** type a classic asset as CODE:ISSUER, or paste a token's contract address, and press **Look at it**. The same review opens. Its line FOUND reads **Typed by you**
+220. **What is refused, and why.** Try each of these in the same field. An account address (G...): "This is an account address". Any other text: "This is not a contract address, and not a code with an issuer". The address of a token that is on your list: "This token is on your list already". Your own wallet's address: "What is at this address does not answer like a token". A classic asset nobody has set up a contract for: "This asset has no contract on the network yet". Text in the form of a secret key: the field is emptied at once and says why. Never use a real secret key for this
+221. **Hide and show.** In **Your list** press **Hide** on a token. It gets the mark HIDDEN and the button becomes **Show**. On the first screen its line is gone, the link reads **Tokens (1 hidden)**, and Send no longer offers it. Its balance still shows in the Tokens screen. Press **Show** to bring it back
+222. **Remove.** Press **Remove** on a token you added, then **Yes, remove**. It leaves the list. A built-in token has no Remove button. Removing changes nothing on the network: add the token again and its balance is as before
+223. **Who pays.** With the fee sponsor, sending an added classic asset is paid for like any other payment. Sending a custom contract's token stops at the review with "The fee sponsor does not pay to send" it, and no device prompt appears. The amount step says so ahead of time. This needs some of the token in the wallet
+224. **Found in this wallet.** Have another account send this wallet a token that is not on its list, then open **Tokens**. Under **Found in this wallet** a line names the contract in full and how often it sent something in the past 7 days. No name and no amount is shown. **Look at it** opens the same review, with FOUND reading **Among what arrived in this wallet**. **Ignore** removes the line and a count of ignored contracts stays
+225. **It stays.** Reload the page. The added tokens, the hidden ones and the ignored ones are as you left them. In another browser, or for another wallet in this browser, the list starts with the four built-in tokens again
+
+What the list is and is not:
+
+- Adding a token makes this browser show it. It creates nothing on the network and costs nothing
+- The wallet checks what is at the address: for a classic asset that the contract is the one the network derives from that code and issuer, for a custom contract only that it answers like a token. It cannot tell who stands behind a token or what it is worth
+- A published list is someone's own collection. Being on it says nothing about a token. The list is fetched only when you press the button, and the request carries nothing about the wallet
+- An added token never gets a price, a picture from a list, or the coin of a known token. A custom contract also gets no spending limit
+- A token that arrives unasked is never shown by itself. Anyone can send any token to any address
+- At most 20 tokens can be added
+
 Good to know:
 
-- The balance list is made for more tokens than the three of today. Past three it keeps the height of three lines and scrolls inside, with a scrollbar that is always there. It puts 20 tokens on the page and offers **Load more** at its end. This cannot be seen yet, because tokens cannot be added. It was tried in a test browser with 25 made-up entries
+- The balance list is made for more tokens than fit. Past three it keeps the height of three lines and scrolls inside, with a scrollbar that is always there. It puts 20 tokens on the page and offers **Load more** at its end
+- Not seen for the token list: a payment of an added token, since the test wallet held none. The sponsor's rule was tried with unsigned requests on the test network: a classic asset passed the token rule, a custom contract was refused
+- An added token whose balance cannot be read keeps its line, which then reads "could not be read". The other balances still show
 - Contacts are kept on this browser and nowhere else. They are not stored on the network, not sent to the fee sponsor and not told to a site that asks the wallet. There is one list for the browser, whichever wallet is open
 - A contact's name is a label and proves nothing. The checks of a payment do not look at the list: the review still shows the full address, and a first payment to an address is still pointed out
 - The wallet cannot know whether a saved address is right. A payment to a wrong address cannot be taken back

@@ -12,6 +12,7 @@ import type { OutsideCalls, OutsideCallsState, Site, Wallet } from '@jayx/core';
 import type { DecidedRequest, SiteWindow, SiteWindowState } from '../adapters/siteWindow';
 import { SIGNATURE_LEDGERS } from '../adapters/transfers';
 import { outsideCallsOf, readPasted } from '../wallet';
+import { listedTokens } from '../tokenList';
 import { useBackLock } from '../back';
 import { CallCard, WhatItDoes } from '../CallReview';
 import { Body, Button, Card, Check, ErrorNotice, Heading, Hint, Mono, Notice, Progress, RiskNote, Row, Screen, Title } from '../ui';
@@ -93,7 +94,7 @@ function OperationsRequest({ ask, asked, answered, wallet }: {
   const requestId = useMemo(() => request.requestId ?? newRequestId(), [request]);
   // Whether the wallet takes the operation at all, decided on this device before the network is asked.
   const taken = useMemo(
-    () => checkAsked(readPasted(request.operation), { wallet: wallet.address, tokens: TESTNET.tokens, address: request.address }),
+    () => checkAsked(readPasted(request.operation), { wallet: wallet.address, tokens: listedTokens(wallet.address), address: request.address }),
     [request, wallet.address],
   );
 

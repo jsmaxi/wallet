@@ -21,9 +21,11 @@ function artUri(name: TokenArtName): string {
 /**
  * Which drawing a token gets. Tokens come from the app's own list only, so a drawing is chosen
  * from what that list says about the token, never from a name that a contract reports about itself.
- * A token without a drawing of its own gets the plain coin.
+ * A token without a drawing of its own gets the plain coin, and so does every token a person
+ * added: a token of another issuer can carry the same code as a known one, and must not look like it.
  */
-export function tokenArtFor(token: Pick<TokenInfo, 'native' | 'symbol' | 'issuer'>): TokenArtName {
+export function tokenArtFor(token: Pick<TokenInfo, 'native' | 'symbol' | 'issuer' | 'added'>): TokenArtName {
+  if (token.added) return 'token';
   if (token.native) return 'xlm';
   if (token.symbol === 'USDC' && token.issuer !== undefined) return 'usdc';
   if (token.symbol === 'EURC' && token.issuer !== undefined) return 'eurc';

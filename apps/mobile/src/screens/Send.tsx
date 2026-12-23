@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Linking } from 'react-native';
 import {
-  TESTNET, checkAmount, checkRecipient, explorerLink, formatUnits, inGroups, nativeToken, parseAddress, periodWords, truncateMiddle, wholeBalanceText,
+  TESTNET, checkAmount, checkRecipient, explorerLink, formatUnits, inGroups, nativeToken, parseAddress, periodWords, sponsorPaysToken, tokenOrigin, truncateMiddle, wholeBalanceText,
   worstLevel,
 } from '@jayx/core';
 import type { Pipeline, PipelineState, RecipientKind, TokenInfo, Wallet } from '@jayx/core';
-import { lastPasskeyRequestAt, paidAddresses, pipelineOf } from '../wallet';
+import { feesPaidBy, lastPasskeyRequestAt, paidAddresses, pipelineOf } from '../wallet';
 import { useBackLock } from '../back';
 import { useContacts } from '../contacts';
 import { useBalances } from '../useBalances';
+import { useTokens } from '../tokenList';
 import { useLimits } from '../useLimits';
 import { AmountField } from '../NumberPad';
 import {
@@ -70,6 +71,9 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
   const state = useSyncExternalStore(subscribe, getState, getState);
 
   const { funds } = useBalances(wallet.address);
+  // The tokens that can be chosen: the wallet's list without the hidden ones.
+  const tokenList = useTokens(wallet.address);
+  const choices = tokenList.shown;
   const heldOf = (which: TokenInfo): bigint | null =>
     (funds.status === 'ready' ? funds.items.find((item) => item.token.contract === which.contract)?.units ?? null : null);
   const held = heldOf(token);
@@ -84,12 +88,12 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
   useEffect(() => {
     if (tokenSettled.current || funds.status !== 'ready') return;
     tokenSettled.current = true;
-    const first = funds.items.find((item) => item.units > 0n);
+    const first = funds.items.find((item) => item.units > 0n && !tokenList.hidden.includes(item.token.contract));
     if (first) setToken(first.token);
   }, [funds.status, funds.items]);
 
   function chooseToken(contract: string) {
-    const picked = TESTNET.tokens.find((item) => item.contract === contract);
+    const picked = choices.find((item) => item.contract === contract);
     if (!picked || picked.contract === token.contract) return;
     tokenSettled.current = true;
     setToken(picked);
@@ -240,12 +244,15 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
         <Card>
           <Row label="TO">{recipient.ok ? truncateMiddle(recipient.address, 6, 6) : ''}</Row>
           <TextButton label="Change the recipient" onPress={() => setStep('recipient')} />
-          {TESTNET.tokens.length > 1 ? (
+          {choices.length > 1 ? (
             <Choice
               label="Token" value={token.contract} onChange={chooseToken}
-              options={TESTNET.tokens.map((item) => {
+              options={choices.map((item) => {
                 const has = heldOf(item);
-                return { value: item.contract, label: item.symbol, note: has === null ? item.name : `You have ${formatUnits(has, item.decimals)}` };
+                // A token the person added, or one that shares its code with another, says where it comes from.
+                const origin = tokenOrigin(item, tokenList.all);
+                const words = has === null ? item.name : `You have ${formatUnits(has, item.decimals)}`;
+                return { value: item.contract, label: item.symbol, note: origin === null ? words : `${origin}. ${words}` };
               })}
             />
           ) : null}
@@ -253,7 +260,9 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
           <Hint>
             {held === null
               ? (funds.error ? 'The balance could not be read. The amount is checked again in the next step.' : 'Reading the balance.')
-              : `Available: ${formatUnits(held, token.decimals)} ${token.symbol}. The network fee is paid for you.`}
+              : `Available: ${formatUnits(held, token.decimals)} ${token.symbol}. ${feesPaidBy === 'sponsor' && !sponsorPaysToken(token, 'transfer')
+                ? 'The fee sponsor does not pay to send a custom contract\'s token, so the review will stop.'
+                : 'The network fee is paid for you.'}`}
           </Hint>
           {limit ? (
             <Hint>

@@ -193,6 +193,14 @@ export function readCall(body: unknown): ReadCall {
   return { func, auth, facts };
 }
 
+/** Is a contract instance entry the network's built-in asset contract? False for uploaded code and for anything unreadable. */
+export function isAssetInstance(entryValue: unknown): boolean {
+  const executable = (entryValue as {
+    contractData?: { val?: { instance?: { executable?: { type?: string } } } };
+  } | null | undefined)?.contractData?.val?.instance?.executable;
+  return executable?.type === 'contractExecutableStellarAsset';
+}
+
 /** The code hash (hex) held by a contract instance entry, or null when it is not uploaded code. */
 export function codeOfInstance(entryValue: unknown): string | null {
   const executable = (entryValue as {

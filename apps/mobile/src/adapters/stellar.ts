@@ -7,7 +7,7 @@ import {
 import { LEDGERS_PER_DAY, TESTNET } from '@jayx/core';
 import type {
   AuthRequest, HostCall, Invocation, LimitData, PastedFacts, PlainValue, RecipientKind, RuleSigner, SimulationRecord, Submitted, TokenEvent,
-  TokenMove, WalletRule,
+  TokenFacts, TokenMove, WalletRule,
 } from '@jayx/core';
 
 /** An error with a name the engine's error explainer recognises. */
@@ -275,6 +275,60 @@ export async function tokenBalance(tokenContract: string, owner: string): Promis
   const value = simulation.result?.retval;
   if (!value) throw new Error('The balance could not be read: the network returned no value.');
   return BigInt(scValToNative(value));
+}
+
+/** The contract address the network derives from a classic asset's code and issuer. Null when the two do not name an asset. */
+export function assetContract(code: string, issuer: string): string | null {
+  try { return new Asset(code, issuer).contractId(TESTNET.passphrase); } catch { return null; }
+}
+
+/** What a contract answers to a call without arguments, read like a balance. Null when it does not answer. */
+async function askContract(address: string, fn: string): Promise<unknown> {
+  try {
+    const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+      .addOperation(new Contract(address).call(fn))
+      .setTimeout(30)
+      .build();
+    const simulation = await retryWhenBusy(() => rpcServer().simulateTransaction(transaction));
+    if (rpc.Api.isSimulationError(simulation)) return null;
+    const value = simulation.result?.retval;
+    return value ? scValToNative(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the network says is at a token's address, for the check before a token joins a person's
+ * list: whether it is the built-in contract of a classic asset or someone's own code, and what it
+ * answers about itself. Nothing is signed, sent or paid.
+ */
+export async function readTokenFacts(address: string): Promise<TokenFacts> {
+  const nothing = (kind: TokenFacts['kind']): TokenFacts => ({ kind, decimals: null, symbol: null, name: null, assetContract: null });
+  let kind: 'asset' | 'contract';
+  try {
+    const entry = await retryWhenBusy(() => rpcServer().getContractData(address, xdr.ScVal.scvLedgerKeyContractInstance()));
+    const executable = (entry.val as unknown as {
+      contractData?: { val?: { instance?: { executable?: { type?: string } } } };
+    }).contractData?.val?.instance?.executable;
+    if (executable?.type === 'contractExecutableStellarAsset') kind = 'asset';
+    else if (executable?.type === 'contractExecutableWasm') kind = 'contract';
+    else return nothing('unknown');
+  } catch (error) {
+    const failure = error as { code?: unknown; message?: unknown };
+    return nothing(failure?.code === 404 || /not found/i.test(String(failure?.message)) ? 'missing' : 'unknown');
+  }
+  const [decimals, symbol, name] = await Promise.all([askContract(address, 'decimals'), askContract(address, 'symbol'), askContract(address, 'name')]);
+  // Text from a contract is a stranger's text: only its start is passed on, and the engine cuts it down further.
+  const text = (value: unknown): string | null => (typeof value === 'string' ? value.slice(0, 80) : null);
+  const named = /^([A-Za-z0-9]{1,12}):(G[A-Z2-7]{55})$/.exec(text(name) ?? '');
+  return {
+    kind,
+    decimals: typeof decimals === 'number' && Number.isInteger(decimals) ? decimals : null,
+    symbol: text(symbol),
+    name: text(name),
+    assetContract: kind === 'asset' && named ? assetContract(named[1] as string, named[2] as string) : null,
+  };
 }
 
 /**

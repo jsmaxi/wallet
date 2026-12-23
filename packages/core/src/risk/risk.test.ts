@@ -237,3 +237,10 @@ test('a payment over the limit that was asked for on purpose is a caution that c
   // Asking for it changes nothing about a payment that fits.
   assert.deepEqual(codes({ intent: { token: XLM, to: ACCOUNT, units: 10_000_000n }, summary: decodeSimulation(recordedTransfer(ACCOUNT, 10_000_000n), { wallet: WALLET, tokens: [XLM] }), limit, pastLimit: true }), []);
 });
+
+test('a payment that whoever pays the fee will not pay for stops at the review', () => {
+  assert.ok(codes({ paidFor: false }).includes('block:not-paid-for'));
+  // Paid for, or with a fee payer that asks no questions, nothing stops it.
+  assert.ok(!codes({ paidFor: true }).some((code) => code.startsWith('block:')));
+  assert.ok(!codes().some((code) => code.startsWith('block:')));
+});

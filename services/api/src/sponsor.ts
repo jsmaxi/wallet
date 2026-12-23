@@ -4,9 +4,9 @@
 // Written against the web's own Request and Response, so the same function runs on any host
 // that speaks them, and in the local development server.
 import { BASE_FEE, Contract, Keypair, Operation, TransactionBuilder, rpc } from '@stellar/stellar-sdk';
-import { BadRequest, codeOfInstance, contractRefused, readCall } from './read.ts';
+import { BadRequest, codeOfInstance, contractRefused, isAssetInstance, readCall } from './read.ts';
 import type { ReadCall } from './read.ts';
-import { checkCall, checkFee, checkWalletCode } from './rules.ts';
+import { checkCall, checkFee, checkWalletCode, needsTokenLook } from './rules.ts';
 import type { Decision, Limiter, SponsorPolicy } from './rules.ts';
 
 export type SponsorConfig = {
@@ -92,6 +92,12 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
     return codeOfInstance(found.entries[0]?.val);
   }
 
+  /** Does the network hold its own built-in asset contract at this address? */
+  async function isClassicAsset(contractId: string): Promise<boolean> {
+    const found = await server.getLedgerEntries(new Contract(contractId).getFootprint());
+    return isAssetInstance(found.entries[0]?.val);
+  }
+
   /** Builds the transaction, lets the network preview it, checks the cost, signs and submits. */
   async function submit(call: ReadCall): Promise<string> {
     for (let attempt = 0; ; attempt++) {
@@ -161,7 +167,14 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
     }
 
     const call = readCall(body);
-    refuse(checkCall(call.facts, config.policy));
+    if (needsTokenLook(call.facts, config.policy)) {
+      // A token that is not on the list is paid for only when it is a classic asset. Everything
+      // else about the request is checked first, so that only a well-formed request costs a read.
+      refuse(checkCall(call.facts, config.policy, { classicAsset: true }));
+      refuse(checkCall(call.facts, config.policy, { classicAsset: await isClassicAsset(call.facts.token) }));
+    } else {
+      refuse(checkCall(call.facts, config.policy));
+    }
     if (call.facts.kind === 'transfer' && call.facts.from !== null) {
       refuse(checkWalletCode(await codeOf(call.facts.from), config.policy));
     }
@@ -195,6 +208,8 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
           payer: payer.publicKey(),
           pays: ['create-wallet', 'transfer', 'claim', 'wallet-rule', 'approve'],
           maxFeeStroops: config.policy.maxFeeStroops.toString(),
+          // Whether a transfer of a classic asset that is not on the list is paid for.
+          classicAssets: config.policy.classicAssets,
         }, origin);
       }
       if (request.method === 'POST' && path.endsWith('/sponsor')) return await sponsor(request, origin);

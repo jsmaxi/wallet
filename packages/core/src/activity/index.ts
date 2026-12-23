@@ -70,6 +70,31 @@ export function readTokenEvent(event: TokenEvent, wallet: string, tokens: TokenI
   return null;
 }
 
+/**
+ * A contract that is not on the wallet's list and wrote an event that names the wallet as the one
+ * who receives. It may be a token someone sent, or anything at all: the wallet has not looked at it.
+ */
+export type UnlistedSender = {
+  contract: string;
+  /** How many such events were seen. */
+  events: number;
+  /** The ledger of the latest one. */
+  ledger: number;
+};
+
+/** At most this many unlisted contracts are kept, the latest. */
+const UNLISTED_MAX = 50;
+
+/** Whether an event from a contract that is not listed says that something arrived at the wallet. */
+function arrivesUnlisted(event: TokenEvent, wallet: string, tokens: TokenInfo[]): boolean {
+  if (tokens.some((listed) => listed.contract === event.contract)) return false;
+  const contract = parseAddress(String(event.contract));
+  if (!contract.ok || contract.kind !== 'contract' || contract.text !== event.contract) return false;
+  if (typeof event.id !== 'string' || event.id === '' || !Number.isInteger(event.ledger) || event.ledger <= 0) return false;
+  const [word, first, second] = event.topics;
+  return (word === 'transfer' && second === wallet && first !== wallet) || (word === 'mint' && first === wallet);
+}
+
 /** What the network's data service can answer for right now. */
 export type ActivityRange = {
   /** The oldest ledger it still has events for. */
@@ -93,6 +118,8 @@ export type ActivitySaved = {
   from: number;
   to: number;
   items: { id: string; kind: string; token: string; units: string; other: string | null; ledger: number; at: number | null; hash: string }[];
+  /** Contracts that are not on the list and sent something to the wallet in that stretch. */
+  unlisted?: UnlistedSender[];
 };
 
 export type ActivityState = {
@@ -100,6 +127,11 @@ export type ActivityState = {
   status: 'idle' | 'reading' | 'ready';
   /** Newest first. */
   items: ActivityItem[];
+  /**
+   * Contracts that are not on the wallet's list and wrote an event that names the wallet as the
+   * receiver, the latest first. Never shown as money: only offered for a look.
+   */
+  unlisted: UnlistedSender[];
   /** How much of what the network keeps has been read, from 0 to 1. */
   covered: number;
   /** Everything the network keeps has been read. */
@@ -144,9 +176,9 @@ const tooMuch = (error: unknown): boolean => {
 const newestFirst = (a: ActivityItem, b: ActivityItem): number => (b.ledger - a.ledger) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 
 /** Items from storage, each checked: anything that is not in the expected form is left out. */
-function restore(saved: unknown, wallet: string, tokens: TokenInfo[]): { from: number; to: number; items: ActivityItem[] } | null {
+function restore(saved: unknown, wallet: string, tokens: TokenInfo[]): { from: number; to: number; items: ActivityItem[]; unlisted: UnlistedSender[] } | null {
   if (typeof saved !== 'object' || saved === null) return null;
-  const { from, to, items } = saved as Record<string, unknown>;
+  const { from, to, items, unlisted } = saved as Record<string, unknown>;
   if (typeof from !== 'number' || typeof to !== 'number' || !Number.isInteger(from) || !Number.isInteger(to) || from <= 0 || to < from) return null;
   if (!Array.isArray(items)) return null;
   const out: ActivityItem[] = [];
@@ -166,7 +198,18 @@ function restore(saved: unknown, wallet: string, tokens: TokenInfo[]): { from: n
       at: typeof at === 'number' && Number.isFinite(at) ? at : null, hash,
     });
   }
-  return { from, to, items: out };
+  const senders: UnlistedSender[] = [];
+  for (const entry of Array.isArray(unlisted) ? unlisted : []) {
+    if (typeof entry !== 'object' || entry === null || senders.length >= UNLISTED_MAX) continue;
+    const { contract, events, ledger } = entry as Record<string, unknown>;
+    const address = typeof contract === 'string' ? parseAddress(contract) : null;
+    if (!address || !address.ok || address.kind !== 'contract' || address.text !== contract) continue;
+    if (tokens.some((listed) => listed.contract === contract) || senders.some((sender) => sender.contract === contract)) continue;
+    if (typeof events !== 'number' || !Number.isInteger(events) || events <= 0) continue;
+    if (typeof ledger !== 'number' || !Number.isInteger(ledger) || ledger < from || ledger >= to) continue;
+    senders.push({ contract: contract as string, events, ledger });
+  }
+  return { from, to, items: out, unlisted: senders };
 }
 
 export function createActivity(options: ActivityOptions): Activity {
@@ -180,16 +223,22 @@ export function createActivity(options: ActivityOptions): Activity {
   let low = 0;
   let high = 0;
   const found = new Map<string, ActivityItem>();
+  // Contracts that are not listed, and the events of theirs that were counted already in this visit.
+  const strangers = new Map<string, UnlistedSender>();
+  const counted = new Set<string>();
   const earlier = restore(options.saved, wallet, tokens);
   if (earlier) {
     low = earlier.from;
     high = earlier.to;
     for (const item of earlier.items) found.set(item.id, item);
+    for (const sender of earlier.unlisted) strangers.set(sender.contract, sender);
   }
+  const senders = (): UnlistedSender[] => [...strangers.values()]
+    .sort((a, b) => (b.ledger - a.ledger) || (a.contract < b.contract ? -1 : 1)).slice(0, UNLISTED_MAX);
 
   const list = (): ActivityItem[] => [...found.values()].sort(newestFirst).slice(0, keep);
 
-  let state: ActivityState = { status: 'idle', items: list(), covered: 0, complete: false, error: null };
+  let state: ActivityState = { status: 'idle', items: list(), unlisted: senders(), covered: 0, complete: false, error: null };
   const listeners = new Set<() => void>();
   let disposed = false;
   let running: Promise<void> | null = null;
@@ -204,6 +253,11 @@ export function createActivity(options: ActivityOptions): Activity {
     for (const event of events) {
       const item = readTokenEvent(event, wallet, tokens);
       if (item) found.set(item.id, item);
+      else if (arrivesUnlisted(event, wallet, tokens) && !counted.has(event.id)) {
+        counted.add(event.id);
+        const known = strangers.get(event.contract);
+        strangers.set(event.contract, { contract: event.contract, events: (known ? known.events : 0) + 1, ledger: Math.max(known ? known.ledger : 0, event.ledger) });
+      }
     }
   }
 
@@ -212,7 +266,8 @@ export function createActivity(options: ActivityOptions): Activity {
     const whole = range.latest + 1 - range.oldest;
     const read = Math.max(0, high - Math.max(low, range.oldest));
     const items = list();
-    set({ items, covered: whole > 0 ? Math.min(1, read / whole) : 1, complete: low <= range.oldest && high > range.latest });
+    const unlisted = senders();
+    set({ items, unlisted, covered: whole > 0 ? Math.min(1, read / whole) : 1, complete: low <= range.oldest && high > range.latest });
     if (disposed || !options.onSave) return;
     try {
       options.onSave({
@@ -221,6 +276,7 @@ export function createActivity(options: ActivityOptions): Activity {
           id: item.id, kind: item.kind, token: item.token.contract, units: item.units.toString(), other: item.other,
           ledger: item.ledger, at: item.at, hash: item.hash,
         })),
+        unlisted,
       });
     } catch { /* shown, not kept */ }
   }
@@ -271,10 +327,12 @@ export function createActivity(options: ActivityOptions): Activity {
         low = end;
         high = end;
         found.clear();
+        strangers.clear();
       }
       if (low < range.oldest) low = range.oldest;
       // The network no longer keeps anything older, and neither does the list.
       for (const [id, item] of found) if (item.ledger < range.oldest) found.delete(id);
+      for (const [contract, sender] of strangers) if (sender.ledger < range.oldest) strangers.delete(contract);
       report(range);
 
       // First what is new since the last read, oldest first, so that the part read stays in one piece.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkCall, checkFee, checkWalletCode, createWindowLimiter, listSetting, stroopsSetting } from './rules.ts';
+import { checkCall, checkFee, checkWalletCode, createWindowLimiter, listSetting, needsTokenLook, stroopsSetting } from './rules.ts';
 import type { ApproveFacts, AuthFacts, CallFacts, ClaimFacts, CreateWalletFacts, SponsorPolicy, TransferFacts, WalletRuleFacts } from './rules.ts';
 
 // Made-up values in the right shapes. None of them exists on any network.
@@ -20,6 +20,7 @@ const policy: SponsorPolicy = {
   deployer: DEPLOYER,
   verifier: VERIFIER,
   tokens: [TOKEN, TEST_TOKEN],
+  classicAssets: true,
   claimTokens: [TEST_TOKEN],
   limitPolicies: [LIMIT_POLICY],
   maxFeeStroops: 5_000_000n,
@@ -79,6 +80,38 @@ test('transfers of other tokens, from non-wallets or in another shape are refuse
   assert.equal(refusal(transfer({ from: null })), 'not-covered');
   assert.equal(refusal(transfer({ argCount: 4 })), 'not-covered');
   assert.equal(refusal(transfer({ argCount: 2 })), 'not-covered');
+});
+
+test('a transfer of a token that is not listed is paid for only when it is a classic asset', () => {
+  const unlisted = transfer({ token: OTHER_TOKEN });
+  // Nothing read from the network: refused.
+  assert.equal(refusal(unlisted), 'token-not-covered');
+  assert.equal(needsTokenLook(unlisted, policy), true);
+  assert.deepEqual(checkCall(unlisted, policy, { classicAsset: true }), { ok: true });
+  // Someone's own contract at that address: refused.
+  const custom = checkCall(unlisted, policy, { classicAsset: false });
+  assert.ok(!custom.ok && custom.code === 'token-not-covered');
+  // The other rules for a transfer hold as for a listed token.
+  const stranger = checkCall(transfer({ token: OTHER_TOKEN, auth: [auth({ address: OTHER_WALLET })] }), policy, { classicAsset: true });
+  assert.ok(!stranger.ok && stranger.code === 'authorization-not-accepted');
+  const fromNobody = checkCall(transfer({ token: OTHER_TOKEN, from: null }), policy, { classicAsset: true });
+  assert.ok(!fromNobody.ok && fromNobody.code === 'not-covered');
+  // Switched off, a classic asset that is not listed is refused, and the network is not asked.
+  const strict = { ...policy, classicAssets: false };
+  assert.equal(needsTokenLook(unlisted, strict), false);
+  const off = checkCall(unlisted, strict, { classicAsset: true });
+  assert.ok(!off.ok && off.code === 'token-not-covered');
+  // A listed token needs no look. Neither does anything that is not a transfer.
+  assert.equal(needsTokenLook(transfer(), policy), false);
+  assert.equal(needsTokenLook(approve({ token: OTHER_TOKEN }), policy), false);
+  assert.equal(needsTokenLook(claim({ token: OTHER_TOKEN }), policy), false);
+});
+
+test('a permission or a claim on a token that is not listed is refused, classic asset or not', () => {
+  const permission = checkCall(approve({ token: OTHER_TOKEN }), policy, { classicAsset: true });
+  assert.ok(!permission.ok && permission.code === 'token-not-covered');
+  const claimed = checkCall(claim({ token: OTHER_TOKEN }), policy, { classicAsset: true });
+  assert.ok(!claimed.ok && claimed.code === 'token-not-covered');
 });
 
 test('a claim of the test token for a wallet, with no authorization, is paid for', () => {
@@ -184,7 +217,7 @@ test('creating anything else is refused', () => {
 });
 
 test('with nothing approved, nothing is paid for', () => {
-  const empty: SponsorPolicy = { accountCodes: [], deployer: '', verifier: '', tokens: [], claimTokens: [], limitPolicies: [], maxFeeStroops: 0n };
+  const empty: SponsorPolicy = { accountCodes: [], deployer: '', verifier: '', tokens: [], classicAssets: false, claimTokens: [], limitPolicies: [], maxFeeStroops: 0n };
   assert.equal(checkCall(transfer(), empty).ok, false);
   assert.equal(checkCall(claim(), empty).ok, false);
   assert.equal(checkCall(create(), empty).ok, false);

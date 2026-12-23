@@ -95,8 +95,14 @@ export type SponsorPolicy = {
   deployer: string;
   /** The one passkey verifier new wallets may use. */
   verifier: string;
-  /** Tokens whose transfers are paid for. */
+  /** Tokens whose transfers and permissions are paid for. */
   tokens: string[];
+  /**
+   * Also pay for a transfer of any classic asset, through the network's built-in asset contract.
+   * That contract is the network's own code, the same for every asset, so a transfer runs nothing
+   * that an issuer or anyone else wrote. A token that is someone's own contract is never covered by this.
+   */
+  classicAssets: boolean;
   /** Test tokens whose `claim` is paid for. Each must also be in `tokens`. */
   claimTokens: string[];
   /**
@@ -143,12 +149,23 @@ function authIsExact(auth: AuthFacts[], expected: string): Decision {
   return yes;
 }
 
-/** Decides from the request alone, before anything is read from the network. */
-export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
+/** What the network holds at a token's address, for a token that is not on the sponsor's list. */
+export type TokenSeen = {
+  /** True when the address holds the network's built-in asset contract. False for anything else, and when nothing was read. */
+  classicAsset: boolean;
+};
+
+/**
+ * Decides from the request, and for a transfer of a token that is not listed from what the network
+ * holds at the token's address. Without `seen` nothing was read, and such a transfer is refused.
+ */
+export function checkCall(facts: CallFacts, policy: SponsorPolicy, seen: TokenSeen = { classicAsset: false }): Decision {
   if (facts.kind === 'transfer') {
     if (facts.argCount !== 3) return no('not-covered', 'This is not a plain token transfer.');
     if (facts.from === null) return no('not-covered', 'Only transfers out of a smart wallet are paid for.');
-    if (!policy.tokens.includes(facts.token)) return no('token-not-covered', 'Transfers of this token are not paid for.');
+    if (!policy.tokens.includes(facts.token) && !(policy.classicAssets && seen.classicAsset)) {
+      return no('token-not-covered', 'Transfers of this token are not paid for.');
+    }
     return authIsExact(facts.auth, facts.from);
   }
   if (facts.kind === 'claim') {
@@ -182,6 +199,7 @@ export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
     // makes sure that it pays for what a wallet of this app asked for, and for nothing beside it.
     if (facts.argCount !== 4) return no('not-covered', 'This is not a plain permission to spend a token.');
     if (facts.owner === null) return no('not-covered', 'Only permissions given by a smart wallet are paid for.');
+    // Only for listed tokens: a permission is not something a person needs for a token they merely added to their list.
     if (!policy.tokens.includes(facts.token)) return no('token-not-covered', 'Permissions on this token are not paid for.');
     return authIsExact(facts.auth, facts.owner);
   }
@@ -201,6 +219,11 @@ export function checkCall(facts: CallFacts, policy: SponsorPolicy): Decision {
     return no('not-covered', `Calls to "${facts.functionName.slice(0, 32)}" are not paid for.`);
   }
   return no('not-covered', 'This kind of request is not paid for.');
+}
+
+/** Must the network be asked what a transfer's token is? Only for a token that is not listed, and only when classic assets are paid for. */
+export function needsTokenLook(facts: CallFacts, policy: SponsorPolicy): facts is TransferFacts {
+  return facts.kind === 'transfer' && policy.classicAssets && !policy.tokens.includes(facts.token);
 }
 
 /**

@@ -54,6 +54,8 @@ const count = (value: string | undefined, fallback: number, name: string): numbe
  * - ALLOWED_ORIGINS  comma-separated origins of the app (required, nothing is allowed without it)
  * - EXTRA_TOKENS     comma-separated token contracts to pay transfers for, besides XLM and the
  *                    test token. Their `claim` function, if they have one, is never paid for
+ * - CLASSIC_ASSETS   "off" stops paying for transfers of classic assets that are not listed.
+ *                    They are paid for by default, through the network's built-in asset contract only
  * - MAX_FEE_STROOPS  the most one request may cost
  * - RATE_PER_CLIENT, RATE_OVERALL, RATE_WINDOW_SECONDS  request limits
  * - RPC_URL          another test-network RPC server
@@ -75,6 +77,7 @@ export function configFromSettings(
       deployer: sharedDeployer(),
       verifier: TESTNET.verifier,
       tokens: [TESTNET.nativeToken, TESTNET.testToken, TESTNET.usdcToken, TESTNET.eurcToken, ...listSetting(settings.EXTRA_TOKENS)],
+      classicAssets: settings.CLASSIC_ASSETS?.trim().toLowerCase() !== 'off',
       claimTokens: [TESTNET.testToken],
       limitPolicies: [TESTNET.spendingLimitPolicy],
       maxFeeStroops: stroopsSetting(settings.MAX_FEE_STROOPS, DEFAULT_MAX_FEE_STROOPS, 'MAX_FEE_STROOPS'),

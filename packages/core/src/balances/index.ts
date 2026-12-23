@@ -14,6 +14,12 @@ export type BalancesState = {
   /** 'loading' until the first successful read. After that the last known values stay visible. */
   status: 'loading' | 'ready';
   items: TokenBalance[];
+  /**
+   * Contracts of added tokens whose balance could not be read this time. They have no line in
+   * `items`. A token the wallet is built with is never here: if one of those cannot be read, the
+   * whole read counts as failed.
+   */
+  unread: string[];
   /** When the values shown were read (milliseconds). Null before the first read. */
   updatedAt: number | null;
   refreshing: boolean;
@@ -50,6 +56,8 @@ export type BalancesOptions = {
   /** How often to look again for faucet funds that do not show at once. */
   confirmAttempts?: number;
   confirmDelayMs?: number;
+  /** How many tokens are read at the same time. */
+  parallel?: number;
 };
 
 export function createBalances(options: BalancesOptions): Balances {
@@ -58,9 +66,10 @@ export function createBalances(options: BalancesOptions): Balances {
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
   const confirmAttempts = options.confirmAttempts ?? 6;
   const confirmDelayMs = options.confirmDelayMs ?? 1500;
+  const parallel = Math.max(1, options.parallel ?? 4);
 
   let state: BalancesState = {
-    status: 'loading', items: [], updatedAt: null, refreshing: false,
+    status: 'loading', items: [], unread: [], updatedAt: null, refreshing: false,
     error: null, funding: 'idle', fundingToken: null, fundingError: null, arrived: null,
   };
   const listeners = new Set<() => void>();
@@ -76,13 +85,30 @@ export function createBalances(options: BalancesOptions): Balances {
   async function read(): Promise<void> {
     set({ refreshing: true });
     try {
-      const units = await Promise.all(tokens.map((token) => ledger.balance(token, owner)));
-      for (const value of units) {
-        if (typeof value !== 'bigint' || value < 0n) throw new Error('The network returned a balance that is not valid.');
+      // Each token is read on its own, a few at a time. A token the person added may be a contract
+      // that does not answer: it is then marked as not read, and the others still show.
+      const items: TokenBalance[] = [];
+      const unread: string[] = [];
+      for (let start = 0; start < tokens.length; start += parallel) {
+        const part = tokens.slice(start, start + parallel);
+        const answers = await Promise.all(part.map((token) => ledger.balance(token, owner).then(
+          (value) => ({ value, error: null as unknown }),
+          (error: unknown) => ({ value: null, error }),
+        )));
+        for (let i = 0; i < part.length; i++) {
+          const token = part[i] as TokenInfo;
+          const answer = answers[i];
+          const value = answer ? answer.value : null;
+          if (typeof value === 'bigint' && value >= 0n) items.push({ token, units: value });
+          else if (token.added) unread.push(token.contract);
+          else if (answer && answer.error !== null) throw answer.error;
+          else throw new Error('The network returned a balance that is not valid.');
+        }
       }
       set({
         status: 'ready',
-        items: tokens.map((token, i) => ({ token, units: units[i] as bigint })),
+        items,
+        unread,
         updatedAt: now(),
         refreshing: false,
         error: null,

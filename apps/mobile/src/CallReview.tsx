@@ -6,6 +6,7 @@ import {
   TESTNET, describeCall, describeWalletCall, formatUnits, inGroups, nativeToken, periodWords, truncateMiddle,
 } from '@jayx/core';
 import type { OutsideReview, TokenInfo } from '@jayx/core';
+import { listedTokens } from './tokenList';
 import { Body, Card, Heading, Hint, Mono, Row, TextButton } from './ui';
 
 // Network fees are always counted in the network's own token.
@@ -99,7 +100,7 @@ export function CallCard({ review, wallet, source, askedBy }: {
           <Row label="FUNDS THAT LEAVE THE WALLET NOW">
             {!review.summary.movesKnown ? 'The network reported none that could be read'
               : review.summary.leaving.length === 0 ? 'None'
-                : review.summary.leaving.map((move) => `${amountWords(move.units, TESTNET.tokens.find((item) => item.contract === move.token) ?? null, move.token)} to ${truncateMiddle(move.to)}`).join('\n')}
+                : review.summary.leaving.map((move) => `${amountWords(move.units, listedTokens(wallet).find((item) => item.contract === move.token) ?? null, move.token)} to ${truncateMiddle(move.to)}`).join('\n')}
           </Row>
           {review.expiresAtLedger !== null ? (
             <>

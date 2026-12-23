@@ -22,6 +22,21 @@ export type TokenInfo = {
    * real one, so that a worth can be shown. A token without it never has a price.
    */
   priceTicker?: string;
+  /**
+   * Set for a token the person added to their own list on this device. Such a token never has a
+   * price or a drawing of its own. 'asset': a classic asset, held through the network's built-in
+   * asset contract. 'contract': a contract of someone's own making that answers like a token.
+   * `source` says where it was found: a list's name, or 'typed'.
+   */
+  added?: { kind: 'asset' | 'contract'; source: string; at: number };
+};
+
+/** A published list of assets in the SEP-42 form, which a person can add tokens from. */
+export type TokenListSource = {
+  /** Where the list is fetched from. Fetched only when the person asks to see it. */
+  url: string;
+  /** Who publishes it, for the screen before the list has answered. */
+  provider: string;
 };
 
 /** A public price feed that follows the SEP-40 standard. It is read and never written to. */
@@ -66,6 +81,8 @@ export type NetworkConfig = {
   /** Where prices come from. Null: no worth is shown anywhere. */
   priceFeed: PriceFeed | null;
   tokens: TokenInfo[];
+  /** Lists a person can add tokens from, the first one first. A list is someone's claim, never a recommendation. */
+  tokenLists: TokenListSource[];
 };
 
 // Values published in the smart-account kit's demo configuration for the Stellar testnet.
@@ -132,6 +149,11 @@ export const TESTNET: NetworkConfig = {
       faucetUrl: 'https://faucet.circle.com/',
       priceTicker: 'EURC',
     },
+  ],
+  // The one published list that is kept current for the test network. It is ordered by use, and
+  // being on it says nothing about a token: the same code appears there from several issuers.
+  tokenLists: [
+    { url: 'https://api.stellar.expert/explorer/testnet/asset-list/top50', provider: 'StellarExpert' },
   ],
 };
 

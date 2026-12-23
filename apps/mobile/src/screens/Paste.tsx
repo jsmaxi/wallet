@@ -7,6 +7,7 @@ import { Linking } from 'react-native';
 import { TESTNET, checkPasted, describeCall, explorerLink, readPaste, worstLevel } from '@jayx/core';
 import type { OutsideCalls, OutsideCallsState, TokenInfo, Wallet } from '@jayx/core';
 import { exampleTransaction, outsideCallsOf, readPasted } from '../wallet';
+import { listedTokens } from '../tokenList';
 import { useBackLock } from '../back';
 import type { ExampleKind } from '../wallet';
 import { CallCard, WhatItDoes } from '../CallReview';
@@ -49,7 +50,7 @@ export function Paste({ wallet, onClose, onPayment }: {
   const taken = useMemo(() => {
     const pasted = readPaste(text, TESTNET.passphrase);
     if (!pasted.ok) return { pasted, checked: null };
-    return { pasted, checked: checkPasted(readPasted(pasted.data), { wallet: wallet.address, tokens: TESTNET.tokens }) };
+    return { pasted, checked: checkPasted(readPasted(pasted.data), { wallet: wallet.address, tokens: listedTokens(wallet.address) }) };
   }, [text, wallet.address]);
   const pasted = taken.pasted;
   const checked = taken.checked;

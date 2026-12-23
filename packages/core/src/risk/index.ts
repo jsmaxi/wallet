@@ -22,7 +22,7 @@ export type Risk = {
     | 'not-a-call' | 'changes-wallet' | 'needs-other-signature' | 'nothing-to-approve'
     | 'approval-unlimited' | 'approval-long' | 'approval' | 'approval-ends'
     | 'cannot-explain' | 'approves-other' | 'further-calls' | 'funds-leave'
-    | 'not-paid-for' | 'approval-outside-limit' | 'token-not-listed' | 'asked-by-site'
+    | 'not-paid-for' | 'approval-outside-limit' | 'token-not-listed' | 'token-added' | 'asked-by-site'
     // For changes to the wallet's own keys, made in the wallet:
     | 'adds-way-in' | 'removes-way-in' | 'one-way-in-left';
   level: RiskLevel;
@@ -46,6 +46,11 @@ export type RiskInput = {
    * contract refuse it. The finding is then a caution that can be confirmed, not a block.
    */
   pastLimit?: boolean;
+  /**
+   * False when whoever pays the network fee does not pay to send this token. The payment can then
+   * be reviewed, not sent. Absent or true: it is paid for.
+   */
+  paidFor?: boolean;
 };
 
 /** A payment that takes this share of the balance or more gets a caution (in hundredths of a percent). */
@@ -70,6 +75,11 @@ export function assessTransfer(input: RiskInput): Risk[] {
   }
   if (summary.unverified.length > 0) {
     add('unverified', 'block', 'The transaction contains something the wallet cannot explain.', summary.unverified.join(' '));
+  }
+
+  if (input.paidFor === false) {
+    add('not-paid-for', 'block', `The fee sponsor does not pay to send ${symbol}.`,
+      'A smart wallet cannot pay network fees itself. The sponsor pays for the wallet\'s own tokens and for classic assets you added, not for a custom contract. The token stays in the wallet and can still be received.');
   }
 
   if (sameAddress(intent.to, wallet)) {
@@ -260,6 +270,14 @@ export function assessCall(input: CallRiskInput): Risk[] {
   if (summary.kind === 'transfer' && summary.transfer && !summary.transfer.token) {
     add('token-not-listed', 'caution', 'This sends a token that is not on the wallet\'s list.',
       `The wallet does not know how the token ${truncateMiddle(summary.transfer.tokenContract)} counts, so the amount is shown in its smallest units: ${summary.transfer.units} to ${truncateMiddle(summary.transfer.to)}. Only continue if you know this token.`);
+  }
+
+  const about = summary.kind === 'transfer' ? summary.transfer?.token : summary.kind === 'approve' ? summary.approve?.token : null;
+  if (about?.added) {
+    add('token-added', 'info', `${about.symbol} here is a token you added to your list yourself.`,
+      about.added.kind === 'asset'
+        ? `It is the classic asset ${about.symbol} of the issuer ${truncateMiddle(about.issuer ?? '')}. The wallet checked that the contract belongs to that asset, and nothing more.`
+        : `It is the custom contract ${truncateMiddle(about.contract)}, which chose its own name. The wallet knows nothing more about it.`);
   }
 
   if (input.paidFor === false) {

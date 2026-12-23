@@ -14,6 +14,7 @@ import type { TokenInfo } from '../network/index.ts';
 import { createFlow } from '../pipeline/flow.ts';
 import type { Flow, FlowState } from '../pipeline/flow.ts';
 import { assessCall } from '../risk/index.ts';
+import { sponsorPaysToken } from '../tokens/index.ts';
 import type { Risk } from '../risk/index.ts';
 import { chooseRule, limitRuleFor } from '../rules/index.ts';
 import type { RuleSigner, RulesPort } from '../rules/index.ts';
@@ -93,13 +94,15 @@ const named = (name: string, message: string): Error => Object.assign(new Error(
 
 /**
  * What the fee sponsor pays for among calls from outside, as the app knows it: a payment or a
- * permission to spend on a listed token, approved once by the wallet for exactly that call.
+ * permission to spend on one of the wallet's own tokens, or a payment of a classic asset the person
+ * added, approved once by the wallet for exactly that call.
  * A copy of the sponsor's own rules, kept so that a call it would refuse is stopped before the
  * device prompt. The sponsor decides for itself in any case.
  */
 export function sponsorPaysFor(summary: CallSummary): boolean {
   const token = summary.kind === 'transfer' ? summary.transfer?.token : summary.kind === 'approve' ? summary.approve?.token : null;
-  return token != null && summary.approvesTheCall && summary.furtherCalls.length === 0 && summary.otherSigners.length === 0;
+  if (token == null || !sponsorPaysToken(token, summary.kind === 'approve' ? 'approve' : 'transfer')) return false;
+  return summary.approvesTheCall && summary.furtherCalls.length === 0 && summary.otherSigners.length === 0;
 }
 
 export function createOutsideCalls(options: OutsideCallsOptions): OutsideCalls {

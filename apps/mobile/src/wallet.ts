@@ -1,7 +1,7 @@
 // Wires the engine to the outside world. Screens import from here.
 import {
   TESTNET, createActivity, createBalances, createKeys, createLimits, createOutsideCalls, createPipeline, createPrices, createRecovery, createRuleChanges, createSession,
-  sponsorPaysFor,
+  sponsorPaysFor, sponsorPaysToken,
 } from '@jayx/core';
 import type {
   Activity, Balances, FaucetPort, Keys, LedgerPort, Limits, OutsideCalls, Pipeline, Prices, Recovery, RuleChanges, RulesPort, Wallet,
@@ -15,6 +15,7 @@ import { createRecoveryPort } from './adapters/recovery';
 import { createRuleChangePort } from './adapters/ruleChanges';
 import { createTransfers } from './adapters/transfers';
 import { SPONSOR_URL } from './config';
+import { listKey, listedTokens } from './tokenList';
 
 export { TEST_FUNDS_XLM, TEST_TOKEN_CLAIM, exampleTransaction, newRecoveryCode, readNetwork, readPasted } from './adapters/stellar';
 export type { ExampleKind, NetworkFacts } from './adapters/stellar';
@@ -41,6 +42,8 @@ const rules: RulesPort = { list: readRules, limit: readLimit };
 const faucet: FaucetPort = {
   fund: async (address, token) => {
     // A token that is handed out by a site outside this app has no request the app could make.
+    // Test funds are handed out for the wallet's own tokens only. A token a person added is never asked for anything.
+    if (token.added) throw new Error(`Test ${token.symbol} is not handed out by this app.`);
     if (token.faucetUrl) throw new Error(`Test ${token.symbol} is handed out at ${token.faucetUrl}, not by this app.`);
     if (token.native) await sendTestFunds(address);
     else await feePayer.submit(claimCall(token.contract, address));
@@ -56,7 +59,7 @@ export const prices: Prices | null = priceFeed
 
 /** A balances store for one wallet. Whoever makes it disposes of it when the wallet is closed. */
 export function balancesOf(address: string): Balances {
-  return createBalances({ ledger, faucet, tokens: TESTNET.tokens, owner: address });
+  return createBalances({ ledger, faucet, tokens: listedTokens(address), owner: address });
 }
 
 // What the network's events said about this wallet when they were last read. Public information,
@@ -65,12 +68,19 @@ const activityKey = (wallet: string) => `jayx/activity/v1/${wallet}`;
 
 /** The activity of one wallet over the time the network keeps events. Whoever makes it disposes of it. */
 export function activityOf(address: string): Activity {
+  const tokens = listedTokens(address);
+  // What was kept is of use only for the token list it was read with: events of a token that was
+  // not listed then were left out, so after a token has joined the list the period is read afresh.
+  const list = listKey(tokens);
   let saved: unknown = null;
-  try { saved = JSON.parse(globalThis.localStorage.getItem(activityKey(address)) ?? 'null'); } catch { /* read afresh */ }
+  try {
+    const kept = JSON.parse(globalThis.localStorage.getItem(activityKey(address)) ?? 'null') as { list?: unknown } | null;
+    if (kept !== null && typeof kept === 'object' && (kept.list ?? listKey(TESTNET.tokens)) === list) saved = kept;
+  } catch { /* read afresh */ }
   return createActivity({
     port: { range: readEventRange, events: (wallet, _tokens, from, to) => readTokenEvents(wallet, from, to) },
-    wallet: address, tokens: TESTNET.tokens, span: EVENT_SPAN, saved,
-    onSave: (value) => { try { globalThis.localStorage.setItem(activityKey(address), JSON.stringify(value)); } catch { /* shown, not kept */ } },
+    wallet: address, tokens, span: EVENT_SPAN, saved,
+    onSave: (value) => { try { globalThis.localStorage.setItem(activityKey(address), JSON.stringify({ ...value, list })); } catch { /* shown, not kept */ } },
   });
 }
 
@@ -97,6 +107,8 @@ export function pipelineOf(address: string): Pipeline {
     fees: feePayer,
     ledger,
     rules: { port: rules, signer: () => kitWallet.signer.identity(), limitPolicy: TESTNET.spendingLimitPolicy },
+    // The sponsor pays for a short list of tokens. Knowing that here saves a device prompt for a payment it would refuse.
+    paysFor: feePayer.kind === 'sponsor' ? (token) => sponsorPaysToken(token, 'transfer') : undefined,
     paidBefore: (to) => paidList(address).includes(to),
     onPaid: (to) => {
       const list = paidList(address);
@@ -108,7 +120,8 @@ export function pipelineOf(address: string): Pipeline {
 /** The spending limits of one wallet, as they bind the passkey that is signed in. Whoever makes it disposes of it. */
 export function limitsOf(address: string): Limits {
   return createLimits({
-    rules, wallet: address, tokens: TESTNET.tokens,
+    // A limit counts payments of a token in the one way a classic asset makes them. A custom contract gives no such promise.
+    rules, wallet: address, tokens: listedTokens(address).filter((token) => token.added?.kind !== 'contract'),
     signer: () => kitWallet.signer.identity(), limitPolicy: TESTNET.spendingLimitPolicy,
   });
 }
@@ -123,7 +136,7 @@ export function ruleChangesOf(address: string, onChanged?: () => void): RuleChan
     signer: () => kitWallet.signer.identity(),
     limitPolicy: TESTNET.spendingLimitPolicy,
     kinds: KINDS,
-    tokens: TESTNET.tokens,
+    tokens: listedTokens(address),
     onChanged,
   });
 }
@@ -131,7 +144,7 @@ export function ruleChangesOf(address: string, onChanged?: () => void): RuleChan
 /** The keys of one wallet and what each can do, read from the wallet's rules. Whoever makes it disposes of it. */
 export function keysOf(address: string): Keys {
   return createKeys({
-    rules, wallet: address, tokens: TESTNET.tokens,
+    rules, wallet: address, tokens: listedTokens(address),
     signer: () => kitWallet.signer.identity(), limitPolicy: TESTNET.spendingLimitPolicy, kinds: KINDS,
   });
 }
@@ -181,7 +194,7 @@ export function outsideCallsOf(address: string): OutsideCalls {
     rules,
     signer: () => kitWallet.signer.identity(),
     limitPolicy: TESTNET.spendingLimitPolicy,
-    tokens: TESTNET.tokens,
+    tokens: listedTokens(address),
     // The sponsor pays for a short list of calls. Knowing that here saves a device prompt for a call it would refuse.
     paidFor: feePayer.kind === 'sponsor' ? sponsorPaysFor : undefined,
   });
