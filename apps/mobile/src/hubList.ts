@@ -42,12 +42,13 @@ const LISTED: Record<HubGroupId, Listed[]> = {
     { name: 'Aquarius', url: 'https://aqua.network/swap' },
     { name: 'XOXNO', url: 'https://xoxno.com/defi/swap' },
     { name: 'Curve', url: 'https://stellar.curve.finance/' },
-    { name: 'StellarX', url: 'https://www.stellarx.com/markets', note: 'The network\'s own order book (SDEX)' },
+    { name: 'StellarX', url: 'https://www.stellarx.com/swap/native/choose-asset', note: 'The network\'s own order book (SDEX)' },
+    { name: 'SushiSwap', url: 'https://www.sushi.com/stellar/swap' },
     { name: 'xBull Swap', url: 'https://swap.xbull.io/' },
   ],
   bridge: [
     { name: 'Rozo Intents', url: 'https://intents.rozo.ai/bridge' },
-    { name: 'NEAR Intents', url: 'https://near-intents.org/' },
+    { name: 'NEAR Intents', url: 'https://intents.near.org/' },
     { name: 'Stargate', url: 'https://stargate.finance/', note: 'Runs on LayerZero' },
     { name: 'Squid', url: 'https://app.squidrouter.com/', note: 'Runs on Axelar' },
     { name: 'XOXNO', url: 'https://xoxno.com/defi/bridge' },
@@ -59,7 +60,7 @@ const LISTED: Record<HubGroupId, Listed[]> = {
   stocks: [],
   nfts: [
     { name: 'XOXNO', url: 'https://xoxno.com/explore' },
-    { name: 'Litemint', url: 'https://app.litemint.com/marketplace' },
+    { name: 'Litemint', url: 'https://market.litemint.com/' },
   ],
   rwas: [
     { name: 'Spiko', url: 'https://app.spiko.io/' },
@@ -76,6 +77,7 @@ const LISTED: Record<HubGroupId, Listed[]> = {
     { name: 'K2 Lend', url: 'https://app.k2lend.com/' },
   ],
   vaults: [
+    { name: 'Curve', url: 'https://stellar.curve.finance/dex/stellar/pools', note: 'Pools' },
     { name: 'DeFindex', url: 'https://app.defindex.io/' },
     { name: 'Upshift', url: 'https://app.upshift.finance/' },
     { name: 'Spectra', url: 'https://app.spectra.finance/markets' },
