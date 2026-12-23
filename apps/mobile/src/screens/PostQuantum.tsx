@@ -101,6 +101,8 @@ export function PostQuantum({ wallet, canChange, onAdd, onRemove, onClose }: {
         {found && found.problem === 'no-passkey' ? (
           <Notice tone="caution">The passkey that is signed in could not be told. Sign out and in again.</Notice>
         ) : null}
+        {found && found.reason ? <Row label="REASON">{found.reason}</Row> : null}
+        {found && found.reason && found.browser ? <Row label="THIS BROWSER">{found.browser}</Row> : null}
 
         {found && !found.problem && ready ? (
           <>

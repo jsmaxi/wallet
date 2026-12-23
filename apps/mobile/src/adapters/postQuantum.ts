@@ -97,27 +97,58 @@ function readKept(found: unknown): Kept | null {
 const asSigner = (kept: Kept): RuleSigner => ({ type: 'key', verifier: config ? config.verifier : '', keyHex: kept.keyHex });
 
 let support: Promise<PostQuantumProblem | null> | null = null;
+let reason: string | null = null;
+
+const REASON_MAX = 240;
+
+/** What the browser itself said when it refused, cut to a line that fits a screen. */
+function said(error: unknown): string {
+  const told = error && typeof error === 'object' ? (error as { name?: unknown; message?: unknown }) : null;
+  const name = told && typeof told.name === 'string' ? told.name : '';
+  const message = told && typeof told.message === 'string' ? told.message : told ? '' : String(error);
+  const text = [name, message].filter((part) => part !== '').join(': ');
+  return (text === '' ? 'No reason given' : text).slice(0, REASON_MAX);
+}
 
 /** Can this browser make and keep a post-quantum key? Asked once per visit: the answer does not change. */
 export function postQuantumProblem(): Promise<PostQuantumProblem | null> {
   support ??= (async (): Promise<PostQuantumProblem | null> => {
     if (!config) return 'not-offered';
     const crypto = subtle();
-    if (!crypto) return 'no-ml-dsa';
+    if (!crypto) {
+      const secure = (globalThis as { isSecureContext?: boolean }).isSecureContext;
+      reason = secure === false
+        ? 'This page is not on a secure address (https), so the browser keeps its cryptography from it.'
+        : 'The browser gives this page no cryptography (crypto.subtle is missing).';
+      return 'no-ml-dsa';
+    }
     try {
       // The only way to ask is to try. The pair that is made here is thrown away.
       await crypto.generateKey({ name: config.algorithm }, false, ['sign', 'verify']);
-    } catch {
+    } catch (error) {
+      reason = `Asked the browser for an ${config.algorithm} key. It answered: ${said(error)}`;
       return 'no-ml-dsa';
     }
     try {
       (await database()).close();
-    } catch {
+    } catch (error) {
+      reason = `Asked the browser for a database. It answered: ${said(error)}`;
       return 'no-storage';
     }
     return null;
   })();
   return support;
+}
+
+/** Why, in the browser's own words. Known once `postQuantumProblem` has answered. Null: no problem, or none to tell. */
+export function postQuantumReason(): string | null {
+  return reason;
+}
+
+/** How this browser names itself, for a report. Null: it does not say. */
+export function browserNamesItself(): string | null {
+  const agent = (globalThis as { navigator?: { userAgent?: unknown } }).navigator?.userAgent;
+  return typeof agent === 'string' && agent !== '' ? agent.slice(0, REASON_MAX) : null;
 }
 
 /** The key this browser holds for one passkey of one wallet. Null: none. Never makes one. */

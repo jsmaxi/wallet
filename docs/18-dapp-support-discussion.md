@@ -128,11 +128,22 @@ Each was checked in three places: the wallet choices its app shows, what its con
 - **Every dapp has its own test tokens.** The USDC in Blend's, Soroswap's and Aquarius's test pools is each one's own token, not the issuer's test USDC this wallet lists. Only test XLM is shared. A trial from this wallet would start from XLM
 - **Resets:** Aquarius says its contract addresses stay the same across test network resets, while pools and balances are rebuilt
 
+## Answers from the community
+
+Paraphrased, not quoted.
+
+- **Stellar Wallets Kit:** smart wallets could be added to the kit, and two are already waiting. First the kit's own change is being defined, so that it supports G and C accounts alike. Until then no smart wallet goes in
+- **Zenex:** it could switch an outside wallet on for its test app, but would not maintain a connection of its own. Either Smart Account Kit or Stellar Wallets Kit would have to carry it. Then adding it to the site is easy
+  - Its earlier points: a passkey is tied to the site that made it, so a passkey wallet made elsewhere cannot sign on its site, even with the same account contract. Its app is built on Smart Account Kit, which expects to verify the wallet's main signer itself
+- **What both say together:** the dapps wait for the kits, and the kits wait for the standard. Nobody refuses contract wallets, and nobody will build a one-off connection
+- **What it confirms here:** the order under "What to do with it" below. A wallet that signs in its own window (the method the demo site uses) is the form that fits, because the site never needs the passkey. Whether the kit's change will carry that method is not known yet
+- **Not known:** when the kit's change is expected, and whether it follows draft #2081 or another shape
+
 ## What to do with it
 
 - **No new issue.** The question is already open in #1928
 - **A comment in #1928**, as a second implementer, with the points above and a link to the demo site. Only after the repository is public, and posted by the project's owner, because it names the project
-- **Wallet list:** a module for Stellar Wallets Kit, after the hackathon, and only once the draft has settled
-- **Single dapps:** not approached one by one. They follow the standard and the wallet list
+- **Wallet list:** a module for Stellar Wallets Kit, after the hackathon, and only once the kit's own change for G and C accounts is out. (see the answers above)
+- **Single dapps:** not approached one by one. They follow the standard and the wallet list. Zenex said the same of itself
 - **The exception worth a closer look:** XOXNO, because its kit already describes a contract account with a separate fee payer. A lending entry built on it would need nothing from them. After the hackathon, and it needs a new dependency
 - **Receiving from a bridge:** test a delivery into a contract address on a test network before the Bridge tile promises anything

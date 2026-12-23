@@ -679,7 +679,7 @@ The wallet panel has a line **Post-quantum**. It adds a second key of a newer ki
 265. **Security shows it.** Open Security. Under "Ways into this wallet" the passkey has a line "Signs together with a post-quantum key", and there is an entry A POST-QUANTUM KEY that reads "Signs together with a passkey, never by itself"
 266. **Remove.** On the Post-quantum screen press **Remove the post-quantum key**, check the review and confirm. STATUS then says that this browser holds a key which no rule of the wallet names. A payment is signed by the passkey alone again
 267. **Drop.** Press **Drop the key from this browser**. STATUS reads "Not set up"
-268. **A browser without it.** Open the wallet in a browser that cannot make such a key. The Post-quantum screen says so, and everything else works as before
+268. **A browser without it.** Open the wallet in a browser that cannot make such a key. The Post-quantum screen says so. Under it a line REASON gives the browser's own answer, such as `NotSupportedError`, and a line THIS BROWSER gives the name the browser reports. Everything else works as before
 
 What this is and is not:
 

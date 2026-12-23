@@ -11,19 +11,19 @@ import type { IconName } from './icons';
 
 export type HubGroupId = 'swap' | 'bridge' | 'perps' | 'stocks' | 'nfts' | 'rwas' | 'loans' | 'vaults' | 'games';
 
-export type HubGroup = { id: HubGroupId; label: string; icon: IconName; about: string };
+export type HubGroup = { id: HubGroupId; label: string; icon: IconName; about: string; example: string };
 
 /** The groups, in the order of the tiles: five in the first row, four in the second. */
 export const HUB_GROUPS: readonly HubGroup[] = [
-  { id: 'swap', label: 'Swap', icon: 'swap', about: 'Trade one token for another.' },
-  { id: 'bridge', label: 'Bridge', icon: 'bridge', about: 'Move tokens between Stellar and other networks.' },
-  { id: 'perps', label: 'Perps', icon: 'chart', about: 'Trade on a price with leverage, with no end date.' },
-  { id: 'stocks', label: 'Stocks', icon: 'bars', about: 'Shares of companies as tokens.' },
-  { id: 'nfts', label: 'NFTs', icon: 'image', about: 'Collectibles and the places that trade them.' },
-  { id: 'rwas', label: 'RWAs', icon: 'building', about: 'Real-world assets as tokens, such as funds and bonds.' },
-  { id: 'loans', label: 'Loans', icon: 'percent', about: 'Lend tokens for interest, or borrow against them.' },
-  { id: 'vaults', label: 'Vaults', icon: 'vault', about: 'Put tokens into a strategy that someone else runs.' },
-  { id: 'games', label: 'Games', icon: 'gamepad', about: 'Games that use the network.' },
+  { id: 'swap', label: 'Swap', icon: 'swap', about: 'Trade one token for another.', example: 'My exchange' },
+  { id: 'bridge', label: 'Bridge', icon: 'bridge', about: 'Move tokens between Stellar and other networks.', example: 'My bridge' },
+  { id: 'perps', label: 'Perps', icon: 'chart', about: 'Trade on a price with leverage, with no end date.', example: 'My perps' },
+  { id: 'stocks', label: 'Stocks', icon: 'bars', about: 'Shares of companies as tokens.', example: 'My broker' },
+  { id: 'nfts', label: 'NFTs', icon: 'image', about: 'Collectibles and the places that trade them.', example: 'My market' },
+  { id: 'rwas', label: 'RWAs', icon: 'building', about: 'Real-world assets as tokens, such as funds and bonds.', example: 'My fund' },
+  { id: 'loans', label: 'Loans', icon: 'percent', about: 'Lend tokens for interest, or borrow against them.', example: 'My lender' },
+  { id: 'vaults', label: 'Vaults', icon: 'vault', about: 'Put tokens into a strategy that someone else runs.', example: 'My vault' },
+  { id: 'games', label: 'Games', icon: 'gamepad', about: 'Games that use the network.', example: 'My game' },
 ];
 
 export const HUB_GROUP_IDS: readonly HubGroupId[] = HUB_GROUPS.map((group) => group.id);

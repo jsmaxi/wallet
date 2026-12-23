@@ -144,7 +144,7 @@ export function Hub({ group, onGroup, onClose }: { group: HubGroupId; onGroup: (
       <Card>
         <Heading>Add a link under {shown.label}</Heading>
         <Hint>Kept on this browser only. Nobody checks a link you add, so take it from a source you trust and read the site&apos;s name on the line it makes.</Hint>
-        <Field label="Name" value={name} onChangeText={(text) => { setName(typeHubName(text)); setProblem(''); }} placeholder="My pool" exact disabled={full} />
+        <Field label="Name" value={name} onChangeText={(text) => { setName(typeHubName(text)); setProblem(''); }} placeholder={shown.example} exact disabled={full} />
         <Hint>Up to {HUB_NAME_MAX} letters, digits and spaces.</Hint>
         <Field label="Link" value={link} onChangeText={(text) => { setLink(text); setProblem(''); }} placeholder="https://app.example.com" exact disabled={full} />
         {problem ? <Problem>{problem}</Problem> : null}

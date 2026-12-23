@@ -9,7 +9,7 @@ import type {
 import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
-import { forgetKey, heldKey, makeKey, postQuantumProblem, signWithKey, usesPostQuantum } from './adapters/postQuantum';
+import { browserNamesItself, forgetKey, heldKey, makeKey, postQuantumProblem, postQuantumReason, signWithKey, usesPostQuantum } from './adapters/postQuantum';
 import type { PostQuantumProblem } from './adapters/postQuantum';
 import { EVENT_SPAN, claimCall, lastPrice, readEventRange, readLimit, readRules, readTokenEvents, sendTestFunds, tokenBalance } from './adapters/stellar';
 import { createOutsideCallPort } from './adapters/outsideCalls';
@@ -187,6 +187,10 @@ export type { PostQuantumProblem };
 export type PostQuantumState = {
   /** Why this browser cannot make or use such a key. Null: it can. */
   problem: PostQuantumProblem | 'no-passkey' | null;
+  /** What the browser itself said when it refused. Null: no problem, or nothing to tell. */
+  reason: string | null;
+  /** How the browser names itself, for a report. Null: it does not say. */
+  browser: string | null;
   /** The key this browser holds for the passkey, as a rule would list it. Null: none. */
   held: RuleSigner | null;
   /** Every rule of the wallet that needs a passkey and a post-quantum key together. */
@@ -204,6 +208,8 @@ export async function postQuantumOf(address: string): Promise<PostQuantumState> 
   const found = pairRulesOf(listed.rules, passkey, held, KINDS);
   return {
     problem: problem ?? (passkey ? null : 'no-passkey'),
+    reason: problem ? postQuantumReason() : null,
+    browser: problem ? browserNamesItself() : null,
     held,
     rules: found,
     ready: found.find((item) => item.mine && item.here) ?? null,
