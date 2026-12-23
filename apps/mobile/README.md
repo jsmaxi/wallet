@@ -524,6 +524,13 @@ Good to know about the raised look:
 202. **Hidden, it still copies.** Press the eye, so that the address shows as dots. Press the copy button: the same line appears, the address stays hidden on the screen, and pasting gives the whole address
 203. **When the browser refuses.** If the browser does not let the page write to the clipboard, the line says that it could not copy and what to do instead. Nothing else changes
 
+### The wallet bar on a phone
+
+204. **The bar stays on the edge.** On a phone, with the panel docked at the bottom, scroll the first screen down and up again, so that the browser's address bar slides away and comes back. The wallet bar stays on the bottom edge of the screen the whole time. It does not hang above the edge while the page moves
+205. **The other edges.** Dock the panel to the top, the left and the right in turn and scroll again. The panel stays on its edge each time
+
+Why this is a check of its own: a phone's browser slides its address bar away while a page is scrolled and measures the page again only afterwards. The panel used to be placed by the page's size, so for that moment it hung above the bottom edge by the height of the address bar. It is now placed by what is visible. This was reported from a real phone and fixed without one, so check 204 on a phone is the proof
+
 Good to know:
 
 - The balance list is made for more tokens than the three of today. Past three it keeps the height of three lines and scrolls inside, with a scrollbar that is always there. It puts 20 tokens on the page and offers **Load more** at its end. This cannot be seen yet, because tokens cannot be added. It was tried in a test browser with 25 made-up entries

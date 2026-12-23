@@ -5,7 +5,8 @@
 // It is given everything it shows: it reads nothing, signs nothing and keeps nothing itself.
 // One layout for all four edges: only the direction changes.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import { WALLET_NAME_MAX, typeWalletName } from '@jayx/core';
 import { ALWAYS_SCROLLBAR } from './pageHead';
 import { WIDE_WINDOW } from './prefs';
@@ -289,9 +290,15 @@ const DOCK = StyleSheet.create({
   },
 });
 
+// In a browser the layer is pinned to what is visible, not to the page's box. A phone's browser slides
+// its address bar away while the page is scrolled and measures the page again only afterwards. Until
+// then the page's box is shorter than the screen, and a sheet pinned to the box would hang above the
+// bottom edge by the height of that bar. A native build has no such bar and keeps the plain form.
+const PINNED = (Platform.OS === 'web' ? { position: 'fixed' } : {}) as ViewStyle;
+
 const styles = StyleSheet.create({
   // Fills the screen and lets presses through to the page wherever the sheet is not.
-  layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, pointerEvents: 'box-none' },
+  layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, pointerEvents: 'box-none', ...PINNED },
   fill: { flex: 1 },
   cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.cover },
   through: { pointerEvents: 'none' },
