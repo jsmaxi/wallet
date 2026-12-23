@@ -7,6 +7,7 @@ import {
 } from '@jayx/core';
 import type { OutsideReview, TokenInfo } from '@jayx/core';
 import { listedTokens } from './tokenList';
+import { PayingWallet } from './WalletList';
 import { Body, Card, Heading, Hint, Mono, Row, TextButton } from './ui';
 
 // Network fees are always counted in the network's own token.
@@ -84,6 +85,7 @@ export function CallCard({ review, wallet, source, askedBy }: {
   return (
     <Card>
       {askedBy ? <Row label="ASKED BY">{askedBy}</Row> : null}
+      <PayingWallet wallet={wallet} />
       <WhatItDoes review={review} wallet={wallet} />
       <Row label="NETWORK FEE">Free for you</Row>
       <Hint>

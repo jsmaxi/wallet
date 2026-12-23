@@ -12,6 +12,7 @@ import { useBackLock } from '../back';
 import { useContacts } from '../contacts';
 import { useBalances } from '../useBalances';
 import { useTokens } from '../tokenList';
+import { OtherWallets, PayingWallet } from '../WalletList';
 import { useLimits } from '../useLimits';
 import { AmountField } from '../NumberPad';
 import {
@@ -210,6 +211,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
           ) : null}
           <Button label="Continue" kind="primary" disabled={!recipient.ok} onPress={() => setStep('amount')} />
         </Card>
+        <OtherWallets wallet={wallet.address} onPick={onRecipientText} />
         {pickable.length > 0 ? (
           <Card>
             <Heading>Contacts</Heading>
@@ -358,6 +360,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
             </>
           ) : null}
           <Card>
+            <PayingWallet wallet={wallet.address} />
             {prepared.summary.transfer ? (
               <>
                 <Row label="TO">{truncateMiddle(prepared.summary.transfer.to, 6, 6)}</Row>

@@ -42,7 +42,7 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
-Where things are: the first screen shows the wallet's picture and its full address with its name in brackets, then the balances with the link **Tokens** (the wallet's own token list) under them, and then the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It holds no balances, since the first screen shows them. It lists, one line each with a sign in front: **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **About**, **Terms**, **Privacy Policy**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name and picture**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
+Where things are: the first screen shows the wallet's picture and its full address with its name in brackets (press the picture for **Wallets**, the list of wallets on this browser), then the balances with the link **Tokens** (the wallet's own token list) under them, and then the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It holds no balances, since the first screen shows them. It lists, one line each with a sign in front: **Wallets**, **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **About**, **Terms**, **Privacy Policy**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name and picture**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
 
 1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC, and 0.00 EURC one line further down the list
 2. **Reload the page.** The same wallet opens again without a prompt
@@ -629,6 +629,37 @@ Where the passkey and the recovery code are kept:
 - Do not keep the code in the password manager that keeps the passkey. The code is for the day the passkey is gone, and losing that one account would then lose both
 - A second passkey on a device of another maker (checks 74 to 82) is the other way to not depend on one account
 - Not seen: a passkey made on a phone. The checks so far ran with a passkey that stays on one computer and with a simulated one
+
+### Several wallets on one browser
+
+Added 2026-12-23. A person can have more than one wallet here, each with its own address and its own passkey, and go from one to another.
+
+244. **Tests.** `pnpm install`, then `pnpm test` reports 444 tests and `pnpm typecheck` is clean
+245. **The list exists by itself.** Open the app with a wallet that was open before this change. On the first screen press the wallet's picture at the left of the address, which has a small arrow beside it. The screen **Wallets** opens and lists that one wallet with its picture, its name, its whole address and the word ACTIVE. The panel has a line **Wallets** that opens the same screen
+246. **Add a wallet.** On **Wallets** type a name under "Add a wallet" and press **Create a new wallet**. The device prompt opens at once. While it works the screen says that the open wallet stays open until the new one is ready. After about ten seconds the first screen shows the new wallet: another address, the name you typed in brackets, another picture, balances of zero
+247. **Switch.** Press the picture again. Both wallets are listed, in the order they joined, and the new one carries ACTIVE. Press the other one. No device prompt appears. After about two seconds the first screen shows the first wallet with its own balances, activity, token list and name
+248. **The right passkey signs.** Send a small payment right after a switch. The review has a line FROM WALLET with the name and the shortened address of the wallet that is open. The device prompt that follows is for that wallet's passkey. With two passkeys of different names on the device, the prompt offers the one that belongs to the open wallet and no other
+249. **Pay your other wallet.** Press **Send**. Step 1 has a card "Your other wallets". Press a line in it: the address is filled in, and the whole address is shown to be checked as for any recipient
+250. **Close the prompt while adding.** On **Wallets** press **Create a new wallet** and close the device prompt. The message says that nothing was sent, it stands in the "Add a wallet" card, and the wallet that was open is still open
+251. **Open a wallet that exists already.** On **Wallets** press **Open a wallet with its passkey** and pick the passkey of a wallet that is not on the list, or of the other one on it. One prompt, and that wallet opens and is on the list
+252. **Remove.** On **Wallets** press **Remove** under a wallet that is not the open one, then **Keep**: nothing changes. Press **Remove** and then **Yes, remove from this list**: the line is gone. The open wallet has no Remove. Bring the removed wallet back as in check 251: it returns with the name and picture it had
+253. **Signed out.** Press **Sign out** in the panel. The first screen has a card "Your wallets on this browser" right after the card with **Sign in**, with one line for each wallet. Press a line: the device asks for that wallet's passkey and for no other, and that wallet opens. **Sign in** above it still opens the device's own list of passkeys
+254. **Reload.** With the second wallet open, reload the page. The second wallet opens again, without a prompt
+255. **Hidden.** Press the eye on the first screen, then the picture. The list shows each wallet's picture and name, and dots in place of each address
+
+What this is and is not:
+
+- Each wallet is its own contract on the network with its own passkey, its own funds, its own keys and limits. Nothing ties them together on the network. This browser only remembers which ones were opened here
+- The list holds addresses and passkey identifiers, which are both public, and it stays in this browser. Clearing the site's data empties it. Every wallet still opens with its passkey
+- Switching asks for no passkey because an open wallet shows only what anyone can read on the network. Every payment and every change asks the device for the passkey of the wallet it is made from. That request names that one passkey
+- Signed out, a wallet on the list opens with its passkey, not without. Signing out closes the open wallet and leaves the list, so a person who shares the browser removes the wallets from the list as well
+- Removing is the only way to take a wallet off the list, and it is not final: the wallet, its funds and its passkey are untouched, and its name, picture and token list stay in this browser. A separate way to hide a wallet for a while would do the same thing under another word, so there is none
+- If the browser lost what it kept of a wallet's passkey, a switch to that wallet does not open a device prompt. It says that the wallet needs its passkey, and the open wallet stays open. **Open a wallet with its passkey** brings it back
+- The list holds ten wallets. When one more is opened, the one opened longest ago leaves the list
+- A window that a site opened to ask the wallet uses the wallet that was open last. Its review carries the FROM WALLET line too
+- Creating a wallet costs the fee sponsor a fee each time. At the fees of the test network in late December 2026 that was far more than usual
+- Not there: one sum over all wallets, moving funds between two of your wallets in one step, the same list on another device, several wallets under one passkey, classic accounts
+- Not seen: a real passkey and a phone. The run so far used a simulated passkey, which showed that the request names the right passkey, not how a device words its prompt
 
 Good to know:
 

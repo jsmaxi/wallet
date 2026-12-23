@@ -25,6 +25,8 @@ export type { AmountProblem, ParsedAmount, FormatOptions, AmountKey } from './am
 export { TESTNET, ACCOUNT_OPENING_UNITS, LEDGERS_PER_DAY, explorerLink, nativeToken } from './network/index.ts';
 export type { NetworkConfig, TokenInfo, TokenListSource, PriceFeed, ExplorerTarget } from './network/index.ts';
 
+export { KNOWN_WALLETS_MAX, readKnownWallets, createKnownWallets } from './wallets/index.ts';
+export type { KnownWallet, KnownWallets, KnownWalletsOptions } from './wallets/index.ts';
 export { createSession } from './session/index.ts';
 export type { Session, SessionState, SessionStatus, SessionActivity } from './session/index.ts';
 

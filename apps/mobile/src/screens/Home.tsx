@@ -60,9 +60,9 @@ const unpricedWords = (symbols: string[]): string => (symbols.length > 3
 const worthText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 2 });
 const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 4 });
 
-export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onContacts, onTokens, onSettings, onAbout, onTerms, onPrivacy }: {
+export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onFunds, onContacts, onTokens, onSettings, onAbout, onTerms, onPrivacy }: {
   state: SessionState; wallet: Wallet;
-  onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onTokens: () => void; onSettings: () => void; onAbout: () => void; onTerms: () => void; onPrivacy: () => void;
+  onWallets: () => void; onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onTokens: () => void; onSettings: () => void; onAbout: () => void; onTerms: () => void; onPrivacy: () => void;
 }) {
   // The wallet's own token list. Hidden tokens are read like the others and left off this screen.
   const tokenList = useTokens(wallet.address);
@@ -149,7 +149,14 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
         {/* Whose wallet this is, in full: the address is what identifies it, the name in brackets is the person's own label. */}
         <View style={styles.ownerLine}>
           {/* The wallet's picture on this browser, small and round here, level with the middle of the address beside it. It marks the wallet for its owner and proves nothing about the address. */}
-          <View style={styles.ownerPicture}><WalletPicture address={wallet.address} variation={picture} size={28} shape="round" /></View>
+          {/* The picture is also the way to the other wallets on this browser: the small arrow beside it says that there is more behind it. */}
+          <Pressable
+            accessibilityRole="button" aria-label="Wallets. Switch to another wallet or add one" onPress={onWallets}
+            style={({ pressed }) => [styles.ownerPicture, styles.ownerSwitch, pressed && styles.ownerSwitchDown]}
+          >
+            <WalletPicture address={wallet.address} variation={picture} size={28} shape="round" />
+            <View style={styles.ownerMore}><Icon name="chevron" size={12} tone="soft" /></View>
+          </Pressable>
           <Text
             style={styles.owner} selectable
             accessibilityLabel={hidden ? 'Wallet address hidden' : `Wallet address ${wallet.address}${name !== null ? `, named ${name}` : ''}`}
@@ -377,6 +384,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
         wallet={wallet.address} picture={picture} onPicture={(next) => walletPictures.set(wallet.address, next)}
         name={name} onName={(next) => { walletNames.set(wallet.address, next); }}
         links={[
+          // First: which wallet this is about decides what every other line shows.
+          { label: 'Wallets', icon: 'wallet', onPress: onWallets },
           { label: 'Test funds', icon: 'drop', onPress: onFunds },
           { label: 'Contacts', icon: 'book', onPress: onContacts },
           // The wallet's keys and limits. "Settings" would say too little, and the panel's own display settings sit right below.
@@ -422,6 +431,10 @@ const styles = StyleSheet.create({
   owner: { flex: 1, minWidth: 0, fontFamily: fonts.mono, color: colors.soft, fontSize: sizes.small, lineHeight: 18 },
   ownerCopy: { marginVertical: -6, marginRight: -space.m },
   ownerPicture: { marginRight: space.s },
+  // Tall enough for a finger, without making the line taller than the address beside it.
+  ownerSwitch: { flexDirection: 'row', alignItems: 'center', minHeight: 44, minWidth: 44, marginVertical: -4 },
+  ownerSwitchDown: { opacity: 0.6 },
+  ownerMore: { marginLeft: 2, transform: [{ rotate: '90deg' }] },
   // The last line of the page, right above the disclaimer and in its quiet tone.
   lastSignIn: { fontFamily: fonts.text, color: colors.dim, fontSize: sizes.small, lineHeight: 17, marginTop: space.xl },
   ownerNote: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, lineHeight: 18, marginTop: 2 },

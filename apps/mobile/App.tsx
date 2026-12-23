@@ -4,6 +4,8 @@ import { Linking } from 'react-native';
 import type { TokenInfo } from '@jayx/core';
 import { session } from './src/wallet';
 import { siteWindow } from './src/adapters/siteWindow';
+// Loaded for what it does: every wallet that opens here joins this browser's list of wallets.
+import './src/knownWallets';
 import { useBackCloses } from './src/back';
 import { FRAMED } from './src/framed';
 import { About } from './src/screens/About';
@@ -19,6 +21,7 @@ import { Settings } from './src/screens/Settings';
 import { SiteRequest } from './src/screens/SiteRequest';
 import { TestFunds } from './src/screens/TestFunds';
 import { Tokens } from './src/screens/Tokens';
+import { Wallets } from './src/screens/Wallets';
 import { Welcome } from './src/screens/Welcome';
 import { Body, Button, Card, Progress, Screen, Title } from './src/ui';
 import { setPageHead } from './src/pageHead';
@@ -32,6 +35,7 @@ export default function App() {
   const [showBuildCheck, setShowBuildCheck] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showWallets, setShowWallets] = useState(false);
   const [showSend, setShowSend] = useState(false);
   const [showReceive, setShowReceive] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -46,18 +50,19 @@ export default function App() {
   useEffect(() => { if (!FRAMED) void session.start(); }, []);
   // A recovery ends with the wallet open. Its screen must not come back after a later sign-out.
   useEffect(() => { if (state.status === 'signed-in') setShowRecover(false); }, [state.status]);
-  // The screens of an open wallet go with it.
-  const signedIn = state.status === 'signed-in';
+  // The screens of an open wallet go with it: when it is closed, and when another takes its place.
+  const openWallet = state.status === 'signed-in' && state.wallet ? state.wallet.address : null;
   useEffect(() => {
-    if (signedIn) return;
+    setShowWallets(false);
     setShowSend(false); setShowReceive(false); setShowSettings(false); setShowFunds(false); setShowContacts(false); setShowTokens(false); setShowPaste(false); setPastedPayment(null);
-  }, [signedIn]);
+  }, [openWallet]);
 
   // Each full screen is one step for the browser's Back button, which closes the top one.
   useBackCloses(showAbout, () => setShowAbout(false));
   useBackCloses(showBuildCheck, () => setShowBuildCheck(false));
   useBackCloses(showTerms, () => setShowTerms(false));
   useBackCloses(showPrivacy, () => setShowPrivacy(false));
+  useBackCloses(showWallets, () => setShowWallets(false));
   useBackCloses(showSend, () => setShowSend(false));
   useBackCloses(showReceive, () => setShowReceive(false));
   useBackCloses(showSettings, () => setShowSettings(false));
@@ -115,6 +120,7 @@ export default function App() {
         />
       );
     }
+    if (showWallets) return <Wallets state={state} wallet={state.wallet} onClose={() => setShowWallets(false)} />;
     if (showSend) return <Send wallet={state.wallet} onClose={() => setShowSend(false)} />;
     if (showReceive) return <Receive wallet={state.wallet} onClose={() => setShowReceive(false)} />;
     if (showSettings) return <Settings wallet={state.wallet} onClose={() => setShowSettings(false)} />;
@@ -123,7 +129,9 @@ export default function App() {
     if (showTokens) return <Tokens wallet={state.wallet} onClose={() => setShowTokens(false)} />;
     return (
       <Home
-        state={state} wallet={state.wallet}
+        // A wallet's first screen starts afresh for each wallet: nothing of one may linger under another.
+        key={state.wallet.address}
+        state={state} wallet={state.wallet} onWallets={() => setShowWallets(true)}
         onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onPaste={() => setShowPaste(true)}
         onFunds={() => setShowFunds(true)} onContacts={() => setShowContacts(true)} onTokens={() => setShowTokens(true)} onSettings={() => setShowSettings(true)} onAbout={() => setShowAbout(true)}
         onTerms={() => setShowTerms(true)} onPrivacy={() => setShowPrivacy(true)}

@@ -4,16 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import { WALLET_NAME_MAX, explainError, typeWalletName } from '@jayx/core';
 import type { ExplainedError, SessionState } from '@jayx/core';
 import { feePayer, session } from '../wallet';
-import { walletNames } from '../walletName';
+import { knownWallets, useKnownWallets } from '../knownWallets';
+import { usePrefs } from '../prefs';
+import { passkeyLabel, walletNames } from '../walletName';
+import { WalletList } from '../WalletList';
 import { Body, Button, Card, ErrorNotice, Field, Heading, Hint, Progress, Row, Screen, TextButton, Title } from '../ui';
 
 type Readiness = 'preparing' | 'ready' | ExplainedError;
-
-// Shown in the device prompt and in the device's passkey list. The date and time are added for us.
-// With a wallet name the label carries it, so that two wallets can be told apart when signing in.
-// The longest it gets is 24 characters, which is all a label may have: 5 + 12 + 7.
-const PASSKEY_LABEL = 'JAYX testnet wallet';
-const passkeyLabel = (name: string): string => (name === '' ? PASSKEY_LABEL : `JAYX ${name} (test)`);
 
 export function Welcome({ state, onAbout, onRecover, onTerms, onPrivacy, asking }: {
   state: SessionState; onAbout: () => void; onRecover: () => void; onTerms: () => void; onPrivacy: () => void;
@@ -45,6 +42,11 @@ export function Welcome({ state, onAbout, onRecover, onTerms, onPrivacy, asking 
 
   const busy = state.busy !== null;
   const startFailed = state.error?.kind === 'network';
+  // The wallets that were opened on this browser. Signed out, each opens with its own passkey.
+  const known = useKnownWallets();
+  const { hidden } = usePrefs();
+  // Which way in was pressed, so that the waiting line shows beside it.
+  const [via, setVia] = useState<'list' | 'picker'>('picker');
 
   return (
     <Screen hero>
@@ -98,9 +100,25 @@ export function Welcome({ state, onAbout, onRecover, onTerms, onPrivacy, asking 
       <Card>
         <Heading>Already have a wallet</Heading>
         <Hint>Pick the passkey you created before. It works on this site address only.</Hint>
-        <Button label="Sign in" disabled={busy} busy={state.busy === 'signing-in'} onPress={() => void session.signIn()} />
-        {state.busy === 'signing-in' ? <Progress spinner={false}>Finding your wallet and checking it against the network.</Progress> : null}
+        <Button label="Sign in" disabled={busy} busy={state.busy === 'signing-in' && via === 'picker'} onPress={() => { setVia('picker'); void session.signIn(); }} />
+        {state.busy === 'signing-in' && via === 'picker' ? <Progress spinner={false}>Finding your wallet and checking it against the network.</Progress> : null}
       </Card>
+
+      {/* After the two ways in that everyone has: a list that is there only for a browser that has opened wallets before. */}
+      {known.length > 0 ? (
+        <Card>
+          <Heading>{known.length === 1 ? 'Your wallet on this browser' : 'Your wallets on this browser'}</Heading>
+          <Hint>Press {known.length === 1 ? 'it' : 'one'} and your device asks for that wallet's passkey.</Hint>
+          <WalletList
+            list={known} active={null} busy={busy} hidden={hidden} openWords="Sign in to"
+            // Nothing may run between the press and signIn(): it opens the device prompt.
+            onOpen={(one) => { setVia('list'); void session.signIn({ address: one.address, passkeyId: one.passkeyId }); }}
+            onRemove={(one) => { knownWallets.remove(one.address); }}
+          />
+          {state.busy === 'signing-in' && via === 'list' ? <Progress>Finding your wallet and checking it against the network.</Progress> : null}
+          <Hint>Removing takes a wallet off this list and changes nothing else. It opens again with "Sign in" above.</Hint>
+        </Card>
+      ) : null}
 
       <Card>
         <Heading>Lost the passkey</Heading>

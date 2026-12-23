@@ -14,6 +14,7 @@ export type ErrorKind =
   | 'wallet-lookup'       // the wallet could not be looked up or confirmed right now
   | 'wallet-rejected'     // a wallet was found but it failed a safety check
   | 'passkey-removed'     // the passkey's wallet exists, but the passkey is no longer one of its keys
+  | 'needs-passkey'       // a wallet this browser listed cannot be opened here without its passkey
   | 'own-address'         // the recipient is the wallet that is paying
   | 'not-enough-funds'    // the wallet holds less than the payment needs
   | 'account-not-opened'  // the recipient account does not exist and the amount is too small to open it
@@ -130,6 +131,11 @@ const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: bool
     action: 'The wallet was not opened. The passkey was taken off the wallet in its settings, for example after a recovery. Sign in with a passkey the wallet still lists, or use the recovery code.',
     safeToRetry: false,
   },
+  'needs-passkey': {
+    title: 'This wallet needs its passkey to open here.',
+    action: 'Nothing was changed, and the wallet that was open is still open. Choose "Open a wallet with its passkey" and pick that wallet\'s passkey.',
+    safeToRetry: false,
+  },
   'own-address': {
     title: 'This is your own wallet\'s address.',
     action: 'Nothing was sent. Enter the address of the wallet or account you want to pay.',
@@ -237,6 +243,7 @@ function classify(name: string, code: string, message: string): ErrorKind {
   if (name === 'CodeDoesNotOpen') return 'code-does-not-open';
   if (name === 'NotAWallet') return 'not-a-wallet';
   if (name === 'NotConfirmedYet') return 'not-visible-yet';
+  if (name === 'NeedsPasskey') return 'needs-passkey';
   if (name === 'SimulationFailed') return 'would-fail';
   if (name === 'TransactionFailed') return 'failed-on-network';
   if (name === 'OutcomeUnknown') return 'not-confirmed';

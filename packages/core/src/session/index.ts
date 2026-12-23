@@ -6,7 +6,7 @@ import type { ExplainedError } from '../errors/index.ts';
 import type { AccountPort, Wallet } from '../account/index.ts';
 
 export type SessionStatus = 'starting' | 'signed-out' | 'signed-in';
-export type SessionActivity = 'creating' | 'signing-in' | 'signing-out';
+export type SessionActivity = 'creating' | 'signing-in' | 'signing-out' | 'switching';
 
 export type SessionState = {
   status: SessionStatus;
@@ -27,7 +27,19 @@ export type Session = {
   /** Runs the start check again after it failed. */
   retryStart(): Promise<void>;
   create(label: string): Promise<void>;
-  signIn(): Promise<void>;
+  /** With `only`, the device is asked for that wallet's passkey and for no other. */
+  signIn(only?: Wallet): Promise<void>;
+  /**
+   * The next three work while a wallet is open and put another in its place. If one does not
+   * finish, the wallet that was open stays open and the reason is in `error`.
+   *
+   * Creates a passkey and a new wallet, and opens it.
+   */
+  createAnother(label: string): Promise<void>;
+  /** Opens the wallet of a passkey the person picks on the device. */
+  signInAnother(): Promise<void>;
+  /** Opens a wallet this browser has opened before. No device prompt. */
+  switchTo(wallet: Wallet): Promise<void>;
   /**
    * Takes a wallet that was opened another way: by a recovery, which ends with an open wallet.
    * Only while signed out and with nothing else running. The account provider must already
@@ -78,6 +90,19 @@ export function createSession(account: AccountPort): Session {
     }
   }
 
+  // Another wallet in place of the open one. The account provider changes which wallet is open
+  // only once the other one has opened, so after a failure the earlier wallet is still the open one.
+  async function replace(activity: 'creating' | 'signing-in' | 'switching', work: () => Promise<Wallet>): Promise<void> {
+    if (state.status !== 'signed-in' || state.busy) return;
+    set({ busy: activity, error: null });
+    try {
+      const wallet = checked(await work());
+      set({ wallet, busy: null });
+    } catch (error) {
+      set({ busy: null, error: explainError(error) });
+    }
+  }
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -95,7 +120,19 @@ export function createSession(account: AccountPort): Session {
       return started;
     },
     create: (label) => open('creating', () => account.create(label)),
-    signIn: () => open('signing-in', () => account.signIn()),
+    signIn: (only) => open('signing-in', () => account.signIn(only)),
+    createAnother: (label) => replace('creating', () => account.create(label)),
+    signInAnother: () => replace('signing-in', () => account.signIn()),
+    switchTo(wallet) {
+      if (state.wallet?.address === wallet.address) return Promise.resolve();
+      return replace('switching', async () => {
+        const asked = checked(wallet);
+        const opened = await account.open(asked);
+        // The provider was told which wallet to open. Anything else is not what was pressed.
+        if (opened.address !== asked.address) throw new Error('Another wallet opened than the one that was chosen.');
+        return opened;
+      });
+    },
     adopt(wallet) {
       if (state.status !== 'signed-out' || state.busy) return;
       try {

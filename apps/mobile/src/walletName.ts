@@ -47,3 +47,9 @@ export function useWalletName(wallet: string): string | null {
   const get = useCallback(() => walletNames.get(wallet), [wallet]);
   return useSyncExternalStore(walletNames.subscribe, get, get);
 }
+
+// Shown in the device prompt and in the device's passkey list. The date and time are added for us.
+// With a wallet name the label carries it, so that two wallets can be told apart when signing in.
+// The longest it gets is 24 characters, which is all a label may have: 5 + 12 + 7.
+const PASSKEY_LABEL = 'JAYX testnet wallet';
+export const passkeyLabel = (name: string): string => (name === '' ? PASSKEY_LABEL : `JAYX ${name} (test)`);

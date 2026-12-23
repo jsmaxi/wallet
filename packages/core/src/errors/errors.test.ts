@@ -171,6 +171,13 @@ test('recovery: a code that does not open the wallet, no wallet at the address, 
   assert.match(later.action, /nothing is sent a second time/);
 });
 
+test('a listed wallet that cannot open without its passkey says what to do instead', () => {
+  const needs = explainError(named('NeedsPasskey', 'no stored record'));
+  assert.equal(needs.kind, 'needs-passkey');
+  assert.equal(needs.safeToRetry, false);
+  assert.match(needs.action, /still open/);
+});
+
 test('nothing with the shape of a secret key survives in an explanation', () => {
   // Made at run time: no secret key is written into this file.
   const secret = encodeStrKey('secretSeed', globalThis.crypto.getRandomValues(new Uint8Array(32)));

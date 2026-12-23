@@ -18,6 +18,10 @@ Written 2026-12-22. A short record of where the Stellar ecosystem discusses how 
   - [#2045, signed messages for contract accounts](https://github.com/orgs/stellar/discussions/2045)
   - [#2026, a clear-signing descriptor standard for contract calls](https://github.com/orgs/stellar/discussions/2026): close to this wallet's review screen, to be read before that screen is called new
 - **The wallet list most dapps use:** [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit) has several open proposals for passkey and smart-account modules, the newest [a pull request of 2026-12-21](https://github.com/Creit-Tech/Stellar-Wallets-Kit/pull/132). A module for this wallet would be a pull request there
+  - Read again 2026-12-23, all 131 issues and pull requests: passkey and smart-account support is discussed in issues [#90](https://github.com/Creit-Tech/Stellar-Wallets-Kit/issues/90), [#91](https://github.com/Creit-Tech/Stellar-Wallets-Kit/issues/91), [#93](https://github.com/Creit-Tech/Stellar-Wallets-Kit/issues/93), [#95](https://github.com/Creit-Tech/Stellar-Wallets-Kit/issues/95) and offered as code in pull requests [#94](https://github.com/Creit-Tech/Stellar-Wallets-Kit/pull/94), [#112](https://github.com/Creit-Tech/Stellar-Wallets-Kit/pull/112), [#132](https://github.com/Creit-Tech/Stellar-Wallets-Kit/pull/132). All are open, none is merged
+  - The maintainer's view (replies in #90 and #91, June 2026): passkey support is welcome, as a regular module that a site chooses to include. A contract account does not fit the kit's signing method, which expects a whole transaction with a source account, so such a module mostly signs approvals. A module that sends the transaction through its own relay "breaks the natural flow" and sites may ignore it
+  - The maintainer's reply on #132 (2026-12-21): no smart-wallet pull requests are accepted for now, until the discussion in `stellar-protocol` #1928 shows how a site can treat G and C accounts alike
+  - So a new issue there would repeat what is open. The place that decides is #1928
 
 ## What this project can add
 

@@ -2,19 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSession } from './index.ts';
 import type { AccountPort, Wallet } from '../account/index.ts';
+import { OTHER_WALLET } from '../testing/fixtures.ts';
 
 // Contract address from the SEP-23 specification's examples.
 const ADDRESS = 'CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA';
 const WALLET: Wallet = { address: ADDRESS, passkeyId: 'passkey-1' };
 
-type Calls = { restore: number; create: string[]; signIn: number; signOut: number };
+type Calls = { restore: number; create: string[]; signIn: number; signOut: number; only: (Wallet | undefined)[]; open: Wallet[] };
 
 function fakeAccount(overrides: Partial<AccountPort> = {}): { account: AccountPort; calls: Calls } {
-  const calls: Calls = { restore: 0, create: [], signIn: 0, signOut: 0 };
+  const calls: Calls = { restore: 0, create: [], signIn: 0, signOut: 0, only: [], open: [] };
   const account: AccountPort = {
     restore: async () => { calls.restore++; return overrides.restore ? overrides.restore() : null; },
     create: async (label) => { calls.create.push(label); return overrides.create ? overrides.create(label) : WALLET; },
-    signIn: async () => { calls.signIn++; return overrides.signIn ? overrides.signIn() : WALLET; },
+    signIn: async (only) => { calls.signIn++; calls.only.push(only); return overrides.signIn ? overrides.signIn(only) : WALLET; },
+    open: async (wallet) => { calls.open.push(wallet); return overrides.open ? overrides.open(wallet) : wallet; },
     signOut: async () => { calls.signOut++; if (overrides.signOut) await overrides.signOut(); },
   };
   return { account, calls };
@@ -211,4 +213,94 @@ test('a wallet opened by a recovery is taken as signed in, after the same addres
     assert.equal(session.getState().status, 'signed-in');
     assert.equal(session.getState().error, null);
   });
+});
+
+// A second wallet, with its own passkey.
+const OTHER: Wallet = { address: OTHER_WALLET, passkeyId: 'passkey-2' };
+
+test('a wallet this browser knows takes the place of the open one, without a sign-in', async () => {
+  const { account, calls } = fakeAccount({ restore: async () => WALLET });
+  const session = createSession(account);
+  await session.start();
+  const going = session.switchTo(OTHER);
+  assert.equal(session.getState().busy, 'switching');
+  assert.deepEqual(session.getState().wallet, WALLET);
+  await going;
+  assert.deepEqual(session.getState(), { status: 'signed-in', wallet: OTHER, busy: null, error: null });
+  assert.deepEqual(calls.open, [OTHER]);
+  assert.equal(calls.signIn, 0);
+});
+
+test('switching to the wallet that is open does nothing, and so does switching while signed out', async () => {
+  const { account, calls } = fakeAccount();
+  const session = createSession(account);
+  await session.start();
+  await session.switchTo(OTHER);
+  await session.createAnother('no wallet is open');
+  await session.signInAnother();
+  assert.equal(session.getState().status, 'signed-out');
+  await session.signIn();
+  await session.switchTo(WALLET);
+  assert.deepEqual(calls.open, []);
+  assert.deepEqual(calls.create, []);
+  assert.equal(calls.signIn, 1);
+});
+
+test('a switch that fails leaves the earlier wallet open and says why', async () => {
+  const { account } = fakeAccount({ restore: async () => WALLET, open: async () => { throw new TypeError('Failed to fetch'); } });
+  const session = createSession(account);
+  await session.start();
+  await session.switchTo(OTHER);
+  const state = session.getState();
+  assert.equal(state.status, 'signed-in');
+  assert.deepEqual(state.wallet, WALLET);
+  assert.equal(state.busy, null);
+  assert.equal(state.error?.kind, 'network');
+});
+
+test('a switch never ends in another wallet than the one chosen, or in one with a bad address', async () => {
+  const wrong = fakeAccount({ restore: async () => WALLET, open: async () => WALLET });
+  const session = createSession(wrong.account);
+  await session.start();
+  await session.switchTo(OTHER);
+  assert.deepEqual(session.getState().wallet, WALLET);
+  assert.notEqual(session.getState().error, null);
+  await session.switchTo({ address: 'GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVSGZ', passkeyId: 'passkey-3' });
+  assert.deepEqual(session.getState().wallet, WALLET);
+  assert.deepEqual(wrong.calls.open, [OTHER]);
+});
+
+test('another wallet is created or opened with a passkey while one is open', async () => {
+  const { account, calls } = fakeAccount({ restore: async () => WALLET, create: async () => OTHER });
+  const session = createSession(account);
+  await session.start();
+  const making = session.createAnother('second');
+  assert.equal(session.getState().busy, 'creating');
+  assert.equal(session.getState().status, 'signed-in');
+  await making;
+  assert.deepEqual(session.getState().wallet, OTHER);
+  assert.deepEqual(calls.create, ['second']);
+  await session.signInAnother();
+  assert.deepEqual(session.getState().wallet, WALLET);
+  assert.deepEqual(calls.only, [undefined]);
+});
+
+test('a closed device prompt while adding a wallet keeps the open wallet', async () => {
+  const { account } = fakeAccount({ restore: async () => WALLET, create: async () => { throw cancelled(); }, signIn: async () => { throw cancelled(); } });
+  const session = createSession(account);
+  await session.start();
+  await session.createAnother('second');
+  assert.deepEqual(session.getState().wallet, WALLET);
+  assert.equal(session.getState().error?.kind, 'prompt-cancelled');
+  await session.signInAnother();
+  assert.deepEqual(session.getState().wallet, WALLET);
+  assert.equal(session.getState().status, 'signed-in');
+});
+
+test('signing in can name the one wallet whose passkey is asked for', async () => {
+  const { account, calls } = fakeAccount();
+  const session = createSession(account);
+  await session.start();
+  await session.signIn(OTHER);
+  assert.deepEqual(calls.only, [OTHER]);
 });

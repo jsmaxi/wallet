@@ -46,6 +46,7 @@ const SHAPES = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.5-1.2 1-1.2 1.9M12 17h.01"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.4 3 14.6 0 18M12 3c-3 3.4-3 14.6 0 18"/>',
   // What is not built yet: swap, bridge, perps, stocks, NFTs.
+  wallet: '<path d="M5 8V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1"/><rect x="3" y="8" width="18" height="12" rx="2.5"/><path d="M15.5 14h1"/>',
   swap: '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
   bridge: '<path d="M3 17h18M5 17V8M19 17V8M5 8c3 5 11 5 14 0M9 17v-5.6M15 17v-5.6"/>',
   chart: '<path d="M3 17l5-6 4 3 7-8M15 6h4v4"/>',

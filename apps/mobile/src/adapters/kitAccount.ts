@@ -184,6 +184,11 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   let identity: RuleSigner | null = null;
   // The user ID the device handed back with the last sign-in. Read once, by the sign-in that asked.
   let lastUserHandle: string | null = null;
+  // Set while a sign-in names its wallet: the device is then asked for this one passkey only.
+  let onlyPasskey: string | null = null;
+  // Set while a wallet is opened from what this browser kept of it. That never asks the device:
+  // such a request would not follow a press, and a wallet that needs it is opened with "sign in".
+  let promptless = false;
   // Browsers report "the person closed the prompt" and "the browser refused to open it" with the
   // same error, and in some browsers with the same words. They differ in time: a refusal comes back
   // at once, while closing a prompt takes a person a moment. The error is renamed here so that the
@@ -209,7 +214,13 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
     startAuthentication: (request) => {
       const caught = catcher;
       if (!caught) {
-        return watched(() => startAuthentication(request)).then((answer) => {
+        if (promptless) {
+          return Promise.reject(Object.assign(new Error('This browser does not hold enough of that wallet to open it without its passkey.'), { name: 'NeedsPasskey' }));
+        }
+        const asked: PasskeyRequest = onlyPasskey !== null && !request.optionsJSON.allowCredentials?.length
+          ? { ...request, optionsJSON: { ...request.optionsJSON, allowCredentials: [{ id: onlyPasskey, type: 'public-key' }] } }
+          : request;
+        return watched(() => startAuthentication(asked)).then((answer) => {
           lastUserHandle = answer.response.userHandle ?? null;
           return answer;
         });
@@ -439,13 +450,16 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
       return deploy(created.credentialId, created.contractId, created.relayerPayload);
     },
 
-    async signIn() {
+    async signIn(only) {
       lookUpMissing = true;
       hinted = null;
       lastUserHandle = null;
+      onlyPasskey = only ? only.passkeyId : null;
       try {
         // The passkey prompt opens first. Everything on the network happens after it.
-        const result = await kit.connectWallet({ prompt: true });
+        // `fresh` makes the library ask the device also while another wallet is open here:
+        // without it, it would quietly reopen that one.
+        const result = await kit.connectWallet({ prompt: true, fresh: true });
         if (!result) throw new Error('No wallet was opened.');
         return await opened({ address: result.contractId, passkeyId: result.credentialId }, result.credential);
       } catch (error) {
@@ -456,6 +470,27 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
         lookUpMissing = false;
         hinted = null;
         lastUserHandle = null;
+        onlyPasskey = null;
+      }
+    },
+
+    async open(wallet) {
+      // Without what this browser kept of the passkey there is nothing to check the wallet
+      // against, and the library would turn to its lookup service and then to the device.
+      const record = await saved.get(wallet.passkeyId);
+      if (!record || record.contractId !== wallet.address) {
+        throw Object.assign(new Error('This browser no longer holds what it kept of that wallet\'s passkey.'), { name: 'NeedsPasskey' });
+      }
+      promptless = true;
+      try {
+        // The library reads the wallet from the network and checks it against the record it kept:
+        // the approved code, the transaction that created it, and this passkey among its keys.
+        // Only then does it change which wallet is open, so a failure leaves the earlier one open.
+        const result = await kit.connectWallet({ credentialId: wallet.passkeyId, contractId: wallet.address });
+        if (!result) throw new Error('The wallet could not be opened.');
+        return await opened({ address: result.contractId, passkeyId: result.credentialId }, result.credential);
+      } finally {
+        promptless = false;
       }
     },
 

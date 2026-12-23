@@ -174,6 +174,23 @@ Decided in the design unless said otherwise: no pictures from lists, no price fo
 4. **How many.** A: five known wallets (recommended). B: no cap
 5. **One sum over all wallets.** A: not now (recommended). B: yes, on the first screen
 
+### Progress
+
+- **2026-12-23: built**, after "add support for multiple addresses in wallet ui": add, switch, the active one marked. The recommended choices were taken, with two changes: the list holds ten wallets and lets go of the one opened longest ago, and the way in is the wallet's picture on the first screen plus a line in the panel
+- **Engine**: `wallets` (the list: `createKnownWallets`, `readKnownWallets`), `session` gained `switchTo`, `createAnother`, `signInAnother` and `signIn(only)`, the account interface gained `open(wallet)` and `signIn(only)`, one more explained error (`needs-passkey`). 444 tests, 15 of them new
+- **App**: `knownWallets.ts` (every wallet that opens joins the list), `WalletList.tsx` (the lines, the FROM WALLET row, "Your other wallets"), `screens/Wallets.tsx`, the list on the signed-out screen, the picture as a button on the first screen
+- **Proved in a test browser on the test network, with a simulated passkey**:
+  - The library keeps a passkey's record through sign-out, and opens a stored record again with no device request. Read in its source and seen: a switch took about two seconds and made no request to the device
+  - A new wallet created while another is open leaves the open one untouched until the new one has opened. A closed prompt leaves the open one open
+  - After a switch, the request for a signature named exactly the open wallet's passkey. The payment went through
+  - Signed out, pressing a wallet on the list made a request that named that wallet's passkey only
+  - With the stored record deleted by hand, a switch made no device request and said that the wallet needs its passkey. Opening it with its passkey restored it
+  - A reload opened the wallet that was open last
+- **Found while reading the library**: its sign-in quietly reopens the stored wallet when one is open. The app now asks it for a fresh sign-in each time, so that "open a wallet with its passkey" works while another wallet is open
+- **The owner's question, remove or hide**: one action, **Remove**, which takes the wallet off this browser's list and nothing else. It is undone by opening the wallet with its passkey, and the name and picture come back. A second action for hiding would do the same thing
+- **Not seen**: a real passkey, a phone, a site-request window with several wallets, the list at its full ten. Not type-checked on the machine it was written on
+- **Left out, as planned**: one sum over all wallets, moving funds between wallets in one step, several wallets under one passkey, classic accounts
+
 ## Order
 
 - Neither part is needed for the hackathon's must-haves (`docs/09`, `docs/16`). Both come after the submission step unless chosen otherwise
