@@ -79,12 +79,27 @@ export type WalletRuleFacts = {
   auth: AuthFacts[];
 };
 
+/**
+ * A trade on a pool: `swap(user, sell, amount, min_out)`. The pool takes what it is paid with a
+ * permission the wallet gave it beforehand, so the wallet approves this one call and nothing under it.
+ */
+export type SwapFacts = {
+  kind: 'swap';
+  /** The pool contract that is called. */
+  pool: string;
+  /** The wallet that trades. Null when the first argument is not a contract address. */
+  user: string | null;
+  argCount: number;
+  auth: AuthFacts[];
+};
+
 export type CallFacts =
   | TransferFacts
   | ClaimFacts
   | CreateWalletFacts
   | WalletRuleFacts
   | ApproveFacts
+  | SwapFacts
   | { kind: 'other-call'; contract: string | null; functionName: string }
   | { kind: 'unsupported'; what: string };
 
@@ -110,6 +125,11 @@ export type SponsorPolicy = {
    * and when one of them refuses a payment the caller is told so.
    */
   limitPolicies: string[];
+  /**
+   * Pool contracts whose `swap` is paid for. Paying for a swap means paying for running the
+   * pool's code, so only a pool whose code is known, and cannot change, belongs here.
+   */
+  swapPools: string[];
   /** The most one request may cost, in stroops (1 XLM = 10,000,000 stroops). */
   maxFeeStroops: bigint;
 };
@@ -203,6 +223,14 @@ export function checkCall(facts: CallFacts, policy: SponsorPolicy, seen: TokenSe
     if (!policy.tokens.includes(facts.token)) return no('token-not-covered', 'Permissions on this token are not paid for.');
     return authIsExact(facts.auth, facts.owner);
   }
+  if (facts.kind === 'swap') {
+    if (!policy.swapPools.includes(facts.pool)) return no('not-covered', 'Swaps on this contract are not paid for.');
+    if (facts.argCount !== 4) return no('not-covered', 'This is not a plain swap.');
+    if (facts.user === null) return no('not-covered', 'Only swaps by a smart wallet are paid for.');
+    // What is traded, and for how much, is for the wallet's own review to judge. The approval
+    // must be for this call alone: a swap that carries further approved calls is refused.
+    return authIsExact(facts.auth, facts.user);
+  }
   if (facts.kind === 'wallet-rule') {
     // A wallet changes its own rules by calling itself, and approves exactly that call. The
     // wallet's code decides whether the approval is good enough. That code is checked after this.
@@ -227,7 +255,7 @@ export function needsTokenLook(facts: CallFacts, policy: SponsorPolicy): facts i
 }
 
 /**
- * The wallet a transfer or a permission comes from, a claim goes to, or whose rules change must run approved wallet code.
+ * The wallet a transfer or a permission comes from, a claim goes to, that trades on a pool, or whose rules change must run approved wallet code.
  * `code` is what the network holds for it.
  */
 export function checkWalletCode(code: string | null, policy: SponsorPolicy): Decision {

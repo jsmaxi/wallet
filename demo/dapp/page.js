@@ -1,5 +1,7 @@
-// The demo site's own logic: three requests to a wallet, and a list of what came back.
+// The demo site's own logic: requests to a wallet, and a list of what came back.
+// The swap example has a file of its own, `swap.js`. It asks the wallet through this one.
 import { LARGEST_AMOUNT, callOperation, readAddress, value } from './encode.js';
+import { setUpSwap } from './swap.js';
 import { CODES, createWalletClient } from './wallet-client.js';
 
 // Public values of the Stellar test network.
@@ -81,7 +83,25 @@ function explain(error) {
   return error && error.message ? error.message : 'Something went wrong.';
 }
 
+// --- Which example is on the page. The address says so after the #, so a link can open either. ---
+const VIEWS = ['permissions', 'swap'];
+const view = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : VIEWS[0]);
+function showView() {
+  const now = view();
+  for (const part of document.querySelectorAll('[data-view]')) part.hidden = part.dataset.view !== now;
+  for (const link of document.querySelectorAll('[data-go]')) {
+    if (link.dataset.go === now) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange', () => {
+  showView();
+  window.scrollTo(0, 0);
+  for (const told of watchers) told();
+});
+
 // --- What is on the page: one of two faces of "Connect", and which buttons can be pressed. ---
+const watchers = []; // parts of the page that want to hear when something changed
 function show() {
   $('not-connected').hidden = connected !== null;
   $('is-connected').hidden = connected === null;
@@ -90,6 +110,7 @@ function show() {
   $('connect').textContent = waiting ? 'Waiting for the wallet…' : 'Connect a wallet';
   $('disconnect').disabled = waiting;
   for (const id of ['small', 'everything', 'key']) $(id).disabled = connected === null || waiting;
+  for (const told of watchers) told();
 }
 const WINDOW_IS_OPEN = 'The wallet is open in a window of its own. Answer there, or close that window.';
 
@@ -152,6 +173,7 @@ function disconnect(why) {
 useWallet(walletAddress());
 connected = remembered();
 if (connected === null) forget(CONNECTED);
+showView();
 show();
 
 $('save').addEventListener('click', () => {
@@ -180,7 +202,11 @@ async function readLedger() {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getLatestLedger' }),
     });
     const sequence = (await answer.json()).result?.sequence;
-    if (Number.isInteger(sequence)) latestLedger = sequence;
+    if (Number.isInteger(sequence)) {
+      const first = latestLedger === null;
+      latestLedger = sequence;
+      if (first) for (const told of watchers) told();
+    }
   } catch { /* the next try may work */ }
 }
 void readLedger();
@@ -226,15 +252,17 @@ $('disconnect').addEventListener('click', () => {
   $('connect').focus();
 });
 
-// --- 2. Ask for something. ---
-async function send(what, operation) {
+// --- 2. Ask for something. Answers how it went: 'success', 'pending', 'failed' or 'refused'. ---
+async function send(what, operation, noteId = 'ask-note') {
   waiting = true;
-  tell('ask-note', WINDOW_IS_OPEN);
+  tell(noteId, WINDOW_IS_OPEN);
   show();
   let said = '';
+  let went = 'refused';
   try {
     const { requestId } = await client.submitOperations([operation], { networkPassphrase: 'Test SDF Network ; September 2015', address: connected });
     const outcome = await client.getOperationsStatus(requestId);
+    went = outcome.status === 'success' || outcome.status === 'pending' ? outcome.status : 'failed';
     if (outcome.status === 'success') {
       said = `${what}: the wallet approved it and it is on the network.`;
       note(said, { good: true, link: { href: `${EXPLORER}/tx/${outcome.txHash}`, text: 'View the transaction' } });
@@ -254,9 +282,10 @@ async function send(what, operation) {
     if (error && error.code === CODES.refused) said += ' If you use another wallet now, disconnect and connect again.';
   } finally {
     waiting = false;
-    tell('ask-note', said);
+    tell(noteId, said);
     show();
   }
+  return went;
 }
 
 function permission(amount) {
@@ -265,11 +294,11 @@ function permission(amount) {
     value.address(connected), value.address(NOBODY), value.i128(amount), value.u32(latestLedger + LEDGERS_PER_DAY),
   ]);
 }
-const ready = () => {
+const ready = (noteId = 'ask-note') => {
   if (waiting) return false;
   if (connected !== null && client && latestLedger !== null) return true;
   if (!client) { askForWallet(); return false; }
-  tell('ask-note', latestLedger === null ? 'Still reading the test network. Try again in a moment.' : 'Connect a wallet first.');
+  tell(noteId, latestLedger === null ? 'Still reading the test network. Try again in a moment.' : 'Connect a wallet first.');
   return false;
 };
 
@@ -280,4 +309,15 @@ $('key').addEventListener('click', () => {
   // add_signer(rule 0, key): one more key on the rule that opens the wallet. The key is 32 sevens.
   const key = value.list([value.symbol('External'), value.address(KEY_CHECKER), value.bytes(new Uint8Array(32).fill(7))]);
   void send('A new key for the wallet', callOperation(connected, 'add_signer', [value.u32(0), key]));
+});
+
+// --- The swap example. It reads the network itself and asks the wallet through `send`. ---
+setUpSwap({
+  rpc: RPC,
+  testToken: TEST_TOKEN,
+  now: () => ({ connected, waiting, latestLedger, onSwap: view() === 'swap' }),
+  ready: () => ready('swap-note'),
+  ask: (what, operation) => send(what, operation, 'swap-note'),
+  watch: (told) => { watchers.push(told); },
+  tell,
 });

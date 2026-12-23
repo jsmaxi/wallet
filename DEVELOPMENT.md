@@ -100,6 +100,7 @@ Run the same commands before you push.
 - [apps/mobile/](apps/mobile/): the app. Network access lives in `src/adapters/`, screens in `src/screens/`.
 - [services/api/](services/api/): the fee sponsor, a small service that pays the network fees for requests that pass its rules. Its README lists the rules and the settings.
 - [contracts/test-token/](contracts/test-token/): the test token contract, in Rust. It is built and deployed in a cloud environment only. Its README has the steps. It is not part of the pnpm workspace.
+- [contracts/test-pool/](contracts/test-pool/): the test pool contract for the demo site's swap example, in Rust. The same rules apply: cloud environment only, steps in its README, not part of the pnpm workspace.
 - [demo/dapp/](demo/dapp/): a small demo site that asks the wallet for things, the way any site would. Static files and a server made of Node's built-in modules, with no dependencies. Run it with `node demo/dapp/serve.mjs`. It is not part of the pnpm workspace.
 - [docs/](docs/): planning notes. [docs/12-core-plan.md](docs/12-core-plan.md) describes the current step and its progress.
 - [spikes/](spikes/): the feasibility tests that came first. They are not part of the app.

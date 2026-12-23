@@ -276,7 +276,7 @@ export function outsideCallsOf(address: string): OutsideCalls {
     limitPolicy: TESTNET.spendingLimitPolicy,
     tokens: listedTokens(address),
     // The sponsor pays for a short list of calls. Knowing that here saves a device prompt for a call it would refuse.
-    paidFor: feePayer.kind === 'sponsor' ? sponsorPaysFor : undefined,
+    paidFor: feePayer.kind === 'sponsor' ? (summary) => sponsorPaysFor(summary, TESTNET.swapPools.map((pool) => pool.contract)) : undefined,
   });
 }
 

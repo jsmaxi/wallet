@@ -144,6 +144,27 @@ test('the sponsor\'s list as the app knows it: payments and permissions on liste
   assert.equal(sponsorPaysFor(summary(SMALL, { auth: [] })), false);
 });
 
+test('the sponsor\'s list as the app knows it: a trade on a known pool, approved for that call alone', () => {
+  const summary = (call: Invocation, record: Partial<SimulationRecord> = {}) => decodeCall({ ...recordedCall(call), ...record }, { wallet: WALLET, tokens: TESTNET.tokens });
+  const swap: Invocation = {
+    contract: SOME_CONTRACT, fn: 'swap', sub: [],
+    args: [{ type: 'address', value: WALLET }, { type: 'address', value: XLM.contract }, { type: 'int', value: 100_000_000n }, { type: 'int', value: 990_000_000n }],
+  };
+  const pools = [SOME_CONTRACT];
+  assert.equal(sponsorPaysFor(summary(swap), pools), true);
+  // The same call on a contract that is not a known pool, or with no pool known at all.
+  assert.equal(sponsorPaysFor(summary(swap), [XLM.contract]), false);
+  assert.equal(sponsorPaysFor(summary(swap)), false);
+  // Another function of the pool, or another shape.
+  assert.equal(sponsorPaysFor(summary({ ...swap, fn: 'drain' }), pools), false);
+  assert.equal(sponsorPaysFor(summary({ ...swap, args: swap.args.slice(0, 3) }), pools), false);
+  assert.equal(sponsorPaysFor(summary({ ...swap, args: [{ type: 'int', value: 1n }, ...swap.args.slice(1)] }), pools), false);
+  // An approval that also covers a transfer is not the swap alone.
+  const transfer = transferCall(WALLET, SOME_CONTRACT, 100_000_000n);
+  assert.equal(sponsorPaysFor(summary(swap, { auth: [{ signer: WALLET, root: { ...swap, sub: [transfer] } }] }), pools), false);
+  assert.equal(sponsorPaysFor(summary(swap, { auth: [{ signer: WALLET, root: swap }, { signer: ACCOUNT, root: swap }] }), pools), false);
+});
+
 test('a permission on a token that has a spending limit says that the limit does not count it', async () => {
   const { flow, log } = setup(SMALL, { rules: [WAY_IN, LIMIT] });
   await flow.prepare({ data: 'DATA' });

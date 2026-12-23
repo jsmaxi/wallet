@@ -47,7 +47,7 @@ A small page that asks the wallet for things, the way any site would. It needs N
 node demo/dapp/serve.mjs
 ```
 
-Open `http://localhost:4180` and press **Connect a wallet**. The wallet opens in a window of its own, explains each request and lets you approve or refuse it. If the wallet runs at another address, open `http://localhost:4180/?wallet=WALLET_ADDRESS` instead.
+Open `http://localhost:4180` and press **Connect a wallet**. The wallet opens in a window of its own, explains each request and lets you approve or refuse it. The bar at the lower edge of the page switches between its two examples, permissions and a swap. If the wallet runs at another address, open `http://localhost:4180/?wallet=WALLET_ADDRESS` instead.
 
 ### Tests
 
@@ -84,6 +84,7 @@ Planning notes live in [`docs/`](docs/). Start with the [product brief](docs/01-
 - [`apps/mobile/`](apps/mobile/): the app.
 - [`services/api/`](services/api/): the fee sponsor, which pays the network fees of the wallet's transactions.
 - [`contracts/test-token/`](contracts/test-token/): the project's own test token.
+- [`contracts/test-pool/`](contracts/test-pool/): a small pool that trades XLM for the test token, for the demo site's swap example. Not deployed yet.
 - [`demo/dapp/`](demo/dapp/): the demo site that asks the wallet.
 - [`spikes/`](spikes/): the three feasibility tests that came first.
 

@@ -94,15 +94,21 @@ const named = (name: string, message: string): Error => Object.assign(new Error(
 
 /**
  * What the fee sponsor pays for among calls from outside, as the app knows it: a payment or a
- * permission to spend on one of the wallet's own tokens, or a payment of a classic asset the person
- * added, approved once by the wallet for exactly that call.
+ * permission to spend on one of the wallet's own tokens, a payment of a classic asset the person
+ * added, or a trade (`swap`) on one of `pools`. Each approved once by the wallet, for exactly that call.
  * A copy of the sponsor's own rules, kept so that a call it would refuse is stopped before the
  * device prompt. The sponsor decides for itself in any case.
  */
-export function sponsorPaysFor(summary: CallSummary): boolean {
+export function sponsorPaysFor(summary: CallSummary, pools: readonly string[] = []): boolean {
+  const exact = summary.approvesTheCall && summary.furtherCalls.length === 0 && summary.otherSigners.length === 0;
+  const call = summary.call;
+  if (summary.kind === 'other' && call && call.fn === 'swap' && pools.includes(call.contract)) {
+    // swap(user, sell, amount, min_out)
+    return call.args.length === 4 && call.args[0]?.type === 'address' && exact;
+  }
   const token = summary.kind === 'transfer' ? summary.transfer?.token : summary.kind === 'approve' ? summary.approve?.token : null;
   if (token == null || !sponsorPaysToken(token, summary.kind === 'approve' ? 'approve' : 'transfer')) return false;
-  return summary.approvesTheCall && summary.furtherCalls.length === 0 && summary.otherSigners.length === 0;
+  return exact;
 }
 
 export function createOutsideCalls(options: OutsideCallsOptions): OutsideCalls {

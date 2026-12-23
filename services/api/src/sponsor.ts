@@ -189,6 +189,9 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
     if (call.facts.kind === 'wallet-rule') {
       refuse(checkWalletCode(await codeOf(call.facts.wallet), config.policy));
     }
+    if (call.facts.kind === 'swap' && call.facts.user !== null) {
+      refuse(checkWalletCode(await codeOf(call.facts.user), config.policy));
+    }
     const hash = await inLine(() => submit(call));
     // Accepted by the network, not yet final. The caller follows the transaction by its hash.
     return answer(202, { hash }, origin);
@@ -206,7 +209,8 @@ export function createSponsor(config: SponsorConfig): (request: Request) => Prom
           service: 'sponsor',
           network: config.network,
           payer: payer.publicKey(),
-          pays: ['create-wallet', 'transfer', 'claim', 'wallet-rule', 'approve'],
+          // A swap is paid for only once a pool is listed.
+          pays: ['create-wallet', 'transfer', 'claim', 'wallet-rule', 'approve', ...(config.policy.swapPools.length > 0 ? ['swap'] : [])],
           maxFeeStroops: config.policy.maxFeeStroops.toString(),
           // Whether a transfer of a classic asset that is not on the list is paid for.
           classicAssets: config.policy.classicAssets,

@@ -27,6 +27,11 @@ const TESTNET = {
   eurcToken: 'CCUUDM434BMZMYWYDITHFXHDMIVTGGD6T2I5UKNX5BSLXLW7HVR4MCGZ',
   /** Policy contract that holds a wallet's spending limits. */
   spendingLimitPolicy: 'CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5',
+  /**
+   * This project's own test pool (contracts/test-pool), which trades XLM for the test token.
+   * Null until it is deployed: no swap is paid for before then.
+   */
+  swapPool: null as string | null,
 };
 
 /**
@@ -80,6 +85,7 @@ export function configFromSettings(
       classicAssets: settings.CLASSIC_ASSETS?.trim().toLowerCase() !== 'off',
       claimTokens: [TESTNET.testToken],
       limitPolicies: [TESTNET.spendingLimitPolicy],
+      swapPools: TESTNET.swapPool === null ? [] : [TESTNET.swapPool],
       maxFeeStroops: stroopsSetting(settings.MAX_FEE_STROOPS, DEFAULT_MAX_FEE_STROOPS, 'MAX_FEE_STROOPS'),
     },
     limiter: parts.limiter ?? createWindowLimiter({

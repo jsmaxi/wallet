@@ -740,6 +740,28 @@ What counts as tiny:
 - Hiding only shortens a list. The worth in all still counts every token, and nothing in the wallet decides anything by it
 - Both switches are kept in this browser with the other display settings, and both start off
 
+### A swap on the demo site
+
+The demo site has a second example: a trade of XLM for JTEST through this project's test pool. Checks 288 to 291 work today. Checks 292 to 297 need the pool on the test network and its address in the three places that `contracts/test-pool/README.md` names.
+
+288. **Tests.** `pnpm install`, then `pnpm test` reports 478 tests and `pnpm typecheck` is clean
+289. **The bar.** Open the demo site. A bar stays at the lower edge of the page with **Permissions** and **Swap**, also while the page scrolls. Press **Swap**: the heading reads "A site that swaps" and the address ends in `#swap`. Reload: still the swap. The browser's Back button returns to Permissions
+290. **Connected once.** Connect on either example. The other one shows the same wallet. On Swap, a line under each amount says what the wallet holds of XLM and of JTEST, the same figures as on the wallet's first screen
+291. **No pool yet.** Until the pool is deployed the button reads "The pool is not on the test network yet" and cannot be pressed. No price is shown
+292. **A price.** Type `10`. Under "You receive, about" stands a figure, and below it the rate, the price impact, the pool's fee, the least you would get and what the pool holds. Type more XLM than the wallet holds: the button reads "Not enough XLM". Type `0.0000001`: too small to trade
+293. **First answer.** The button reads **1. Allow the pool to take 10 XLM**. Press it. The wallet's window shows a permission to spend: who may take it is the pool's address, up to 10 XLM, until about an hour from now, with a caution. Tick the box and confirm with the passkey. With the sponsor in use the fee line says it is free for you
+294. **Second answer.** Back on the site the button reads **2. Swap 10 XLM**. Press it. The wallet shows a contract call with the general caution that it cannot explain everything this contract does, and no stop about the sponsor. Confirm. On the site the XLM figure is 10 lower and the JTEST figure is higher by about the amount that was shown, never by less than the least shown. "What happened" has a line with a link to the transaction for each answer
+295. **The price moves.** Ask for the same amount again. The rate is a little worse than before, because the pool now holds more XLM and less JTEST
+296. **The other way.** Press the button with the two arrows between the amounts. Now JTEST is given and XLM received. The first answer is a permission on JTEST
+297. **No.** Press **Refuse** in the wallet on either answer. Under the site's button a line says that the wallet said no. Nothing changed, and the button offers the same step again
+
+Good to know about the swap:
+
+- The pool is a test contract of this project. It has no owner and nothing can be withdrawn from it. What it holds was sent to it, and anyone can send it more
+- The pool takes the amount with the permission from the first answer. That is why the swap needs two answers, and why the wallet's approval of the swap covers that one call and nothing under it
+- The fee sponsor pays for a swap on this one pool only. A `swap` on any other contract is refused
+- Seen so far, with a stand-in for the pool's answers: the bar, both views, the wallet's balances, the price figures and the first answer through the wallet, which was confirmed on the test network. Not seen: a swap itself, and the pool contract has not been compiled or deployed yet
+
 Good to know about the hub:
 
 - The list is names and links, in no particular order. Each address was opened once on 2026-12-23 to see that an app answers there. Nothing else about the projects was checked

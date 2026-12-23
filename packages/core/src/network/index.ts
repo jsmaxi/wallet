@@ -80,6 +80,20 @@ export type PostQuantumConfig = {
   source: string;
 };
 
+/**
+ * A pool the wallet knows of: a contract that trades one listed token for another.
+ * Knowing a pool says nothing about its price. It only means its code is known and that the
+ * fee sponsor pays for a trade on it.
+ */
+export type SwapPool = {
+  contract: string;
+  name: string;
+  /** The two tokens it trades, as token contracts. */
+  tokens: [string, string];
+  /** Whose contract this is, for the About screen. */
+  source: string;
+};
+
 export type NetworkConfig = {
   id: 'testnet';
   label: string;
@@ -105,6 +119,8 @@ export type NetworkConfig = {
   tokens: TokenInfo[];
   /** Lists a person can add tokens from, the first one first. A list is someone's claim, never a recommendation. */
   tokenLists: TokenListSource[];
+  /** Pools whose `swap` the fee sponsor pays for. Empty: no trade is paid for. */
+  swapPools: SwapPool[];
 };
 
 // Values published in the smart-account kit's demo configuration for the Stellar testnet.
@@ -192,6 +208,8 @@ export const TESTNET: NetworkConfig = {
   tokenLists: [
     { url: 'https://api.stellar.expert/explorer/testnet/asset-list/top50', provider: 'StellarExpert' },
   ],
+  // This project's own test pool (contracts/test-pool) goes here once it is deployed.
+  swapPools: [],
 };
 
 export type ExplorerTarget = 'tx' | 'account' | 'contract';

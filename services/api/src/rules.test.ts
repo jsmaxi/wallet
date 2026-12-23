@@ -4,7 +4,7 @@ import {
   MAX_APPROVALS, MAX_APPROVAL_CHARS, MAX_CALL_CHARS,
   checkCall, checkFee, checkRequestSize, checkWalletCode, createWindowLimiter, listSetting, needsTokenLook, stroopsSetting,
 } from './rules.ts';
-import type { ApproveFacts, AuthFacts, CallFacts, ClaimFacts, CreateWalletFacts, SponsorPolicy, TransferFacts, WalletRuleFacts } from './rules.ts';
+import type { ApproveFacts, AuthFacts, CallFacts, ClaimFacts, CreateWalletFacts, SponsorPolicy, SwapFacts, TransferFacts, WalletRuleFacts } from './rules.ts';
 
 // Made-up values in the right shapes. None of them exists on any network.
 const WALLET = 'C' + 'A'.repeat(55);
@@ -17,6 +17,8 @@ const DEPLOYER = 'G' + 'D'.repeat(55);
 const CODE = 'ab'.repeat(32);
 const LIMIT_POLICY = 'C' + 'L'.repeat(55);
 const OTHER_POLICY = 'C' + 'M'.repeat(55);
+const POOL = 'C' + 'P'.repeat(55);
+const OTHER_POOL = 'C' + 'Q'.repeat(55);
 
 const policy: SponsorPolicy = {
   accountCodes: [CODE],
@@ -26,6 +28,7 @@ const policy: SponsorPolicy = {
   classicAssets: true,
   claimTokens: [TEST_TOKEN],
   limitPolicies: [LIMIT_POLICY],
+  swapPools: [POOL],
   maxFeeStroops: 5_000_000n,
 };
 
@@ -50,6 +53,9 @@ const removeRule = (changes: Partial<WalletRuleFacts> = {}): CallFacts => ({
 });
 const approve = (changes: Partial<ApproveFacts> = {}): CallFacts => ({
   kind: 'approve', token: TOKEN, owner: WALLET, argCount: 4, auth: [auth()], ...changes,
+});
+const swap = (changes: Partial<SwapFacts> = {}): CallFacts => ({
+  kind: 'swap', pool: POOL, user: WALLET, argCount: 4, auth: [auth()], ...changes,
 });
 const refusal = (facts: CallFacts): string => {
   const decision = checkCall(facts, policy);
@@ -189,6 +195,26 @@ test('permissions on other tokens, from non-wallets, in another shape or without
   assert.equal(refusal(approve({ auth: [auth(), auth()] })), 'authorization-not-accepted');
 });
 
+test('a swap on a listed pool, by a wallet and approved by it alone, is paid for', () => {
+  assert.deepEqual(checkCall(swap(), policy), { ok: true });
+});
+
+test('a swap is refused on another contract, in another shape, or with an approval that covers more', () => {
+  // A function named "swap" on a contract that is not a listed pool could run anything.
+  assert.equal(refusal(swap({ pool: OTHER_POOL })), 'not-covered');
+  assert.equal(refusal(swap({ pool: TOKEN })), 'not-covered');
+  assert.equal(refusal(swap({ argCount: 3 })), 'not-covered');
+  assert.equal(refusal(swap({ argCount: 5 })), 'not-covered');
+  assert.equal(refusal(swap({ user: null })), 'not-covered');
+  assert.equal(refusal(swap({ auth: [] })), 'authorization-not-accepted');
+  assert.equal(refusal(swap({ auth: [auth(), auth()] })), 'authorization-not-accepted');
+  assert.equal(refusal(swap({ auth: [auth({ address: OTHER_WALLET })] })), 'authorization-not-accepted');
+  assert.equal(refusal(swap({ auth: [auth({ coversExactlyTheCall: false })] })), 'authorization-not-accepted');
+  // The pool takes its payment in its own name. An approval that also covers a transfer is not that.
+  assert.equal(refusal(swap({ auth: [auth({ subInvocations: 1 })] })), 'authorization-not-accepted');
+  assert.equal(refusal(swap({ auth: [auth({ credentials: 'source-account', address: null })] })), 'authorization-not-accepted');
+});
+
 test('any other call or request kind is refused', () => {
   assert.equal(refusal({ kind: 'other-call', contract: TOKEN, functionName: 'burn' }), 'not-covered');
   assert.equal(refusal({ kind: 'other-call', contract: WALLET, functionName: 'add_signer' }), 'not-covered');
@@ -220,7 +246,8 @@ test('creating anything else is refused', () => {
 });
 
 test('with nothing approved, nothing is paid for', () => {
-  const empty: SponsorPolicy = { accountCodes: [], deployer: '', verifier: '', tokens: [], classicAssets: false, claimTokens: [], limitPolicies: [], maxFeeStroops: 0n };
+  const empty: SponsorPolicy = { accountCodes: [], deployer: '', verifier: '', tokens: [], classicAssets: false, claimTokens: [], limitPolicies: [], swapPools: [], maxFeeStroops: 0n };
+  assert.equal(checkCall(swap(), empty).ok, false);
   assert.equal(checkCall(transfer(), empty).ok, false);
   assert.equal(checkCall(claim(), empty).ok, false);
   assert.equal(checkCall(create(), empty).ok, false);

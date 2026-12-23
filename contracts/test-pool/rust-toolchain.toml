@@ -1,0 +1,6 @@
+# The Rust version this contract is built with. rustup installs it on first use.
+# Change it deliberately, together with a fresh run of the tests.
+[toolchain]
+channel = "1.100.1"
+targets = ["wasm32v1-none"]
+profile = "minimal"

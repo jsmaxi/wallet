@@ -79,13 +79,13 @@ function authFacts(entry: LooseAuth, isTheCall: (authorized: LooseAuthorized) =>
   };
 }
 
-/** A call to a contract: a token transfer, a claim of test tokens, or something else. */
+/** A call to a contract: a token transfer, a claim of test tokens, a permission, a swap, a wallet rule, or something else. */
 function invokeFacts(invoke: LooseInvoke, auth: LooseAuth[]): CallFacts {
   const contract = plainAddress(invoke.contractAddress, 'contract');
   const functionName = invoke.functionName?.toString() ?? '';
   const args = invoke.args ?? [];
   const changesRules = functionName === 'add_context_rule' || functionName === 'remove_context_rule';
-  if (contract === null || (functionName !== 'transfer' && functionName !== 'claim' && functionName !== 'approve' && !changesRules)) {
+  if (contract === null || (functionName !== 'transfer' && functionName !== 'claim' && functionName !== 'approve' && functionName !== 'swap' && !changesRules)) {
     return { kind: 'other-call', contract, functionName };
   }
   const first = args[0];
@@ -106,6 +106,10 @@ function invokeFacts(invoke: LooseInvoke, auth: LooseAuth[]): CallFacts {
       policies = read !== null && read.every((address): address is string => address !== null) ? read : null;
     }
     return { kind: 'wallet-rule', wallet: contract, functionName, argCount: args.length, policies, auth: authList };
+  }
+  if (functionName === 'swap') {
+    // swap(user, sell, amount, min_out) on a pool. Whether the pool is one the sponsor pays for is for the rules.
+    return { kind: 'swap', pool: contract, user: firstAddress, argCount: args.length, auth: authList };
   }
   if (functionName === 'approve') {
     return { kind: 'approve', token: contract, owner: firstAddress, argCount: args.length, auth: authList };

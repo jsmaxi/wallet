@@ -1,6 +1,8 @@
 // Builds the data of one contract call by hand, the way a site hands it to a wallet: one
 // "operation" in the network's binary format (XDR), as base64. No library is loaded for it.
 // Only what this demo needs is here: addresses, whole numbers, a symbol, bytes and a list.
+// The same call can be wrapped for a preview, which is how the page asks the network a
+// question, and the number in the network's answer can be read back.
 
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 // The first byte of an address says what it is.
@@ -83,21 +85,59 @@ export const value = {
   address: (text) => join(u32(18), address(text)),
 };
 
-/**
- * One operation that calls `fn` of `contract` with `args`: no sender of its own and no approvals
- * attached. The wallet adds those. Returns base64.
- */
-export function callOperation(contract, fn, args) {
-  const bytes = join(
+const base64 = (bytes) => {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+};
+
+function operation(contract, fn, args) {
+  return join(
     u32(0), // no sender of its own
     u32(24), // the kind of operation: call a contract
     u32(0), // the kind of call: a function of an existing contract
     address(contract), text(fn), u32(args.length), ...args,
     u32(0), // no approvals attached
   );
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
+}
+
+/**
+ * One operation that calls `fn` of `contract` with `args`: no sender of its own and no approvals
+ * attached. The wallet adds those. Returns base64.
+ */
+export function callOperation(contract, fn, args) {
+  return base64(operation(contract, fn, args));
+}
+
+/**
+ * The same call wrapped as a whole transaction that nobody signed, for a preview only. The
+ * network runs a preview without changing anything and answers what the call would return.
+ * It is named as sent by the account whose key is all zeros, which nobody holds. Returns base64.
+ */
+export function previewEnvelope(contract, fn, args) {
+  return base64(join(
+    u32(2), // a transaction of the current kind
+    u32(0), new Uint8Array(32), // sent by: the all-zero account
+    u32(100), // the fee offered. A preview charges nothing
+    u64(0n), // the sender's sequence number. A preview does not check it
+    u32(0), // no time limits
+    u32(0), // no memo
+    u32(1), operation(contract, fn, args), // one operation
+    u32(0), // nothing further
+    u32(0), // no signatures
+  ));
+}
+
+/**
+ * The whole number in a preview's answer (base64), as token contracts count amounts.
+ * Throws when the answer is anything else.
+ */
+export function readNumber(answer) {
+  const bytes = Uint8Array.from(atob(answer), (letter) => letter.charCodeAt(0));
+  const view = new DataView(bytes.buffer);
+  // The kind of value, then the number in two halves.
+  if (bytes.length !== 20 || view.getUint32(0) !== 10) throw new Error('Not a number of the expected kind.');
+  return (view.getBigInt64(4) << 64n) | view.getBigUint64(12);
 }
 
 /** The largest amount a token contract can count. */

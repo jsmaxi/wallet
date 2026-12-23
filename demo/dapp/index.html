@@ -2,9 +2,9 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
-  <!-- This page loads its own files and asks the test network one question. Nothing else. -->
+  <!-- This page loads its own files and asks the test network questions. Nothing else. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://soroban-testnet.stellar.org; base-uri 'none'; form-action 'none'">
   <title>JAYX dapp demo</title>
   <link rel="stylesheet" href="page.css">
@@ -23,11 +23,21 @@
       </button>
     </header>
 
-    <h1>A site that asks a wallet</h1>
-    <p>
-      This page stands in for any site that wants something from your wallet. It runs on the Stellar test network.
-      Nothing here has value. The account it names as its own is an address that nobody holds, so a permission given to it can never be used.
-    </p>
+    <div data-view="permissions">
+      <h1>A site that asks a wallet</h1>
+      <p>
+        This page stands in for any site that wants something from your wallet. It runs on the Stellar test network.
+        Nothing here has value. The account it names as its own is an address that nobody holds, so a permission given to it can never be used.
+      </p>
+    </div>
+
+    <div data-view="swap" hidden>
+      <h1>A site that swaps</h1>
+      <p>
+        This page stands in for an exchange. It trades XLM for the test token JTEST through a small pool on the Stellar test network.
+        JTEST has no value and anyone can make more of it, so the price here means nothing.
+      </p>
+    </div>
 
     <section>
       <h2>1. Connect</h2>
@@ -48,7 +58,7 @@
       <p id="where" class="hint" aria-live="polite"></p>
     </section>
 
-    <section>
+    <section data-view="permissions">
       <h2>2. Ask for something</h2>
       <p>Each button sends the wallet one contract call. The wallet shows what the call would do, in its own words, and you decide there.</p>
       <button id="small" type="button" disabled>Ask for 1 JTEST, for a day</button>
@@ -56,6 +66,41 @@
       <button id="key" type="button" disabled>Ask to add a key to the wallet</button>
       <p id="ask-note" class="notice" role="status" hidden></p>
       <p class="hint">A well-made wallet lets the first one through after a warning, and stops the other two.</p>
+    </section>
+
+    <section data-view="swap" hidden>
+      <h2>2. Swap</h2>
+
+      <label for="give">You give</label>
+      <div class="amount">
+        <input id="give" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0" value="10" maxlength="20">
+        <span id="give-token" class="token">XLM</span>
+      </div>
+      <p id="give-held" class="hint"></p>
+
+      <button id="flip" type="button" class="icon turn" aria-label="Trade the other way" title="Trade the other way">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-4-4M7 20l4-4M17 20V4M17 4l-4 4M17 4l4 4"/></svg>
+      </button>
+
+      <p class="label">YOU RECEIVE, ABOUT</p>
+      <div class="amount">
+        <output id="get" for="give">0</output>
+        <span id="get-token" class="token">JTEST</span>
+      </div>
+      <p id="get-held" class="hint"></p>
+
+      <dl id="terms" class="terms" hidden>
+        <dt>Rate</dt><dd id="rate"></dd>
+        <dt>Price impact</dt><dd id="impact"></dd>
+        <dt>The pool's fee</dt><dd id="fee"></dd>
+        <dt>You get at least</dt><dd id="least"></dd>
+        <dt>The pool holds</dt><dd id="holds"></dd>
+      </dl>
+
+      <button id="swap" type="button" class="main" disabled>Connect a wallet first</button>
+      <p id="swap-note" class="notice" role="status" hidden></p>
+      <p class="hint">A trade takes two answers in the wallet. First a permission for the pool to take exactly the amount you give. Then the swap itself, which fails rather than pay you less than the least amount shown.</p>
+      <p id="pool" class="hint"></p>
     </section>
 
     <section>
@@ -75,6 +120,18 @@
 
     <p class="hint">Test network only. Not audited. A demo, not a product. Not associated with the Stellar Development Foundation.</p>
   </main>
+
+  <!-- The examples on this page. The bar stays at the lower edge. -->
+  <nav class="bar" aria-label="Examples">
+    <a href="#permissions" data-go="permissions">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></svg>
+      <span>Permissions</span>
+    </a>
+    <a href="#swap" data-go="swap">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15M19 8l-4-4M19 8l-4 4M20 16H5M5 16l4-4M5 16l4 4"/></svg>
+      <span>Swap</span>
+    </a>
+  </nav>
   <script type="module" src="page.js"></script>
 </body>
 </html>

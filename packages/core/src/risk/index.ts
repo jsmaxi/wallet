@@ -282,7 +282,7 @@ export function assessCall(input: CallRiskInput): Risk[] {
 
   if (input.paidFor === false) {
     add('not-paid-for', 'block', 'The fee sponsor does not pay for this kind of call.',
-      'A smart wallet cannot pay network fees itself. The sponsor pays for payments and for permissions to spend on the listed tokens, and for nothing else. You can read this call here, but it cannot be sent from this app.');
+      'A smart wallet cannot pay network fees itself. The sponsor pays for payments, for permissions to spend on the listed tokens and for trades on a pool the wallet knows. It pays for nothing else. You can read this call here, but it cannot be sent from this app.');
   }
 
   if (summary.furtherCalls.length > 0) {
