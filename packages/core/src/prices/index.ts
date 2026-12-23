@@ -1,6 +1,7 @@
-// What the balances are worth, counted in one token (the quote). Prices are read from a public
-// price feed and are only ever shown: nothing in the wallet decides anything by them. Without a
-// price there is simply no worth to show, and everything else works as before.
+// What the balances are worth, counted in the money the price feed counts in (US dollars), or in
+// another currency whose price in that money a second feed gives. Prices are read from public price
+// feeds and are only ever shown: nothing in the wallet decides anything by them. Without a price
+// there is simply no worth to show, and everything else works as before.
 import type { TokenInfo } from '../network/index.ts';
 
 /** One answer of the price feed: the price of one whole token, in the feed's own unit and precision. */
@@ -15,13 +16,25 @@ export type PricePort = {
   last(ticker: string): Promise<PriceReading | null>;
 };
 
-/** How many quote tokens one whole token is worth: `num / den`, kept exact. */
+/** How much of the feed's money one whole token (or one of another currency) is worth: `num / den`, kept exact. */
 export type Rate = { num: bigint; den: bigint };
 
+/** Another currency worth can be counted in, such as the euro: where its price in the feed's money is read. */
+export type CurrencySource = {
+  /** Its code, such as "EUR". */
+  code: string;
+  /** Decimals of the prices this source gives. */
+  decimals: number;
+  /** The latest price of one of it. Null when there is none. */
+  last(): Promise<PriceReading | null>;
+};
+
 export type PricesState = {
-  /** Rates by token contract. A token without an entry has no price right now. */
+  /** Rates by token contract, in the feed's own money. A token without an entry has no price right now. */
   rates: { [contract: string]: Rate };
-  /** When the feed recorded the oldest price in use (milliseconds). Null while there are no rates. */
+  /** What one of each other currency costs in the feed's money, by code. No entry: no price for it right now. */
+  currencies: { [code: string]: Rate };
+  /** When the feed recorded the oldest token price in use (milliseconds). Null while there are no rates. */
   pricedAt: number | null;
   reading: boolean;
 };
@@ -40,8 +53,10 @@ export type Prices = {
 export type PricesOptions = {
   port: PricePort;
   tokens: TokenInfo[];
-  /** The feed's name for the token that worth is counted in. */
-  quote: string;
+  /** Decimals of the feed's prices. */
+  decimals: number;
+  /** Other currencies to read a price for. */
+  currencies?: CurrencySource[];
   now?: () => number;
   /** A read newer than this is not repeated. The feed itself moves every few minutes. */
   freshForMs?: number;
@@ -49,22 +64,32 @@ export type PricesOptions = {
   retryAfterMs?: number;
   /** A price the feed recorded longer ago than this is not shown. */
   staleAfterMs?: number;
+  /**
+   * The same for the price of a currency. Much longer: the markets for currencies close over
+   * weekends and holidays, and a feed may record nothing new until they open again.
+   */
+  currencyStaleAfterMs?: number;
 };
 
 /** Decimals of every worth and price this module gives. */
 export const WORTH_DECIMALS = 7;
 
-const NO_PRICES: PricesState = { rates: {}, pricedAt: null, reading: false };
+const NO_PRICES: PricesState = { rates: {}, currencies: {}, pricedAt: null, reading: false };
 /** A feed's clock may run a little ahead of this device's. More than this, and the answer is not believed. */
 const AHEAD_ALLOWED_MS = 10 * 60_000;
 
 export function createPrices(options: PricesOptions): Prices {
-  const { port, quote } = options;
+  const { port } = options;
+  const unit = 10n ** BigInt(options.decimals);
+  const sources = options.currencies ?? [];
   const priced = options.tokens.filter((token) => typeof token.priceTicker === 'string' && token.priceTicker !== '');
   const now = options.now ?? (() => Date.now());
   const freshForMs = options.freshForMs ?? 5 * 60_000;
   const retryAfterMs = options.retryAfterMs ?? 60_000;
   const staleAfterMs = options.staleAfterMs ?? 60 * 60_000;
+  const currencyStaleAfterMs = options.currencyStaleAfterMs ?? 4 * 24 * 60 * 60_000;
+  /** The last usable price of each currency and when the feed recorded it. A failed read leaves it. */
+  const held = new Map<string, { rate: Rate; at: number }>();
 
   let state: PricesState = NO_PRICES;
   const listeners = new Set<() => void>();
@@ -80,12 +105,22 @@ export function createPrices(options: PricesOptions): Prices {
   }
 
   /** A reading that can be used: a positive price, recorded neither too long ago nor in the future. */
-  function usable(reading: PriceReading | null): reading is PriceReading {
+  function usable(reading: PriceReading | null, staleAfter: number = staleAfterMs): reading is PriceReading {
     if (reading === null || typeof reading !== 'object') return false;
     if (typeof reading.price !== 'bigint' || reading.price <= 0n) return false;
     if (typeof reading.timestamp !== 'number' || !Number.isFinite(reading.timestamp)) return false;
     const at = reading.timestamp * 1000;
-    return now() - at <= staleAfterMs && at - now() <= AHEAD_ALLOWED_MS;
+    return now() - at <= staleAfter && at - now() <= AHEAD_ALLOWED_MS;
+  }
+
+  /** The currencies whose last price is not too old. */
+  function currenciesNow(): { [code: string]: Rate } {
+    const current: { [code: string]: Rate } = {};
+    for (const [code, entry] of held) {
+      if (now() - entry.at <= currencyStaleAfterMs) current[code] = entry.rate;
+      else held.delete(code);
+    }
+    return current;
   }
 
   function dropOld(): void {
@@ -95,24 +130,31 @@ export function createPrices(options: PricesOptions): Prices {
   async function read(): Promise<void> {
     set({ ...state, reading: true });
     try {
-      const tickers = [...new Set([quote, ...priced.map((token) => token.priceTicker as string)])];
-      const answers = await Promise.all(tickers.map((ticker) => port.last(ticker).catch(() => null)));
+      const tickers = [...new Set(priced.map((token) => token.priceTicker as string))];
+      const [answers, others] = await Promise.all([
+        Promise.all(tickers.map((ticker) => port.last(ticker).catch(() => null))),
+        Promise.all(sources.map((source) => source.last().catch(() => null))),
+      ]);
       const readings = new Map<string, PriceReading>();
       tickers.forEach((ticker, i) => { const answer = answers[i] ?? null; if (usable(answer)) readings.set(ticker, answer); });
+      sources.forEach((source, i) => {
+        const answer = others[i] ?? null;
+        if (usable(answer, currencyStaleAfterMs) && Number.isInteger(source.decimals) && source.decimals >= 0) {
+          held.set(source.code, { rate: { num: answer.price, den: 10n ** BigInt(source.decimals) }, at: answer.timestamp * 1000 });
+        }
+      });
 
-      // Everything is counted in the quote, so without its price there is nothing to count with.
-      const base = readings.get(quote);
-      if (!base) throw new Error('no price for the quote');
+      if (readings.size === 0) throw new Error('no prices');
       const rates: { [contract: string]: Rate } = {};
-      let oldest = base.timestamp;
+      let oldest: number | null = null;
       for (const token of priced) {
         const reading = readings.get(token.priceTicker as string);
         if (!reading) continue;
-        rates[token.contract] = { num: reading.price, den: base.price };
-        if (reading.timestamp < oldest) oldest = reading.timestamp;
+        rates[token.contract] = { num: reading.price, den: unit };
+        if (oldest === null || reading.timestamp < oldest) oldest = reading.timestamp;
       }
       lastFailed = false;
-      set({ rates, pricedAt: oldest * 1000, reading: false });
+      set({ rates, currencies: currenciesNow(), pricedAt: (oldest as number) * 1000, reading: false });
     } catch {
       // Prices read earlier stay until they are too old. Nothing is reported.
       lastFailed = true;
@@ -146,13 +188,12 @@ export function createPrices(options: PricesOptions): Prices {
 }
 
 /**
- * The same rates counted in another token: the one at `contract`, which must have a rate itself.
- * Without that rate there is nothing to count with, and the answer is empty: no worth is shown.
- * Exact: only whole numbers are multiplied.
+ * The same rates counted in another currency: `unit` is what one of it costs in the money the rates
+ * are in. Without that price there is nothing to count with, and the answer is empty: no worth is
+ * shown. Exact: only whole numbers are multiplied.
  */
-export function ratesIn(rates: { [contract: string]: Rate }, contract: string): { [contract: string]: Rate } {
-  const unit = Object.prototype.hasOwnProperty.call(rates, contract) ? rates[contract] : undefined;
-  if (!unit || unit.num <= 0n || unit.den <= 0n) return {};
+export function ratesPer(rates: { [contract: string]: Rate }, unit: Rate | null | undefined): { [contract: string]: Rate } {
+  if (!unit || typeof unit.num !== 'bigint' || typeof unit.den !== 'bigint' || unit.num <= 0n || unit.den <= 0n) return {};
   const counted: { [contract: string]: Rate } = {};
   for (const key of Object.keys(rates)) {
     const rate = rates[key];
@@ -162,13 +203,13 @@ export function ratesIn(rates: { [contract: string]: Rate }, contract: string): 
   return counted;
 }
 
-/** The price of one whole token, in the quote's smallest parts. Cut off, never rounded up. */
+/** The price of one whole token, in the smallest parts worth is counted in. Cut off, never rounded up. */
 export function priceUnits(rate: Rate): bigint {
   if (rate.den <= 0n || rate.num <= 0n) return 0n;
   return (rate.num * 10n ** BigInt(WORTH_DECIMALS)) / rate.den;
 }
 
-/** What an amount is worth, in the quote's smallest parts. Cut off, so it never reads larger than it is. */
+/** What an amount is worth, in the smallest parts worth is counted in. Cut off, so it never reads larger than it is. */
 export function worthUnits(units: bigint, decimals: number, rate: Rate): bigint {
   if (units <= 0n || rate.den <= 0n || rate.num <= 0n) return 0n;
   return (units * rate.num * 10n ** BigInt(WORTH_DECIMALS)) / (rate.den * 10n ** BigInt(decimals));

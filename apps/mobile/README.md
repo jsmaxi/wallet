@@ -445,7 +445,7 @@ Good to know:
 163. **The panel scrolls.** Open the panel and press **Display settings**. The open panel has a thin scrollbar at its right side, and it is there also when everything fits. Scroll down: the last line is **Sign out**. On a phone the browser may draw its scrollbar only while you scroll. That is the phone's own way and is fine
 164. **At the side, in a short window.** On a wide window choose **Dock to: Right**, then make the window low, about a third of the screen. The panel is as tall as the window and no taller, it scrolls, and **Sign out** can be reached. Do the same with **Left**
 165. **System, and signs beside the choices.** Under **Colours** the first choice reads **System**. Choose **Full** under **Show**: every choice now carries a small sign at its end, a screen, a moon and a sun for the colours, an arrow pointing to its edge for each dock side, arrows pointing in for Condensed and out for Full. Choose **Condensed**: the signs are gone and the words stand alone
-166. **Worth.** With some test XLM in the wallet, the first screen shows a small line under the XLM balance, like "≈ 114.18 USDC @ 0.1141": what the amount is worth, then the price of one XLM. Under the balances a line reads **WORTH IN ALL** with the sum. The note below says whose prices these are and of what time, and that a token without a price, such as JTEST, is not counted. USDC has no line of its own, because its amount already is its worth
+166. **Worth.** With some test XLM in the wallet, the first screen shows a small line under the XLM balance, like "≈ 114.18 USD @ 0.1141": what the amount is worth in US dollars, then the price of one XLM. Under the balances a line reads **WORTH IN ALL** with the sum. The note below says whose prices these are and of what time, and that a token without a price, such as JTEST, is not counted. USDC and EURC have such a line too, since a coin is not always worth exactly one dollar or one euro
 167. **Worth follows the eye.** Press the eye. The amounts and every worth turn into dots. The price of one XLM after the @ stays, since it says nothing about this wallet
 168. **No balances in the panel.** Open the panel. It shows no tokens, no amounts and no worth. The closed bar shows the wallet's name and address and no amount. All of that is on the first screen only
 169. **Prices are read seldom.** Open the browser's network tools and press Refresh on the first screen a few times within a minute. The balances are read each time, and the prices are not read again. They are read again after about five minutes
@@ -453,7 +453,7 @@ Good to know:
 
 Good to know:
 
-- Prices come from Reflector's public feed of exchange prices on the test network. They are the prices of the real tokens, in US dollars, renewed every five minutes. The wallet divides by the price of USDC to count in USDC
+- Prices come from Reflector's public feed of exchange prices on the test network. They are the prices of the real tokens, in US dollars, renewed every five minutes. Worth in USD is that price as it is. For worth in EUR the wallet divides by what one euro costs in dollars, which it reads from Reflector's feed of currency prices (check 235)
 - Test funds have no value. The worth says what the same amounts of the real tokens would fetch. The first screen says so next to it
 - The feed is read through the same network address as the balances. No other site is contacted, and nothing about the wallet is sent to anyone for it: the question is "what does XLM cost", not "what does this wallet hold"
 - A price older than an hour is not shown. Nothing in the wallet is decided by a price: no warning, no limit and no fee depends on it
@@ -493,7 +493,7 @@ The wallet lists a fourth token: Circle's test EURC on the Stellar test network.
 The fee sponsor needs a new version for these checks: it has to know the EURC contract before it pays for an EURC payment.
 
 192. **Four balances.** The first screen lists XLM, JTEST, USDC and EURC. The list stays three lines high, so EURC is reached by scrolling inside it, and the scrollbar is always shown. EURC has a deeper blue coin with a euro sign
-193. **Worth of EURC.** Under the EURC balance a small line reads like "≈ 0.00 USDC @ 1.0703": one EURC counted in USDC. With EURC in the wallet it counts towards **Worth in all**
+193. **Worth of EURC.** Under the EURC balance a small line reads like "≈ 0.00 USD @ 1.0677": the price of one EURC in US dollars. With EURC in the wallet it counts towards **Worth in all**
 194. **Where EURC comes from.** In the panel press **Test funds**. One sentence names USDC and EURC, and one button, **Open the USDC and EURC faucet**, opens Circle's faucet. Choose EURC and the Stellar test network there
 195. **Send and limit.** In Send, the token choice lists EURC with what you have. In Security, EURC has its own line and can get a spending limit
 196. **About.** The list of what the wallet relies on has a line "EURC token" that names Circle test EURC and the start and end of its issuer
@@ -588,15 +588,16 @@ Four additions of 2026-12-23. The network chooser opens and closes with movement
 232. **Hidden balances.** Press the eye on the first screen. The address shows as dots. The picture stays
 233. **Terms and privacy come first.** Sign out. Under the opening text the first screen says "By continuing you agree to the Terms and the Privacy Policy", with the links **Terms** and **Privacy Policy** under it. Each opens a short page that says this is a test wallet built for a hackathon and that more information follows. **Back** returns to the first screen, and so does the browser's Back button
 234. **The same two pages, signed in.** Sign in and open the panel. **Terms** and **Privacy Policy** are lines of its list, after About. Each opens the same page
-235. **Currency.** Open the panel and press **Display settings**. Under **Currency**, **USDC** is chosen. With test funds in the wallet the first screen reads "≈ … USDC @ …" under the XLM balance and "WORTH IN ALL ≈ … USDC". Choose **EURC**: the same lines read EURC, with other figures. The USDC balance now has a worth line of its own and the EURC balance has none
-236. **The currency stays.** Reload the page: EURC is still chosen. Choose **USDC** again: the lines read USDC as before
+235. **Currency.** Open the panel and press **Display settings**. Under **Currency**, **USD** is chosen. With test XLM in the wallet the first screen reads "≈ … USD @ …" under the XLM balance and "WORTH IN ALL ≈ … USD". Choose **EUR**: the same lines read EUR, with smaller figures, since a euro costs more than a dollar. Every token with a price keeps its line in both, USDC and EURC included
+236. **The currency stays.** Reload the page: EUR is still chosen. Choose **USD** again: the lines read USD as before. A browser that had USDC or EURC chosen in an earlier build shows USD or EUR
 
 What these are and are not:
 
 - The picture is drawn in the browser from the wallet's address. Nothing is fetched for it and nothing is sent. Which variation was chosen is kept in this browser only. Another browser shows the wallet with its first picture
 - The picture is a label for its owner. It does not prove an address, since two addresses can have pictures that look alike. An address is compared as a whole
 - Only the open wallet has a picture. Contacts and recipients have none on purpose, so that a picture is never taken as a check of where a payment goes
-- Both currencies are tokens: USDC is a dollar coin and EURC a euro coin. Worth in EURC is worth in USDC divided by the price of EURC, both from the same price feed. With no price for EURC, no worth is shown while EURC is chosen
+- Both currencies are money, not tokens. The price feed counts in US dollars, so worth in USD is its own figure. Worth in EUR is that figure divided by what one euro costs in dollars, read from Reflector's feed of currency prices on the test network. With no price for the euro, no worth is shown while EUR is chosen
+- The markets for currencies close over weekends and holidays. A euro price up to four days old is therefore still used. Token prices are dropped after an hour. Whether the currency feed keeps recording on a weekend has not been seen
 - The Terms and the Privacy Policy are short statements of what is true of this build. They are not legal texts
 - Green is used for the dot of the network in use and for nothing else
 - Not seen: any of this on a phone, and a real "reduce motion" setting. The test browser draws a frame only now and then, so the slide was seen as single steps

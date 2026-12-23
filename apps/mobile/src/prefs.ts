@@ -7,8 +7,8 @@ export type DockEdge = 'bottom' | 'top' | 'left' | 'right';
 export type Density = 'condensed' | 'full';
 /** Dark, light, or whatever the device is set to. */
 export type ThemeChoice = 'system' | 'dark' | 'light';
-/** What the worth of the balances is counted in. Each is a token the price feed knows. */
-export type Currency = 'USDC' | 'EURC';
+/** What the worth of the balances is counted in: US dollars, as the price feed counts, or euros. */
+export type Currency = 'USD' | 'EUR';
 
 export type Prefs = {
   /** Where the wallet panel is docked. Null: not chosen yet, the app picks by the window's width. */
@@ -22,7 +22,7 @@ export type Prefs = {
 };
 
 const KEY = 'jayx/prefs/v1';
-const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', currency: 'USDC' };
+const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', currency: 'USD' };
 const EDGES: readonly string[] = ['bottom', 'top', 'left', 'right'];
 
 /** Only values the app knows are taken from what is stored. Anything else falls back to the default. */
@@ -36,7 +36,8 @@ function load(): Prefs {
       density: density === 'full' ? 'full' : 'condensed',
       hidden: hidden === true,
       theme: theme === 'dark' || theme === 'light' ? theme : 'system',
-      currency: currency === 'EURC' ? 'EURC' : 'USDC',
+      // An earlier build counted in the tokens USDC and EURC. What was chosen then carries over.
+      currency: currency === 'EUR' || currency === 'EURC' ? 'EUR' : 'USD',
     };
   } catch {
     return DEFAULTS;

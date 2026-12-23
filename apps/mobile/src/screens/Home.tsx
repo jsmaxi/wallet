@@ -3,7 +3,7 @@
 // lies the wallet panel, which slides in from an edge and holds everything else.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, ratesIn, sumWorth, tokenOrigin, truncateMiddle } from '@jayx/core';
+import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, ratesPer, sumWorth, tokenOrigin, truncateMiddle } from '@jayx/core';
 import type { SessionState, TokenInfo, Wallet } from '@jayx/core';
 import { SUPPORT_URL } from '../config';
 import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
@@ -110,11 +110,10 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
 
   // What the balances are worth. Without prices every worth is null and nothing about it is shown.
   const inView = funds.items.filter((item) => !tokenList.hidden.includes(item.token.contract));
-  // The prices are read in one token. Counted in another, every rate is turned by that token's own price.
-  // Without a price for the chosen one there are no rates, and so no worth: nothing is shown in a wrong unit.
-  const unit = TESTNET.tokens.find((token) => token.priceTicker === currency) ?? null;
-  const rates = QUOTE === null || unit === null ? {} : currency === QUOTE.quote ? priced.rates : ratesIn(priced.rates, unit.contract);
-  const unitSymbol = unit?.symbol ?? currency;
+  // The feed counts in its own money, US dollars. Counted in another currency, every rate is divided by what
+  // one of that currency costs. Without that price there are no rates, and so no worth: nothing is shown in a wrong unit.
+  const rates = QUOTE === null ? {} : currency === QUOTE.unit ? priced.rates : ratesPer(priced.rates, priced.currencies[currency]);
+  const unitSymbol = currency;
   const worth = sumWorth(inView, rates);
   const worthOf = (contract: string) => worth.lines.find((line) => line.token.contract === contract) ?? null;
   const total = QUOTE !== null && ready && worth.total !== null ? `${worthText(worth.total)} ${unitSymbol}` : null;
@@ -179,8 +178,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
           const rows = listed.map((item, index) => {
             const line = worthOf(item.token.contract);
             const origin = tokenOrigin(item.token, tokenList.all);
-            // The token that worth is counted in gets no line of its own: its amount already says it.
-            const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null && item.token.priceTicker !== currency;
+            const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null;
             return (
               // One line for each token: its coin and symbol at the left, how much there is at the right.
               <View key={item.token.contract} style={[styles.balance, index > 0 && styles.balanceNext]}>

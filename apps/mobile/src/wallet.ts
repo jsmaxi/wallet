@@ -54,7 +54,13 @@ const faucet: FaucetPort = {
 // from the price feed through the same network address as everything else, and only ever shown.
 const priceFeed = TESTNET.priceFeed;
 export const prices: Prices | null = priceFeed
-  ? createPrices({ port: { last: (ticker) => lastPrice(priceFeed.contract, ticker) }, tokens: TESTNET.tokens, quote: priceFeed.quote })
+  ? createPrices({
+    port: { last: (ticker) => lastPrice(priceFeed.contract, ticker) },
+    tokens: TESTNET.tokens,
+    decimals: priceFeed.decimals,
+    // What one of another currency costs in the feed's money, read the same way from a feed of currency prices.
+    currencies: priceFeed.currencies.map((other) => ({ code: other.code, decimals: other.decimals, last: () => lastPrice(other.contract, other.ticker) })),
+  })
   : null;
 
 /** A balances store for one wallet. Whoever makes it disposes of it when the wallet is closed. */

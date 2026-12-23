@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrices, orderHoldings, priceUnits, ratesIn, sumWorth, worthUnits, WORTH_DECIMALS } from './index.ts';
+import { createPrices, orderHoldings, priceUnits, ratesPer, sumWorth, worthUnits, WORTH_DECIMALS } from './index.ts';
 import type { PriceReading, Rate } from './index.ts';
 import type { TokenInfo } from '../network/index.ts';
 
@@ -12,12 +12,13 @@ const TOKENS = [XLM, TEST, USDC];
 const START = 1_800_000_000_000;
 const seconds = (ms: number) => Math.floor(ms / 1000);
 
-function setup(answers: { [ticker: string]: PriceReading | null | Error }) {
+function setup(answers: { [ticker: string]: PriceReading | null | Error }, euro?: { answer: PriceReading | null | Error }) {
   let time = START;
   const asked: string[] = [];
   const prices = createPrices({
     tokens: TOKENS,
-    quote: 'USDC',
+    decimals: 14,
+    currencies: euro ? [{ code: 'EUR', decimals: 14, async last() { asked.push('EUR'); if (euro.answer instanceof Error) throw euro.answer; return euro.answer; } }] : undefined,
     now: () => time,
     port: {
       async last(ticker) {
@@ -31,21 +32,59 @@ function setup(answers: { [ticker: string]: PriceReading | null | Error }) {
   return { prices, asked, answers, pass: (ms: number) => { time += ms; }, at: () => time };
 }
 
-test('rates are counted in the quote, and a token without a price name gets none', async () => {
+test('rates are in the feed\'s own money, and a token without a price name gets none', async () => {
   const { prices, asked } = setup({
     XLM: { price: 11_384_778_799_690n, timestamp: seconds(START) - 60 },
     USDC: { price: 99_977_651_168_305n, timestamp: seconds(START) - 120 },
   });
   await prices.refresh();
-  const { rates, pricedAt } = prices.getState();
+  const { rates, currencies, pricedAt } = prices.getState();
   assert.deepEqual(Object.keys(rates).sort(), ['CUSDC', 'CXLM']);
   assert.deepEqual(asked.sort(), ['USDC', 'XLM']);
-  // One USDC is worth one USDC, whatever the feed says a dollar is.
-  assert.equal(priceUnits(rates.CUSDC!), 10n ** BigInt(WORTH_DECIMALS));
-  // 0.1138… dollars over 0.9997… dollars: a little more than the dollar price, cut off at seven decimals.
-  assert.equal(priceUnits(rates.CXLM!), 1_138_732n);
+  // The feed's number with its fourteen decimals, cut off at seven: 0.9997765 and 0.1138477 dollars.
+  assert.equal(priceUnits(rates.CUSDC!), 9_997_765n);
+  assert.equal(priceUnits(rates.CXLM!), 1_138_477n);
+  assert.deepEqual(currencies, {});
   // The oldest price in use says how old the worth is.
   assert.equal(pricedAt, (seconds(START) - 120) * 1000);
+});
+
+test('another currency is read beside the tokens, and worth can be counted in it', async () => {
+  const { prices, asked } = setup(
+    { XLM: { price: 10_690_000_000_000n, timestamp: seconds(START) }, USDC: { price: 100_000_000_000_000n, timestamp: seconds(START) } },
+    { answer: { price: 106_900_000_000_000n, timestamp: seconds(START) - 3 * 24 * 3600 } },
+  );
+  await prices.refresh();
+  const { rates, currencies, pricedAt } = prices.getState();
+  assert.deepEqual(asked.sort(), ['EUR', 'USDC', 'XLM']);
+  // A euro costs 1.069 dollars. Its price may be days old: currency markets close over a weekend.
+  assert.equal(priceUnits(currencies.EUR!), 10_690_000n);
+  // How old the worth is, is said by the token prices alone.
+  assert.equal(pricedAt, seconds(START) * 1000);
+  const inEuro = ratesPer(rates, currencies.EUR);
+  assert.equal(priceUnits(inEuro.CXLM!), 1_000_000n);   // 0.1069 dollars is 0.1 euro
+  assert.equal(priceUnits(inEuro.CUSDC!), 9_354_536n);  // one dollar is 0.9354536… euro
+});
+
+test('a currency without a usable price has no entry, and a failed read keeps the last one for a while', async () => {
+  const none = setup({ XLM: { price: 5n, timestamp: seconds(START) } }, { answer: null });
+  await none.prices.refresh();
+  assert.deepEqual(none.prices.getState().currencies, {});
+  assert.deepEqual(Object.keys(none.prices.getState().rates), ['CXLM']);
+
+  const tooOld = setup({ XLM: { price: 5n, timestamp: seconds(START) } }, { answer: { price: 7n, timestamp: seconds(START) - 5 * 24 * 3600 } });
+  await tooOld.prices.refresh();
+  assert.deepEqual(tooOld.prices.getState().currencies, {});
+
+  const euro: { answer: PriceReading | null | Error } = { answer: { price: 7n, timestamp: seconds(START) } };
+  const kept = setup({ XLM: { price: 5n, timestamp: seconds(START) } }, euro);
+  await kept.prices.refresh();
+  euro.answer = new Error('down');
+  kept.answers.XLM = { price: 5n, timestamp: seconds(START) + 300 };
+  kept.pass(5 * 60_000);
+  await kept.prices.refresh();
+  assert.deepEqual(Object.keys(kept.prices.getState().currencies), ['EUR']);
+  assert.deepEqual(Object.keys(kept.prices.getState().rates), ['CXLM']);
 });
 
 test('worth is cut off and never rounded up', () => {
@@ -81,8 +120,8 @@ test('the total adds what has a price and names what is held without one', () =>
   assert.equal(sumWorth([{ token: { ...XLM, contract: 'constructor' }, units: 5n }], {}).total, null);
 });
 
-test('without the price of the quote there are no rates at all', async () => {
-  const { prices } = setup({ XLM: { price: 5n, timestamp: seconds(START) }, USDC: null });
+test('no token has a price: no rates, whatever the currency feed says', async () => {
+  const { prices } = setup({ XLM: null, USDC: null }, { answer: { price: 7n, timestamp: seconds(START) } });
   await prices.refresh();
   assert.deepEqual(prices.getState().rates, {});
   assert.equal(prices.getState().pricedAt, null);
@@ -91,7 +130,7 @@ test('without the price of the quote there are no rates at all', async () => {
 test('a feed that fails breaks nothing, and one missing price leaves the others', async () => {
   const broken = setup({ XLM: new Error('down'), USDC: new Error('down') });
   await broken.prices.refresh();
-  assert.deepEqual(broken.prices.getState(), { rates: {}, pricedAt: null, reading: false });
+  assert.deepEqual(broken.prices.getState(), { rates: {}, currencies: {}, pricedAt: null, reading: false });
 
   const half = setup({ XLM: new Error('down'), USDC: { price: 7n, timestamp: seconds(START) } });
   await half.prices.refresh();
@@ -171,7 +210,7 @@ test('calls made while a read runs share it, and nothing changes after dispose',
 
 test('no token with a price name: the feed is never asked', async () => {
   const asked: string[] = [];
-  const prices = createPrices({ tokens: [TEST], quote: 'USDC', port: { async last(ticker) { asked.push(ticker); return null; } } });
+  const prices = createPrices({ tokens: [TEST], decimals: 14, port: { async last(ticker) { asked.push(ticker); return null; } } });
   await prices.refresh();
   assert.deepEqual(asked, []);
 });
@@ -214,12 +253,12 @@ test('order of balances: without prices, and between equal worths, the given ord
   assert.deepEqual(orderHoldings([{ token: XLM, units: 7n }, { token: USDC, units: 1n }], broken).map((item) => item.token.symbol), ['USDC', 'XLM']);
 });
 
-test('rates can be counted in another priced token, exactly', () => {
-  // In the first unit: A is worth 0.1, B (the new unit) 1.25, C 2.5.
-  const rates = { A: { num: 1n, den: 10n }, B: { num: 5n, den: 4n }, C: { num: 5n, den: 2n } };
-  const counted = ratesIn(rates, 'B');
-  // One B is one B, A is 0.08 B, C is 2 B.
-  assert.equal(priceUnits(counted.B as Rate), 10_000_000n);
+
+test('rates can be counted in another currency, exactly', () => {
+  // In the first money: A is worth 0.1, C 2.5. One of the new currency costs 1.25.
+  const rates = { A: { num: 1n, den: 10n }, C: { num: 5n, den: 2n } };
+  const counted = ratesPer(rates, { num: 5n, den: 4n });
+  // A is 0.08 of the new currency, C is 2.
   assert.equal(priceUnits(counted.A as Rate), 800_000n);
   assert.equal(priceUnits(counted.C as Rate), 20_000_000n);
   assert.equal(worthUnits(30_000_000n, 7, counted.C as Rate), 60_000_000n);
@@ -227,12 +266,13 @@ test('rates can be counted in another priced token, exactly', () => {
   assert.deepEqual(rates.A, { num: 1n, den: 10n });
 });
 
-test('without a price for the new unit there are no rates, and nothing breaks', () => {
+test('without a price for the new currency there are no rates, and nothing breaks', () => {
   const rates = { A: { num: 1n, den: 10n } };
-  assert.deepEqual(ratesIn(rates, 'B'), {});
-  assert.deepEqual(ratesIn({}, 'A'), {});
-  assert.deepEqual(ratesIn({ A: { num: 0n, den: 10n }, B: { num: 1n, den: 1n } }, 'A'), {});
+  assert.deepEqual(ratesPer(rates, undefined), {});
+  assert.deepEqual(ratesPer(rates, null), {});
+  assert.deepEqual(ratesPer(rates, { num: 0n, den: 10n }), {});
+  assert.deepEqual(ratesPer(rates, { num: 1n, den: 0n }), {});
   // A rate that cannot be used is left out, the others are counted.
-  assert.deepEqual(Object.keys(ratesIn({ A: { num: 1n, den: 0n }, B: { num: 1n, den: 1n } }, 'B')), ['B']);
-  assert.equal(sumWorth([], ratesIn(rates, 'B')).total, null);
+  assert.deepEqual(Object.keys(ratesPer({ A: { num: 1n, den: 0n }, B: { num: 1n, den: 1n } }, { num: 2n, den: 1n })), ['B']);
+  assert.equal(sumWorth([], ratesPer(rates, undefined)).total, null);
 });

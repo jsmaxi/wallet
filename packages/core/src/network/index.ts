@@ -45,10 +45,12 @@ export type PriceFeed = {
   contract: string;
   /** Who runs it, for the screen. */
   source: string;
-  /** The feed's name for the token that worth is counted in. */
-  quote: string;
-  /** The symbol shown after a worth. */
-  quoteSymbol: string;
+  /** The money its prices are in, as shown after a worth. */
+  unit: string;
+  /** Decimals of its prices. */
+  decimals: number;
+  /** Other currencies worth can be shown in. Each is read from a feed of the same kind, as the price of one in `unit`. */
+  currencies: { code: string; contract: string; ticker: string; decimals: number; source: string }[];
 };
 
 /**
@@ -104,8 +106,13 @@ export const TESTNET: NetworkConfig = {
   priceFeed: {
     contract: 'CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63',
     source: 'Reflector',
-    quote: 'USDC',
-    quoteSymbol: 'USDC',
+    unit: 'USD',
+    decimals: 14,
+    // Reflector's free feed of currency prices on the test network, from the same public configuration.
+    // It holds what one euro costs in US dollars. Both feeds answer 14 for their decimals.
+    currencies: [
+      { code: 'EUR', contract: 'CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W', ticker: 'EUR', decimals: 14, source: 'Reflector' },
+    ],
   },
   tokens: [
     {

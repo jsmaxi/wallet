@@ -76,10 +76,10 @@ const DENSITIES: { value: Density; label: string; note: string; icon: IconName }
   { value: 'condensed', label: 'Condensed', note: 'Words only', icon: 'shrink' },
   { value: 'full', label: 'Full', note: 'With signs beside the choices', icon: 'expand' },
 ];
-// What the worth of the balances is counted in. Each is a token with a price: a dollar coin and a euro coin.
+// What the worth of the balances is counted in: money, not a token. The price feed counts in US dollars.
 const CURRENCIES: { value: Currency; label: string; note: string; icon: IconName }[] = [
-  { value: 'USDC', label: 'USDC', note: 'US dollar coin', icon: 'dollar' },
-  { value: 'EURC', label: 'EURC', note: 'Euro coin', icon: 'euro' },
+  { value: 'USD', label: 'USD', note: 'US dollar', icon: 'dollar' },
+  { value: 'EUR', label: 'EUR', note: 'Euro', icon: 'euro' },
 ];
 const LANGUAGES: { value: 'en'; label: string; note: string; icon: IconName }[] = [
   { value: 'en', label: 'EN', note: 'English', icon: 'globe' },

@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { PricesState } from '@jayx/core';
 import { prices } from './wallet';
 
-const NO_PRICES: PricesState = { rates: {}, pricedAt: null, reading: false };
+const NO_PRICES: PricesState = { rates: {}, currencies: {}, pricedAt: null, reading: false };
 const LOOK_AGAIN_MS = 5 * 60_000;
 
 const subscribe = (listener: () => void) => (prices ? prices.subscribe(listener) : () => {});

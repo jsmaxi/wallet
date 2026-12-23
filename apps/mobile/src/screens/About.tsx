@@ -39,7 +39,12 @@ const RELIED_ON: Relied[] = [
     does: `${TESTNET.priceFeed.source}'s public feed of exchange prices. Only read, to show what balances would be worth. Nothing in the wallet is decided by it.`,
     id: TESTNET.priceFeed.contract,
     contract: true,
-  }] : []),
+  }, ...TESTNET.priceFeed.currencies.map((other) => ({
+    name: `Price feed, ${other.code}`,
+    does: `${other.source}'s public feed of currency prices. Only read, for what one ${other.code} costs in ${TESTNET.priceFeed?.unit}, when worth is shown in ${other.code}.`,
+    id: other.contract,
+    contract: true,
+  }))] : []),
 ];
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
