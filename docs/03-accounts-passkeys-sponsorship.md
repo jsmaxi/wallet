@@ -47,7 +47,15 @@ Researched 2026-12-20. Tags: **[M]** measured that day on mainnet via public RPC
 - The WebAuthn challenge must be derived from the transaction/auth digest, not random
 - Lock-in mitigation: enrol a second passkey from another ecosystem and/or a recovery rule early (security checklist)
 
-### PRF extension
+### Where this wallet's passkey and recovery code are kept (2026-12-23)
+
+- The app asks for a discoverable passkey with user verification and names **no** authenticator attachment (`residentKey: required`, `userVerification: required`, no `authenticatorAttachment`), so the platform decides where the passkey lives
+- On a phone that normally means the platform's password manager (Google Password Manager on Android, iCloud Keychain on Apple devices): the passkey is synced and survives a lost device. On Windows Hello it stays on the one device (own test, 2026-12-20). A phone run of this wallet has not been made **(unverified)**
+- A synced passkey is as safe as the account behind it and its screen lock: treat it as a hot key, as above
+- The recovery code may be kept in a password manager: the screen that shows it has a Copy button and says so. There is no programmatic save. The browser API that stores a password from a page works in some browsers only and would put a wallet key into a field made for site passwords, so it was not used
+- **Rule the app states:** do not keep the recovery code in the same password manager that keeps the passkey. The code exists for the day the passkey is gone, and one lost account would take both
+- Other way out of one ecosystem: a second passkey on a device of another maker (built, slice 14a)
+- Not built: asking for a platform or a roaming authenticator on purpose, a hint for which one to use, a warning when the passkey is device-bound (the app cannot tell reliably without attestation or the backup flags, which are not read today). The backup-eligible and backup-state flags in the authenticator data would say whether a passkey is synced: a possible later addition
 
 - Gives a 32-byte secret per credential + salt
 - Support: iOS/iPadOS 18.4+ (18.0–18.3 had a data-loss bug), macOS 15+, Android/Google Password Manager, Windows Hello (after Feb 2026 update), 1Password; Bitwarden partial; Dashlane/NordPass no ([Corbado](https://www.corbado.com/blog/passkeys-prf-webauthn))

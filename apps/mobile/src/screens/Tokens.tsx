@@ -187,6 +187,15 @@ export function Tokens({ wallet, onClose }: { wallet: Wallet; onClose: () => voi
 
       <Card>
         <Heading>Your list</Heading>
+        {/* All at once. The network's own token always shows, so it is not counted here. */}
+        {tokens.all.some((token) => !token.native) ? (
+          <View style={styles.links}>
+            {tokens.all.some((token) => !token.native && !tokens.hidden.includes(token.contract))
+              ? <TextButton label="Hide all" icon="eye-off" onPress={() => { store.setAllHidden(true); setSaid(''); }} /> : null}
+            {tokens.hidden.length > 0
+              ? <TextButton label="Show all" icon="eye" onPress={() => { store.setAllHidden(false); setSaid(''); }} /> : null}
+          </View>
+        ) : null}
         {tokens.all.map((token, index) => {
           const origin = tokenOrigin(token, tokens.all);
           const isHidden = tokens.hidden.includes(token.contract);
@@ -203,7 +212,7 @@ export function Tokens({ wallet, onClose }: { wallet: Wallet; onClose: () => voi
               <Hint>
                 {token.added
                   ? `Added by you. ${kindWords(token)}, ${foundWords(token.added.source)}.`
-                  : token.native ? 'The network\'s own token. Always shown.' : 'Part of the wallet.'}
+                  : token.native ? 'The network\'s own token. Always shown.' : `Part of the wallet. ${token.issuer ? 'Classic asset' : 'Custom contract'}.`}
               </Hint>
               {removing === token.contract ? (
                 <View style={styles.links}>
@@ -226,6 +235,7 @@ export function Tokens({ wallet, onClose }: { wallet: Wallet; onClose: () => voi
         {refused?.at === 'list' ? <Problem>{refused.message}</Problem> : null}
         <Hint>
           A hidden token leaves the balances, the choice in Send and the sum of what the wallet is worth. It stays here with its balance, and nothing about it changes on the network.
+          A classic asset is an issuer's asset that the network itself keeps. A custom contract is a token that is a program of its own.
         </Hint>
       </Card>
 

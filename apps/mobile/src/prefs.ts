@@ -19,10 +19,15 @@ export type Prefs = {
   theme: ThemeChoice;
   /** What worth and prices are shown in. */
   currency: Currency;
+  /**
+   * Whether a wallet panel that stands beside the page is open. Null: never opened or closed by hand,
+   * so it stands open. A panel that lies over the page is not kept here: it always starts closed.
+   */
+  panelOpen: boolean | null;
 };
 
 const KEY = 'jayx/prefs/v1';
-const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', currency: 'USD' };
+const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', currency: 'USD', panelOpen: null };
 const EDGES: readonly string[] = ['bottom', 'top', 'left', 'right'];
 
 /** Only values the app knows are taken from what is stored. Anything else falls back to the default. */
@@ -30,7 +35,7 @@ function load(): Prefs {
   try {
     const stored: unknown = JSON.parse(globalThis.localStorage.getItem(KEY) ?? 'null');
     if (typeof stored !== 'object' || stored === null) return DEFAULTS;
-    const { edge, density, hidden, theme, currency } = stored as Record<string, unknown>;
+    const { edge, density, hidden, theme, currency, panelOpen } = stored as Record<string, unknown>;
     return {
       edge: typeof edge === 'string' && EDGES.includes(edge) ? (edge as DockEdge) : null,
       density: density === 'full' ? 'full' : 'condensed',
@@ -38,6 +43,7 @@ function load(): Prefs {
       theme: theme === 'dark' || theme === 'light' ? theme : 'system',
       // An earlier build counted in the tokens USDC and EURC. What was chosen then carries over.
       currency: currency === 'EUR' || currency === 'EURC' ? 'EUR' : 'USD',
+      panelOpen: typeof panelOpen === 'boolean' ? panelOpen : null,
     };
   } catch {
     return DEFAULTS;

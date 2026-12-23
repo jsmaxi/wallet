@@ -67,7 +67,7 @@ export function AddCode({ wallet, onReady, onCancel }: { wallet: Wallet; onReady
             A recovery code is a second key of this wallet. If this device is lost, the code gets you back in from any browser and puts a new passkey on it.
           </Body>
           <Hint>
-            It is as strong as your passkey: whoever has the code can do everything with the wallet, without a device and without a fingerprint. Keep it offline, on paper or in a password manager. Do not keep it in a photo, a note app or a message.
+            It is as strong as your passkey: whoever has the code can do everything with the wallet, without a device and without a fingerprint. Keep it offline, on paper or in a password manager. Do not keep it in a photo, a note app or a message. If a password manager already keeps your passkey, keep the code somewhere else: losing that one account would lose both.
           </Hint>
           <Hint>
             The code is shown once. This app does not store it and cannot show it again. If you lose it, remove it here and add a new one.

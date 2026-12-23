@@ -257,6 +257,14 @@ Known, not done:
 - The phone's own Back button and gesture have not been tried. A native Android build would need its own Back handling
 - The explorer has no page for a code hash that this was checked against, so the wallet code has no link
 
+### Panel state, all tokens at once, token kinds, where the passkey is kept: a ninth pass (2026-12-23)
+
+- **The panel comes back as it was left.** Reported by the owner: closing the side panel, opening another screen and pressing Back showed it open again. The open or closed state lived in the first screen, which is built anew on every return. Now a panel that stands **beside** the page keeps its state with the other display settings (`panelOpen`, in the browser, also across a reload). A panel that lies **over** the page is a layer of the visit and still starts closed, so that the page is what a person sees first on a phone
+- **Hide all, show all** in Tokens, above the list. One change in the engine (`setAllHidden`), kept once. The network's own token is never hidden
+- **A token's code is a link** to its contract on the explorer, with a small arrow, the whole height of the line as its press area
+- **What a token is**, one word under the code: Native, Classic (an issuer's asset the network keeps, reached through the asset's built-in contract) or Contract (a token that is its own program). Engine: `tokenKind`. Short words on the first screen, "Classic asset" and "Custom contract" in Tokens, the full words for a screen reader. The standards' names are left out of the screen: both kinds answer the same token calls, so the name of that interface would not tell them apart
+- **Where the passkey is kept** is said on the create card, and the page of the recovery code says to keep the code apart from a password manager that keeps the passkey. Reasons and what is not built: `docs/03`
+
 ### Network chooser, wallet picture, terms, currency: an eighth pass (2026-12-23)
 
 - **Network chooser.** Opens and closes with movement (the card's height and its opacity, 280 ms, at once with "reduce motion"), by the marker and by its cross. Two lines instead of the radio keys: a green dot and "In use" for Testnet, a grey dot and "Coming later" for Mainnet, no outline on either. Each line ends in an "i" that opens a few plain sentences about that network, one at a time. Pressing Mainnet still says that it is coming later. The helper `useUnfold` in `ui.tsx` measures the content and can open any other part the same way

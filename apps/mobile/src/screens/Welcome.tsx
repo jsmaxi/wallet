@@ -73,6 +73,7 @@ export function Welcome({ state, onAbout, onRecover, onTerms, onPrivacy, asking 
       <Card>
         <Heading>New here</Heading>
         <Hint>Your device asks you to confirm once. That creates the passkey and the wallet. It costs nothing.</Hint>
+        <Hint>Your device decides where the passkey is kept. A phone usually keeps it in its password manager, such as Google Password Manager or iCloud Keychain, which brings it to your other devices. A computer may keep it on that one device.</Hint>
         <Field label="Wallet name (optional)" value={name} onChangeText={(next) => setName(typeWalletName(next))} placeholder="Savings" exact disabled={busy} />
         <Hint>Up to {WALLET_NAME_MAX} letters and digits. It names the wallet here and its passkey on your device. Here it can be changed later, on the passkey it stays.</Hint>
         <Button

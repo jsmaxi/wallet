@@ -283,6 +283,19 @@ export function tokenOrigin(token: TokenInfo, list: TokenInfo[]): string | null 
 }
 
 /**
+ * What a token is on the network. The network's own token. A classic asset: an issuer's asset that
+ * the network itself keeps, reached through the contract the network gives every asset. Or a
+ * contract: a token that is a program of its own, written by whoever made it.
+ */
+export type TokenKind = 'native' | 'asset' | 'contract';
+
+export function tokenKind(token: TokenInfo): TokenKind {
+  if (token.native) return 'native';
+  if (token.added) return token.added.kind;
+  return token.issuer ? 'asset' : 'contract';
+}
+
+/**
  * Whether the fee sponsor pays for a call of this kind on this token, as the app knows it: any of
  * the two on a built-in token, a payment of an added classic asset, nothing on a custom contract.
  * The sponsor decides for itself in any case.
@@ -326,6 +339,8 @@ export interface Tokens {
   remove(contract: string): TokenChange;
   /** Hides a token or shows it again. The network's own token cannot be hidden. */
   setHidden(contract: string, hidden: boolean): TokenChange;
+  /** Hides every token that can be hidden, or shows them all again. One change, heard and kept once. */
+  setAllHidden(hidden: boolean): void;
   /** Remembers that the person does not want to hear about this contract. */
   ignore(contract: string): void;
 }
@@ -444,6 +459,12 @@ export function createTokens(options: TokensOptions): Tokens {
       hidden = hide ? [...hidden, contract] : hidden.filter((item) => item !== contract);
       changed();
       return { ok: true };
+    },
+    setAllHidden(hide) {
+      const next = hide ? state.all.filter((token) => !token.native).map((token) => token.contract) : [];
+      if (next.length === hidden.length && next.every((contract) => hidden.includes(contract))) return;
+      hidden = next;
+      changed();
     },
     ignore(contract) {
       const address = contractAddress(contract);

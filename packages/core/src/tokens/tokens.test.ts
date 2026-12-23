@@ -6,7 +6,7 @@ import { createBalances } from '../balances/index.ts';
 import { createActivity } from '../activity/index.ts';
 import type { TokenEvent } from '../activity/index.ts';
 import {
-  ADDED_TOKENS_MAX, checkToken, createTokens, readTokenAsk, readTokenList, readTokens, searchTokenList, sponsorPaysToken, tokenOrigin,
+  ADDED_TOKENS_MAX, checkToken, createTokens, readTokenAsk, readTokenList, readTokens, searchTokenList, sponsorPaysToken, tokenOrigin, tokenKind,
 } from './index.ts';
 import type { TokenCandidate, TokenFacts, TokensSaved } from './index.ts';
 
@@ -240,6 +240,37 @@ test('what is saved is read back as the same list', () => {
   // Adding a contract that was ignored takes it off that list.
   second.add(added(C3, 'GHI'));
   assert.deepEqual(second.getState().ignored, []);
+});
+
+test('all tokens are hidden or shown at once, except the network\'s own, and it is kept once', () => {
+  const kept: TokensSaved[] = [];
+  let told = 0;
+  const tokens = createTokens({ builtIn: BUILT_IN, onSave: (saved) => kept.push(saved) });
+  tokens.add(added(C1, 'ABC'));
+  tokens.subscribe(() => { told += 1; });
+  const before = kept.length;
+  tokens.setAllHidden(true);
+  assert.deepEqual(tokens.getState().shown.map((token) => token.symbol), ['XLM']);
+  assert.equal(tokens.getState().hidden.length, 4);
+  assert.equal(kept.length, before + 1);
+  assert.equal(told, 1);
+  // Nothing left to hide: nothing is told or kept again.
+  tokens.setAllHidden(true);
+  assert.equal(told, 1);
+  tokens.setHidden(USDC.contract, false);
+  tokens.setAllHidden(false);
+  assert.deepEqual(tokens.getState().hidden, []);
+  assert.equal(tokens.getState().shown.length, 5);
+  tokens.setAllHidden(false);
+  assert.equal(told, 3);
+});
+
+test('a token says what it is on the network', () => {
+  assert.equal(tokenKind(BUILT_IN[0] as TokenInfo), 'native');
+  assert.equal(tokenKind(BUILT_IN[1] as TokenInfo), 'contract');
+  assert.equal(tokenKind(USDC), 'asset');
+  assert.equal(tokenKind(added(C1, 'ABC')), 'asset');
+  assert.equal(tokenKind(added(C2, 'OWN', 'contract')), 'contract');
 });
 
 test('tokens with the same code are told apart by where they come from', () => {

@@ -292,7 +292,7 @@ Good to know:
 - The code alone does not say which wallet it opens. Keep the wallet's address with it
 - A recovery adds a key and removes none. The earlier passkey works until its rules are removed in Security
 - A passkey made by a recovery is named "JAYX testnet wallet, added" with the date. A recovery that is started over after the device prompt leaves an unused passkey of that name on the device
-- A browser's password manager may offer to save the code field. Decline, unless that is where you want to keep the code
+- A browser's password manager may offer to save the code field. Decline, unless that is where you want to keep the code. If it also keeps the passkey, keep the code somewhere else (see "Where the passkey and the recovery code are kept")
 
 - A passkey belongs to the site address it was made on. A new cloud environment has a new address, so wallets made on the old one do not show up there
 - The public faucet cannot pay a wallet directly. The page makes a throwaway account, lets the faucet fund it and passes 1,000 test XLM on. Its key is not kept
@@ -601,6 +601,34 @@ What these are and are not:
 - The Terms and the Privacy Policy are short statements of what is true of this build. They are not legal texts
 - Green is used for the dot of the network in use and for nothing else
 - Not seen: any of this on a phone, and a real "reduce motion" setting. The test browser draws a frame only now and then, so the slide was seen as single steps
+
+### The panel as it was left, all tokens at once, what a token is, and where the passkey is kept
+
+Additions of 2026-12-23, after the currency became USD or EUR.
+
+237. **The panel stays closed.** Make the window wider than about 900 points and dock the panel to the right or the left, so that it stands beside the page. Close it. Press **Tokens** under the balances, then **Back to the wallet**. The panel is still closed. Reload the page: still closed
+238. **And it stays open.** Open the panel, press **Contacts** in it, then **Back**. The panel is open. Reload the page: still open
+239. **A panel over the page starts closed.** In a narrow window, or with the panel docked to the bottom or the top, open the panel, press **Contacts**, then **Back**. The first screen is in view and the panel is closed, as before. What check 237 kept does not open it here
+240. **Hide all, show all.** Open **Tokens**. Above the list press **Hide all**: every token except XLM carries HIDDEN, and only **Show all** is offered. Back on the first screen only XLM is listed and the link reads "Tokens (N hidden)". Press **Show all** in Tokens: every token shows again, and only **Hide all** is offered. With some hidden and some shown, both are there
+241. **A token's code is a link.** On the first screen each code in the balance list has a small arrow after it. Press a code: the explorer opens in a new tab, on the page of that token's contract. The amount at the right is not part of the link
+242. **What a token is.** Under each code stands one word. **Native** for XLM. **Classic** for USDC, EURC and any classic asset you added. **Contract** for JTEST and any custom contract you added. A token you added, and one that shares its code with another, has the short form of its issuer or contract after the word. In **Tokens** the built-in ones read "Classic asset" or "Custom contract" too
+243. **Where the passkey is kept, in words.** Sign out. The card that creates a wallet says that the device decides where the passkey is kept, and names a phone's password manager. In **Security**, on the page that shows a new recovery code, the text says to keep the code apart from a password manager that already keeps the passkey
+
+What these are and are not:
+
+- A panel beside the page is part of the page's layout, so how it was left is kept with the other display settings, in this browser. A panel that lies over the page is a layer, like a screen: it starts closed, and the browser's Back button closes it
+- Hiding all is the same as hiding each one. A hidden token is still read, still counted by a spending limit and still shown in a review
+- **Classic** means an asset of an issuer that the network itself keeps, reached through the contract the network gives every asset. **Contract** means a token that is a program of its own, written by whoever made it. Both answer the same calls, so balances and payments work the same way. The difference is who holds the rules: the network, or the token's own code. The fee sponsor pays for a classic asset you added and for no custom contract you added
+- The explorer link opens the token's contract page for every kind, the network's own token included
+
+Where the passkey and the recovery code are kept:
+
+- The wallet does not choose where a passkey is kept. It asks the device for a passkey that the device can find again by itself, and the device or the browser decides. A phone usually keeps it in its password manager, Google Password Manager on Android and iCloud Keychain on an iPhone, which also brings it to the person's other devices. A computer may keep it on that one device
+- A passkey kept by a password manager survives a lost phone. It is as safe as the account behind that password manager: whoever gets into the account and past its screen lock has the passkey
+- The recovery code can be kept in a password manager too. **Copy the code** is there for that. The wallet has no button of its own that writes into a password manager, and a browser may offer to save the field where the code is typed back
+- Do not keep the code in the password manager that keeps the passkey. The code is for the day the passkey is gone, and losing that one account would then lose both
+- A second passkey on a device of another maker (checks 74 to 82) is the other way to not depend on one account
+- Not seen: a passkey made on a phone. The checks so far ran with a passkey that stays on one computer and with a simulated one
 
 Good to know:
 

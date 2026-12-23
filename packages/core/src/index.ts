@@ -8,7 +8,7 @@ export type { AddressKind, AddressProblem, ParsedAddress } from './address/index
 export { WALLET_NAME_MAX, checkWalletName, typeWalletName } from './names/index.ts';
 export type { WalletNameCheck } from './names/index.ts';
 export {
-  ADDED_TOKENS_MAX, readTokenList, searchTokenList, readTokenAsk, checkToken, tokenOrigin, sponsorPaysToken, readTokens, createTokens,
+  ADDED_TOKENS_MAX, readTokenList, searchTokenList, readTokenAsk, checkToken, tokenOrigin, tokenKind, sponsorPaysToken, readTokens, createTokens,
 } from './tokens/index.ts';
 export type {
   ListEntry, TokenList, TokenListRead, TokenAsk, TokenAskRead, TokenCandidate, TokenFacts, TokenCaution, TokenCheck,

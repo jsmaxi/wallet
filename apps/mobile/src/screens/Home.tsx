@@ -3,7 +3,7 @@
 // lies the wallet panel, which slides in from an edge and holds everything else.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, ratesPer, sumWorth, tokenOrigin, truncateMiddle } from '@jayx/core';
+import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, ratesPer, sumWorth, tokenKind, tokenOrigin, truncateMiddle } from '@jayx/core';
 import type { SessionState, TokenInfo, Wallet } from '@jayx/core';
 import { SUPPORT_URL } from '../config';
 import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
@@ -33,6 +33,9 @@ const minute = (time: number) => new Date(time).toLocaleTimeString(undefined, { 
 // Where prices come from, and how worth is written: a worth with two decimals, the price of one with up to four.
 // What worth is counted in is the person's choice, among the tokens that have a price.
 const QUOTE = TESTNET.priceFeed;
+// What a token is on the network, in one word under its code, and in full for a screen reader.
+const KIND_WORDS = { native: 'Native', asset: 'Classic', contract: 'Contract' } as const;
+const KIND_SPOKEN = { native: 'the network\'s own token', asset: 'a classic asset', contract: 'a token that is its own contract' } as const;
 // What a wallet like this is expected to do one day. None of it is built: each needs a protocol on the test network first.
 const LATER: { icon: IconName; label: string }[] = [
   { icon: 'swap', label: 'Swap' }, { icon: 'bridge', label: 'Bridge' }, { icon: 'chart', label: 'Perps' },
@@ -72,13 +75,14 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   const name = useWalletName(wallet.address);
   const picture = usePictureVariation(wallet.address);
   const priced = usePrices();
-  const { edge: chosenEdge, density, hidden, theme, currency } = usePrefs();
+  const { edge: chosenEdge, density, hidden, theme, currency, panelOpen } = usePrefs();
   // After a recovery on this browser, until the person has seen it or opened Settings.
   const [recovered, setRecovered] = useState(() => wasRecoveredHere(wallet.address));
   // The window's width as this screen has it. Zero until it has been laid out.
   const [width, setWidth] = useState(0);
-  // Null: the person has not opened or closed the panel yet.
-  const [pressed, setPressed] = useState<boolean | null>(null);
+  // Whether a panel that lies over the page is open. It is a layer of this visit to the screen and starts closed.
+  // A panel that stands beside the page is kept with the other preferences instead, so it comes back as it was left.
+  const [over, setOver] = useState(false);
   // Which of the things that are not built yet was pressed last, to say so right under it.
   const [later, setLater] = useState<string | null>(null);
   // How many balance lines are on the page. More are added at the end of the list, on request.
@@ -98,10 +102,13 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   }
 
   const edge = dockFor(chosenEdge, width);
-  // A panel that stands beside the page starts open. One that would lie over the page starts closed.
-  const open = pressed ?? (width > 0 && !sheetCovers(edge, width));
+  // A panel that stands beside the page is open unless the person closed it, here or on an earlier visit.
+  // One that lies over the page starts closed.
+  const covers = sheetCovers(edge, width);
+  const open = width > 0 && (covers ? over : panelOpen ?? true);
+  const setOpen = (next: boolean) => { if (covers) setOver(next); else prefs.set({ panelOpen: next }); };
   // A panel that lies open over the page is a layer of its own: the browser's Back button closes it.
-  useBackCloses(open && width > 0 && sheetCovers(edge, width), () => setPressed(false));
+  useBackCloses(open && covers, () => setOver(false));
 
   const ready = funds.status === 'ready';
   const empty = ready && funds.items.every((item) => item.units === 0n);
@@ -178,16 +185,26 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
           const rows = listed.map((item, index) => {
             const line = worthOf(item.token.contract);
             const origin = tokenOrigin(item.token, tokenList.all);
+            const kind = tokenKind(item.token);
             const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null;
             return (
               // One line for each token: its coin and symbol at the left, how much there is at the right.
               <View key={item.token.contract} style={[styles.balance, index > 0 && styles.balanceNext]}>
                 <View style={styles.coin}><TokenIcon art={tokenArtFor(item.token)} size={32} /></View>
-                {/* A token the person added, or one that shares its code with another, says where it comes from. */}
-                <View>
-                  <Text style={styles.symbol}>{item.token.symbol}</Text>
-                  {origin !== null ? <Text style={styles.origin} accessibilityLabel={item.token.issuer ? `of the issuer ${origin}` : `the contract ${origin}`}>{origin}</Text> : null}
-                </View>
+                {/* The code is a link to the token's contract on the explorer. Under it: what kind of token it is, and
+                    for a token the person added, or one that shares its code with another, where it comes from. */}
+                <Pressable
+                  accessibilityRole="link"
+                  aria-label={`${item.token.symbol}, ${KIND_SPOKEN[kind]}${origin !== null ? (item.token.issuer ? `, of the issuer ${origin}` : `, the contract ${origin}`) : ''}. Opens its contract on the explorer`}
+                  onPress={() => void Linking.openURL(explorerLink(TESTNET, 'contract', item.token.contract))}
+                  style={({ pressed }) => [styles.tokenLink, pressed && styles.tokenLinkDown]}
+                >
+                  <View style={styles.symbolLine}>
+                    <Text style={styles.symbol}>{item.token.symbol}</Text>
+                    <Icon name="external" size={12} tone="soft" />
+                  </View>
+                  <Text style={styles.origin} numberOfLines={1}><Text style={styles.kind}>{KIND_WORDS[kind]}</Text>{origin !== null ? ` · ${origin}` : ''}</Text>
+                </Pressable>
                 <View style={styles.balanceSide}>
                   {item.units === null ? (
                     <Text style={styles.unreadValue}>could not be read</Text>
@@ -350,9 +367,9 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
       </Screen>
 
       <WalletSheet
-        open={open} onOpenChange={setPressed}
-        // Moving the panel is done from inside it, so it stays as it is, open, on its new edge.
-        edge={edge} onEdge={(next) => { setPressed(open); prefs.set({ edge: next }); }}
+        open={open} onOpenChange={setOpen}
+        // Moving the panel is done from inside it, so it stays as it is, open, on its new edge, whether that edge lies over the page or beside it.
+        edge={edge} onEdge={(next) => { setOver(open); prefs.set({ edge: next, panelOpen: open }); }}
         density={density} onDensity={(next) => prefs.set({ density: next })}
         theme={theme} onTheme={(next) => prefs.set({ theme: next })}
         address={truncateMiddle(wallet.address)} hidden={hidden}
@@ -423,6 +440,11 @@ const styles = StyleSheet.create({
   coin: { width: 32, alignItems: 'center', marginRight: space.m },
   symbol: { fontFamily: fonts.text, color: colors.text, fontSize: sizes.body, fontWeight: weights.strong },
   origin: { fontFamily: fonts.mono, color: colors.soft, fontSize: 11, lineHeight: 14 },
+  kind: { fontFamily: fonts.text },
+  // The link takes the whole height of its line, so that a finger has room.
+  tokenLink: { alignSelf: 'stretch', justifyContent: 'center', minWidth: 44, flexShrink: 1 },
+  tokenLinkDown: { opacity: 0.6 },
+  symbolLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   unreadValue: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.hint },
   tokensLine: { alignItems: 'flex-start', marginTop: space.xs },
   balanceSide: { flex: 1, alignItems: 'flex-end', marginLeft: space.m },
