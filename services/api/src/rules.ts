@@ -242,6 +242,35 @@ export function checkFee(totalFee: bigint, policy: SponsorPolicy): Decision {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Request sizes
+// ---------------------------------------------------------------------------------------------
+
+/** The call of a request, as base64 text. The largest one the app builds is far below this. */
+export const MAX_CALL_CHARS = 8_192;
+
+/**
+ * One approval of a request, as base64 text. An approval signed by a passkey takes about
+ * 1,100 characters. One that also carries an ML-DSA public key and signature takes about
+ * 6,300 (ML-DSA-44), 8,300 (ML-DSA-65) or 10,900 (ML-DSA-87), as measured on the test network.
+ */
+export const MAX_APPROVAL_CHARS = 12_288;
+
+export const MAX_APPROVALS = 4;
+
+/**
+ * Whether the two parts of a request are text of a size the sponsor reads at all.
+ * Says nothing about what they hold. Answers the part that does not fit.
+ */
+export function checkRequestSize(func: unknown, auth: unknown): 'ok' | 'func' | 'auth' {
+  if (typeof func !== 'string' || func === '' || func.length > MAX_CALL_CHARS) return 'func';
+  if (!Array.isArray(auth) || auth.length > MAX_APPROVALS) return 'auth';
+  for (const entry of auth) {
+    if (typeof entry !== 'string' || entry === '' || entry.length > MAX_APPROVAL_CHARS) return 'auth';
+  }
+  return 'ok';
+}
+
+// ---------------------------------------------------------------------------------------------
 // Request limits
 // ---------------------------------------------------------------------------------------------
 

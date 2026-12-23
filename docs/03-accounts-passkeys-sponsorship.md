@@ -146,11 +146,12 @@ Owner's direction (2026-12-20): **smart account is the default; classic is the f
 
 - **Live:** CAP-87 (Protocol 30) `verify_sig_ml_dsa_44/65/87` host functions for contracts. ML-DSA-65: 1,952-byte key, 3,309-byte signature
 - **Not PQ yet:** G-accounts, transaction envelopes, fee payers/relayers, consensus — all Ed25519
-- **Planned:** SDF Stage 2 — PQ signers on G-accounts via `set_options`, 2027 ("Q1 2027" appears only in secondary coverage)
+- **Planned:** SDF Stage 2 — PQ signers on G-accounts via `set_options`, planned for Q1 2027 (the Foundation's Quantum Readiness page, read 2026-12-23)
 - **Passkeys:** ML-DSA has COSE identifiers (RFC 9964); 1Password and Dashlane can create ML-DSA passkeys; **no Apple/Google/Microsoft platform support**, no certified authenticators → an ML-DSA key on a phone today is app-managed, not hardware-backed
 - **What a smart account can do now:** add an ML-DSA signer through a custom (unaudited) verifier, require passkey **and** ML-DSA in one rule, later drop P-256 — same address throughout
 - **Caveats:** P-256 public keys are already on-chain; the upgrade path is guarded by P-256 until rotated; ML-DSA context-string convention unsettled (#2091)
 - **Our stance:** crypto-agile signer abstraction now; ML-DSA signer as an opt-in "advanced" feature on testnet; mainnet only with an audited verifier; publish a plain-language PQ plan; follow Manatee and SDF's quantum-readiness docs
+- **Proof and plan (2026-12-23): `docs/21-post-quantum.md`.** A rule needing passkey and ML-DSA together works on the deployed account with a verifier already on the test network, for 44, 65 and 87. Costs, what our own code lacks, and the recommended stages are there
 
 ## Classic vs smart account (reference table)
 

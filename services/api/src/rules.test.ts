@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkCall, checkFee, checkWalletCode, createWindowLimiter, listSetting, needsTokenLook, stroopsSetting } from './rules.ts';
+import {
+  MAX_APPROVALS, MAX_APPROVAL_CHARS, MAX_CALL_CHARS,
+  checkCall, checkFee, checkRequestSize, checkWalletCode, createWindowLimiter, listSetting, needsTokenLook, stroopsSetting,
+} from './rules.ts';
 import type { ApproveFacts, AuthFacts, CallFacts, ClaimFacts, CreateWalletFacts, SponsorPolicy, TransferFacts, WalletRuleFacts } from './rules.ts';
 
 // Made-up values in the right shapes. None of them exists on any network.
@@ -242,6 +245,32 @@ test('the fee limit is inclusive and refuses anything above it', () => {
   const over = checkFee(5_000_001n, policy);
   assert.ok(!over.ok && over.code === 'fee-too-high');
   assert.equal(checkFee(-1n, policy).ok, false);
+});
+
+test('a request fits when its call and each approval are text within their limits', () => {
+  const approval = (chars: number) => 'A'.repeat(chars);
+  assert.equal(checkRequestSize('AAAA', []), 'ok');
+  // Measured on the test network: an approval by a passkey alone, and by a passkey with
+  // an ML-DSA-44, ML-DSA-65 or ML-DSA-87 signature beside it.
+  for (const chars of [1_104, 6_240, 8_284, 10_892]) {
+    assert.equal(checkRequestSize('AAAA', [approval(chars)]), 'ok');
+  }
+  assert.equal(checkRequestSize('AAAA', [approval(MAX_APPROVAL_CHARS)]), 'ok');
+  assert.equal(checkRequestSize('AAAA', [approval(MAX_APPROVAL_CHARS + 1)]), 'auth');
+  assert.equal(checkRequestSize(approval(MAX_CALL_CHARS), []), 'ok');
+  assert.equal(checkRequestSize(approval(MAX_CALL_CHARS + 1), []), 'func');
+});
+
+test('a request with a missing, empty or wrongly shaped part does not fit', () => {
+  assert.equal(checkRequestSize(undefined, []), 'func');
+  assert.equal(checkRequestSize('', []), 'func');
+  assert.equal(checkRequestSize(7, []), 'func');
+  assert.equal(checkRequestSize('AAAA', undefined), 'auth');
+  assert.equal(checkRequestSize('AAAA', 'AAAA'), 'auth');
+  assert.equal(checkRequestSize('AAAA', ['AAAA', '']), 'auth');
+  assert.equal(checkRequestSize('AAAA', ['AAAA', 7]), 'auth');
+  assert.equal(checkRequestSize('AAAA', Array.from({ length: MAX_APPROVALS }, () => 'AAAA')), 'ok');
+  assert.equal(checkRequestSize('AAAA', Array.from({ length: MAX_APPROVALS + 1 }, () => 'AAAA')), 'auth');
 });
 
 test('the limiter counts per client and overall, and starts again each window', () => {

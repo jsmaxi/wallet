@@ -2,6 +2,7 @@
 // This is the only file that takes a request's transaction data apart. Anything it does not
 // recognise is reported as "unsupported", so that the rules refuse it.
 import { Address, StrKey, hash, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { MAX_APPROVALS, checkRequestSize } from './rules.ts';
 import type { AuthFacts, CallFacts } from './rules.ts';
 
 /** A request that cannot be read at all. */
@@ -12,9 +13,6 @@ export type ReadCall = {
   auth: xdr.SorobanAuthorizationEntry[];
   facts: CallFacts;
 };
-
-const MAX_FIELD_CHARS = 8_192;
-const MAX_AUTH_ENTRIES = 4;
 
 // The decoded values are read through these loose shapes. Every field is optional on purpose:
 // a request can hold anything, and a missing part must lead to a refusal, never to a crash.
@@ -159,17 +157,13 @@ function createWalletFacts(create: LooseCreate, auth: LooseAuth[]): CallFacts {
 /** Reads `{func, auth}` as sent by the app. Throws `BadRequest` when it is not that. */
 export function readCall(body: unknown): ReadCall {
   const input = (body !== null && typeof body === 'object' ? body : {}) as { func?: unknown; auth?: unknown };
-  if (typeof input.func !== 'string' || input.func === '' || input.func.length > MAX_FIELD_CHARS) {
-    throw new BadRequest('"func" must be a base64 string.');
-  }
-  if (!Array.isArray(input.auth) || input.auth.length > MAX_AUTH_ENTRIES
-    || !input.auth.every((entry) => typeof entry === 'string' && entry !== '' && entry.length <= MAX_FIELD_CHARS)) {
-    throw new BadRequest(`"auth" must be a list of at most ${MAX_AUTH_ENTRIES} base64 strings.`);
-  }
+  const size = checkRequestSize(input.func, input.auth);
+  if (size === 'func') throw new BadRequest('"func" must be a base64 string.');
+  if (size === 'auth') throw new BadRequest(`"auth" must be a list of at most ${MAX_APPROVALS} base64 strings.`);
   let func: xdr.HostFunction;
   let auth: xdr.SorobanAuthorizationEntry[];
   try {
-    func = xdr.HostFunction.fromXdr(input.func, 'base64');
+    func = xdr.HostFunction.fromXdr(input.func as string, 'base64');
     auth = (input.auth as string[]).map((entry) => xdr.SorobanAuthorizationEntry.fromXdr(entry, 'base64'));
   } catch {
     throw new BadRequest('"func" or "auth" is not valid transaction data.');
