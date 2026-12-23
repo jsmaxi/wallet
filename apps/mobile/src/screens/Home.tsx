@@ -17,6 +17,7 @@ import { ActivityCard } from '../ActivityList';
 import { useActivity } from '../useActivity';
 import { useBalances } from '../useBalances';
 import { useKeys } from '../useKeys';
+import { useLastSignIn } from '../lastSignIn';
 import { useLimits } from '../useLimits';
 import { usePrices } from '../usePrices';
 import { useWalletName, walletNames } from '../walletName';
@@ -60,6 +61,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   const { balances, funds } = useBalances(wallet.address);
   const { activity, state: recent } = useActivity(wallet.address);
   const keys = useKeys(wallet.address).state;
+  // When this wallet was signed in to on this browser before the visit going on now.
+  const lastSignIn = useLastSignIn(wallet.address);
   const limits = useLimits(wallet.address).state;
   const name = useWalletName(wallet.address);
   const priced = usePrices();
@@ -307,6 +310,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
           <Heading>Not in this build</Heading>
           <Hint>Swap, bridge, buying and selling, and the main network are not part of this test build.</Hint>
         </Card>
+
+        <Text style={styles.lastSignIn}>
+          {lastSignIn === null
+            ? 'Last signed in on this browser: this is the first time.'
+            : `Last signed in on this browser: ${lastSignIn}.`}
+        </Text>
       </Screen>
 
       <WalletSheet
@@ -360,6 +369,8 @@ const styles = StyleSheet.create({
   // Without a least width of zero the address, one long word, would keep its full width and push the button off the page.
   owner: { flex: 1, minWidth: 0, fontFamily: fonts.mono, color: colors.soft, fontSize: sizes.small, lineHeight: 18 },
   ownerCopy: { marginVertical: -6, marginRight: -space.m },
+  // The last line of the page, right above the disclaimer and in its quiet tone.
+  lastSignIn: { fontFamily: fonts.text, color: colors.dim, fontSize: sizes.small, lineHeight: 17, marginTop: space.xl },
   ownerNote: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, lineHeight: 18, marginTop: 2 },
   ownerName: { fontFamily: fonts.text, color: colors.text, fontWeight: weights.strong },
   head: { flexDirection: 'row', alignItems: 'flex-end', marginRight: -space.s },

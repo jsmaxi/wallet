@@ -3,10 +3,11 @@
 // settings and, last, signing out. The balances, Send, Receive and Paste are on the first screen itself:
 // the panel does not repeat them.
 // It is given everything it shows: it reads nothing, signs nothing and keeps nothing itself.
+// Its handle opens and closes it, by a press or by a pull.
 // One layout for all four edges: only the direction changes.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { ViewStyle } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { PanResponderGestureState, ViewStyle } from 'react-native';
 import { WALLET_NAME_MAX, typeWalletName } from '@jayx/core';
 import { ALWAYS_SCROLLBAR } from './pageHead';
 import { WIDE_WINDOW } from './prefs';
@@ -32,6 +33,22 @@ const HIDDEN = HIDDEN_AMOUNT;
 const upright = (edge: DockEdge): boolean => edge === 'bottom' || edge === 'top';
 /** How wide the open part is at the left or right of a window this wide. */
 const panelWidthFor = (windowWidth: number): number => Math.max(240, Math.min(360, windowWidth - SHEET_RAIL - space.xl));
+
+/** A pull shorter than this, in points, is a press and not a drag. */
+const DRAG_STARTS_AT = 6;
+/** Faster than this, in points per millisecond, a pull is a flick: its direction alone decides. */
+const FLICK = 0.3;
+/** A slower pull changes the panel once it has carried it this share of the way. */
+const DRAG_CARRIES = 1 / 3;
+/** A browser reports a press on the handle when a mouse lets go of it after a drag. For this long, that is not a press. */
+const PRESS_AFTER_DRAG_MS = 150;
+
+/** How far a pull went toward open, for a panel docked at this edge. Negative: toward closed. */
+const toward = (edge: DockEdge, x: number, y: number): number =>
+  edge === 'bottom' ? -y : edge === 'top' ? y : edge === 'left' ? x : -x;
+/** How far it went along the edge instead, which a drag of the panel is not. */
+const aside = (edge: DockEdge, x: number, y: number): number => Math.abs(upright(edge) ? x : y);
+const share = (value: number): number => Math.max(0, Math.min(1, value));
 
 /** True when the open sheet lies over the page. On a wide window a side dock stands beside the page instead. */
 export const sheetCovers = (edge: DockEdge, windowWidth: number): boolean => upright(edge) || windowWidth < WIDE_WINDOW;
@@ -112,6 +129,52 @@ export function WalletSheet(props: {
   }, [open, still, openness]);
   const extent = openness.interpolate({ inputRange: [0, 1], outputRange: [0, size] });
 
+  // The handle can be pulled as well as pressed. The panel follows the finger, and letting go either
+  // finishes the move or takes it back. The handlers are made once, so they read what is current from here.
+  const live = useRef({ open, edge, size, still, change: props.onOpenChange });
+  live.current = { open, edge, size, still, change: props.onOpenChange };
+  const pulledFrom = useRef(0);
+  const pulling = useRef(false);
+  const drag = useRef((() => {
+    const wanted = (gesture: PanResponderGestureState): boolean => {
+      const along = Math.abs(toward(live.current.edge, gesture.dx, gesture.dy));
+      return live.current.size > 0 && along > DRAG_STARTS_AT && along > aside(live.current.edge, gesture.dx, gesture.dy);
+    };
+    const letGo = (gesture: PanResponderGestureState, taken: boolean) => {
+      const now = live.current;
+      setTimeout(() => { pulling.current = false; }, PRESS_AFTER_DRAG_MS);
+      const reached = share(pulledFrom.current + toward(now.edge, gesture.dx, gesture.dy) / now.size);
+      const speed = toward(now.edge, gesture.vx, gesture.vy);
+      let next = now.open;
+      if (!taken) {
+        if (Math.abs(speed) > FLICK) next = speed > 0;
+        else next = now.open ? reached > 1 - DRAG_CARRIES : reached > DRAG_CARRIES;
+      }
+      // A change is carried on by the effect above, from wherever the pull left the panel.
+      if (next !== now.open) { now.change(next); return; }
+      Animated.timing(openness, {
+        toValue: now.open ? 1 : 0, duration: now.still ? 0 : motion.quick, easing: Easing.out(Easing.cubic), useNativeDriver: false,
+      }).start();
+    };
+    return PanResponder.create({
+      // Only a pull across the edge is taken from the button under it. A press stays a press.
+      onMoveShouldSetPanResponder: (_event, gesture) => wanted(gesture),
+      onMoveShouldSetPanResponderCapture: (_event, gesture) => wanted(gesture),
+      onPanResponderGrant: () => {
+        pulling.current = true;
+        pulledFrom.current = live.current.open ? 1 : 0;
+        openness.stopAnimation((at) => { pulledFrom.current = at; });
+      },
+      onPanResponderMove: (_event, gesture) => {
+        const now = live.current;
+        if (now.size > 0) openness.setValue(share(pulledFrom.current + toward(now.edge, gesture.dx, gesture.dy) / now.size));
+      },
+      onPanResponderRelease: (_event, gesture) => letGo(gesture, false),
+      onPanResponderTerminate: (_event, gesture) => letGo(gesture, true),
+      onPanResponderTerminationRequest: () => false,
+    });
+  })()).current;
+
   // While closed, nothing inside can be reached by the keyboard or read out.
   const body = useRef<any>(null);
   useEffect(() => {
@@ -120,24 +183,28 @@ export function WalletSheet(props: {
     if (open) node.removeAttribute('inert'); else node.setAttribute('inert', '');
   }, [open]);
 
-  const toggle = () => props.onOpenChange(!open);
+  const toggle = () => { if (!pulling.current) props.onOpenChange(!open); };
   const toggleLabel = open ? 'Close the wallet panel' : 'Open the wallet panel';
 
   const handle = vertical ? (
-    <Pressable
-      accessibilityRole="button" accessibilityLabel={toggleLabel} aria-expanded={open} onPress={toggle}
-      style={[styles.bar, edge === 'top' && styles.barTop]}
-    >
-      <View style={[styles.grip, edge === 'top' ? styles.gripBelow : styles.gripAbove]} />
-      <View style={styles.barSide}><Owner name={props.name} address={props.address} hidden={hidden} /></View>
-    </Pressable>
+    <View style={styles.puller} {...drag.panHandlers}>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={toggleLabel} aria-expanded={open} onPress={toggle}
+        style={[styles.bar, edge === 'top' && styles.barTop]}
+      >
+        <View style={[styles.grip, edge === 'top' ? styles.gripBelow : styles.gripAbove]} />
+        <View style={styles.barSide}><Owner name={props.name} address={props.address} hidden={hidden} /></View>
+      </Pressable>
+    </View>
   ) : (
-    <Pressable accessibilityRole="button" accessibilityLabel={toggleLabel} aria-expanded={open} onPress={toggle} style={styles.rail}>
-      {/* Equal room above and below keeps the grip in the middle of the rail. */}
-      <View style={styles.railIcon} />
-      <View style={styles.gripUpright} />
-      <View style={styles.railIcon} />
-    </Pressable>
+    <View style={styles.puller} {...drag.panHandlers}>
+      <Pressable accessibilityRole="button" accessibilityLabel={toggleLabel} aria-expanded={open} onPress={toggle} style={styles.rail}>
+        {/* Equal room above and below keeps the grip in the middle of the rail. */}
+        <View style={styles.railIcon} />
+        <View style={styles.gripUpright} />
+        <View style={styles.railIcon} />
+      </Pressable>
+    </View>
   );
 
   const content = (
@@ -295,6 +362,9 @@ const DOCK = StyleSheet.create({
 // then the page's box is shorter than the screen, and a sheet pinned to the box would hang above the
 // bottom edge by the height of that bar. A native build has no such bar and keeps the plain form.
 const PINNED = (Platform.OS === 'web' ? { position: 'fixed' } : {}) as ViewStyle;
+// A pull on the handle belongs to the panel. Without this a phone's browser would also scroll or
+// reload the page with it, and a mouse would select the words on the bar.
+const PULLED = (Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none' } : {}) as ViewStyle;
 
 const styles = StyleSheet.create({
   // Fills the screen and lets presses through to the page wherever the sheet is not.
@@ -310,6 +380,8 @@ const styles = StyleSheet.create({
   // As tall as the window and no taller, however long the content: the part inside scrolls.
   sheetSideways: { flexDirection: 'row', flexShrink: 1, flexBasis: 0, minHeight: 0 },
 
+  // Around the handle: it takes the pulls, the button inside it takes the presses.
+  puller: { ...PULLED },
   bar: { minHeight: SHEET_BAR, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl, paddingTop: space.m, paddingBottom: space.xs },
   barTop: { paddingTop: space.xs, paddingBottom: space.m },
   grip: { position: 'absolute', alignSelf: 'center', left: '50%', marginLeft: -20, width: 40, height: 4, borderRadius: 2, backgroundColor: colors.edge },
@@ -321,7 +393,7 @@ const styles = StyleSheet.create({
   barName: { ...text, color: colors.text, fontSize: sizes.label, fontWeight: weights.bold },
   barAddress: { color: colors.soft, fontSize: sizes.hint, fontFamily: fonts.mono, marginTop: 2 },
 
-  rail: { width: SHEET_RAIL, alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.l },
+  rail: { flexGrow: 1, width: SHEET_RAIL, alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.l },
   railIcon: { width: 28, height: 28 },
   gripUpright: { width: 4, height: 40, borderRadius: 2, backgroundColor: colors.edge },
 

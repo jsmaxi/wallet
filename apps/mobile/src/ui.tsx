@@ -1,12 +1,11 @@
 // Shared building blocks for the screens. Their look comes from theme.ts and the brand drawings.
 import { useRef, useState } from 'react';
-import type { ComponentRef, ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ViewStyle } from 'react-native';
 import type { ExplainedError, Risk } from '@jayx/core';
 import { useScheme } from './appearance';
 import { Icon, IconButton } from './icons';
-import { useReducedMotion } from './useReducedMotion';
 import type { IconName } from './icons';
 import { LOGO_HORIZONTAL, LOGO_HORIZONTAL_ON_LIGHT, LOGO_STACKED, LOGO_STACKED_ON_LIGHT, drawingUri } from './brand';
 import { LIFT, TARGET, colors, figures, fonts, radius, raised, safe, sizes, space, tones, weights } from './theme';
@@ -40,6 +39,13 @@ function roomBeside(edge: Edge, size: number): ViewStyle | null {
 
 /** Less than this left to scroll counts as the end of the page. */
 const END_SLACK = 24;
+/** How much of the page's end fades out while there is more below. */
+const FADE_HEIGHT = 56;
+// From clear to the page's own ground. A browser draws it. A native build has no such drawing
+// without a library and shows the bar's line alone.
+const FADE = (Platform.OS === 'web'
+  ? { backgroundImage: `linear-gradient(to bottom, transparent, ${colors.ink})`, transitionProperty: 'opacity', transitionDuration: '150ms' }
+  : {}) as ViewStyle;
 
 /**
  * The frame of every screen: the logo and the test network marker on top, the short disclaimer at the
@@ -52,19 +58,16 @@ export function Screen({ children, hero = false, clear, foot }: {
   clear?: { edge: Edge; size: number };
   /**
    * Stays in view at the bottom of the screen while the page scrolls: for the one control a long
-   * page must not hide, such as the way back. With it, a sign shows for as long as there is more
-   * of the page below.
+   * page must not hide, such as the way back. With it, the page fades out toward the bar for as long
+   * as there is more of it below.
    */
   foot?: ReactNode;
 }) {
   const scheme = useScheme();
-  const still = useReducedMotion();
   // The network chooser under the marker: closed, open, or open after the main network was asked for.
   const [network, setNetwork] = useState<'closed' | 'open' | 'asked'>('closed');
   // How far the page has been scrolled, how much of it shows and how long it is: together they say
   // whether there is more below. Only kept for a screen with a foot.
-  // The type of what a ScrollView hands to its ref: the component itself is a function here, not that object.
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const seen = useRef({ offset: 0, view: 0, content: 0 });
   const [more, setMore] = useState(false);
   const measure = (patch: { offset?: number; view?: number; content?: number }) => {
@@ -78,11 +81,9 @@ export function Screen({ children, hero = false, clear, foot }: {
   };
   const onLayout = (event: LayoutChangeEvent) => measure({ view: event.nativeEvent.layout.height });
   const onContentSize = (_width: number, height: number) => measure({ content: height });
-  const further = () => scroller.current?.scrollTo({ y: seen.current.offset + seen.current.view * 0.8, animated: !still });
 
   const page = (
     <ScrollView
-      ref={scroller}
       style={clear ? [styles.page, roomBeside(clear.edge, clear.size)] : styles.page}
       contentContainerStyle={foot ? [styles.content, styles.contentOverFoot] : clear ? [styles.content, roomInside(clear.edge, clear.size)] : styles.content}
       keyboardShouldPersistTaps="handled"
@@ -131,13 +132,8 @@ export function Screen({ children, hero = false, clear, foot }: {
     <View style={styles.frame}>
       {page}
       <View style={styles.footBar}>
-        {/* Floats over the end of what shows, and goes once the end of the page is in view. */}
-        {more ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="More below. Scroll down" onPress={further} style={styles.more}>
-            <Icon name="arrow-down" size={16} tone="text" />
-            <Text style={styles.moreText}>More below</Text>
-          </Pressable>
-        ) : null}
+        {/* The last lines above the bar fade out while the page goes on below, and stand clear at its end. */}
+        <View aria-hidden style={[styles.fade, more ? styles.fadeShown : null]} />
         <View style={styles.footInner}>{foot}</View>
       </View>
     </View>
@@ -420,12 +416,9 @@ const styles = StyleSheet.create({
     width: '100%', maxWidth: 560, alignSelf: 'center',
     paddingBottom: safe('bottom', space.m), paddingLeft: safe('left', EDGE_SPACE.left), paddingRight: safe('right', EDGE_SPACE.right),
   },
-  more: {
-    position: 'absolute', bottom: '100%', alignSelf: 'center', marginBottom: space.s,
-    flexDirection: 'row', alignItems: 'center', minHeight: TARGET, paddingHorizontal: space.l,
-    borderRadius: TARGET / 2, backgroundColor: colors.raised, borderWidth: 1, borderColor: colors.edge,
-  },
-  moreText: { ...body, color: colors.text, fontSize: sizes.hint, fontWeight: weights.strong, marginLeft: space.s },
+  // Lies over the end of what shows, just above the bar, and lets presses through to the page.
+  fade: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: FADE_HEIGHT, opacity: 0, pointerEvents: 'none', ...FADE },
+  fadeShown: { opacity: 1 },
   // The title line of a card that can be closed: the cross sits in the corner without making the line taller.
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
   cardHeadText: { ...body, color: colors.soft, fontSize: sizes.hint, fontWeight: weights.strong },

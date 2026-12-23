@@ -7,6 +7,8 @@ export type { AddressKind, AddressProblem, ParsedAddress } from './address/index
 
 export { WALLET_NAME_MAX, checkWalletName, typeWalletName } from './names/index.ts';
 export type { WalletNameCheck } from './names/index.ts';
+export { readSignIns, noteSignIn, dayWithEnding, zoneWords, signInWords } from './signins/index.ts';
+export type { SignIns, LocalMoment } from './signins/index.ts';
 export { CONTACT_NAME_MAX, CONTACTS_MAX, checkContactName, typeContactName, readContacts, createContacts } from './contacts/index.ts';
 export type { Contact, ContactNameCheck, ContactProblem, ContactResult, Contacts, ContactsOptions } from './contacts/index.ts';
 

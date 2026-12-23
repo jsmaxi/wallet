@@ -462,7 +462,7 @@ Good to know:
 ### About keeps its Back button, shorter texts and a cross
 
 171. **Back stays.** Open the panel and press **About**. The **Back** button is at the bottom of the screen at once, without scrolling, and it stays there while the page scrolls
-172. **More below.** While the end of the About page is not in view, a small sign with a down arrow reads **More below**, just above the Back button. Press it: the page moves down by most of a screen. Scroll to the end: the sign is gone. Scroll up again: it is back
+172. **The page fades where it goes on.** While the end of the About page is not in view, its last lines fade out just above the Back button. Scroll to the end: the fade is gone and the last line stands clear. Scroll up again: it is back. There is no sign with words any more
 173. **Shorter texts.** Open the panel and press **Test funds**. The card reads "Free test funds, with no real value. Each request adds 1,000 XLM or 1,000 JTEST." and, above the faucet button, "USDC and EURC come from their issuer's faucet. Choose Stellar testnet there and paste this wallet's address."
 174. **The cross.** Press TESTNET. The card has a cross in its top right corner and no "Close" link. The cross closes the card
 175. **Sign out, apart.** Open the panel and scroll to its end. There is clear space between the last line above and **Sign out**, more than between any other two lines
@@ -477,7 +477,7 @@ Good to know:
 181. **The eye hides the address.** Press the eye. The amounts turn into dots, and so does the address, both above the balances and on the bar of the wallet panel. The wallet's name stays. Press the eye again: all of it is back
 182. **DeFi Hub.** Under the three main buttons a row titled DEFI HUB, with the words COMING LATER at its right end, holds five small tiles with a broken outline: Swap, Bridge, Perps, Stocks and NFTs. Press Swap: a line under the row says that Swap is not built yet. Press it again: the line is gone. Nothing else happens
 183. **Support, language and no logo in the panel.** Open the panel. If the build names a support address, the list has a line **Support**, which opens that address in the browser. The address comes from the build setting `EXPO_PUBLIC_SUPPORT_URL`. In a run without that setting the line is not there, which is right. Press **Display settings**: the last choice is **Language** with **EN** alone, chosen. On a wide window choose **Dock to: Left**: the narrow strip at the side shows its grip and no logo
-184. **Back stays, everywhere.** Open Send, Receive, Paste, Test funds, Security and Contacts in turn. Each has its Back, Cancel or Done button at the bottom of the screen at once, and it stays there while the page scrolls. Where the page is longer than the screen the sign **More below** stands above it. On a review, while the device is asked or the transaction is sent, Cancel is greyed
+184. **Back stays, everywhere.** Open Send, Receive, Paste, Test funds, Security and Contacts in turn. Each has its Back, Cancel or Done button at the bottom of the screen at once, and it stays there while the page scrolls. Where the page is longer than the screen, its last lines fade out above the button. On a review, while the device is asked or the transaction is sent, Cancel is greyed
 185. **Add a contact.** Open the panel and press **Contacts**. The screen starts with a caution: a name is only a label. Type `Alice-B!` as the name: the field reads `AliceB`. Paste an address with its last characters cut off and press **Save the contact**: a message says the address does not check out. Paste a whole address and save: the list shows the name, what kind of address it is and the address in groups of four
 186. **No two alike.** Try to save a second contact with the same name in other capitals: it is refused. Try to save the same address under another name: the message says under which name it is saved already
 187. **A secret key is not kept.** Only with a throwaway test key: paste a secret key into the address field. The field is emptied at once and a message says why
@@ -520,7 +520,7 @@ Good to know about the raised look:
 
 ### Copy the address from the first screen
 
-201. **The copy button.** After the address at the top of the first screen stands a small icon of two sheets. Press it. The icon turns into a tick and a line under the address says that the address was copied. After about four seconds both are back as before. Paste somewhere: it is the whole address, 56 characters, without the name
+201. **The copy button.** After the address at the top of the first screen stands a small grey icon of two sheets. Press it. The icon turns into a tick and a line under the address says that the address was copied. After about four seconds both are back as before. Paste somewhere: it is the whole address, 56 characters, without the name
 202. **Hidden, it still copies.** Press the eye, so that the address shows as dots. Press the copy button: the same line appears, the address stays hidden on the screen, and pasting gives the whole address
 203. **When the browser refuses.** If the browser does not let the page write to the clipboard, the line says that it could not copy and what to do instead. Nothing else changes
 
@@ -530,6 +530,24 @@ Good to know about the raised look:
 205. **The other edges.** Dock the panel to the top, the left and the right in turn and scroll again. The panel stays on its edge each time
 
 Why this is a check of its own: a phone's browser slides its address bar away while a page is scrolled and measures the page again only afterwards. The panel used to be placed by the page's size, so for that moment it hung above the bottom edge by the height of the address bar. It is now placed by what is visible. This was reported from a real phone and fixed without one, so check 204 on a phone is the proof
+
+### Pull the wallet panel open or shut
+
+206. **Pull it open.** With the panel docked at the bottom, put a finger on the wallet bar and pull it up. The panel comes with the finger. Let go past a third of the way and it opens fully. A press on the bar still opens it as before
+207. **Pull it shut.** Pull the bar of the open panel down and let go. It closes. A quick flick is enough in either direction, however short
+208. **A short pull goes back.** Pull the bar a little, slowly, and let go. The panel returns to where it was. Nothing opens or closes by accident, and the page under the bar does not scroll or reload while you pull
+209. **The other edges.** Dock the panel to the top, the left and the right in turn. Each one opens by pulling away from its edge and closes by pulling back toward it. With a mouse the same works by holding the button down on the bar
+
+What was tried: all four edges in a test browser at phone size, with a mouse and with made-up touch input. A real finger on a real phone has not been tried, so checks 206 to 208 on a phone are the proof. Only the bar can be pulled. A pull on the panel's own content scrolls that content.
+
+### The last sign-in
+
+210. **The first time.** In a browser where this wallet was never open before, the last line of the first screen, right above the disclaimer, reads **Last signed in on this browser: this is the first time.**
+211. **The time before.** Sign out and sign in again, or close the tab and open the wallet in a new one. The line now gives the day and time of the visit before this one, on your device's own clock, with the clock named by its distance from UTC. For example: 25th December, 14:05 (UTC+9)
+212. **Loading the page again changes nothing.** Reload the page in the same tab. The line stays the same. It does not jump to a moment ago
+213. **It stays with the wallet and the browser.** A second wallet on the same browser has its own line. The same wallet in another browser starts at "the first time" there
+
+What the line is and is not: it is kept in this browser and nowhere else. It is not stored on the network and not sent to the fee sponsor. It knows nothing about a sign-in on another device or in another browser, so it is no proof that nobody else used the wallet. Clearing the site's data removes it.
 
 Good to know:
 

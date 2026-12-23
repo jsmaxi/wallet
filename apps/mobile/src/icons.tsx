@@ -155,7 +155,7 @@ export function IconButton({ icon, label, onPress, disabled = false, size, turn 
       style={({ pressed }) => [styles.button, pressed && styles.down, disabled && styles.off]}
     >
       <Animated.View style={moving.style}>
-        {flat ? <Icon name={icon} size={size ?? 20} tone="link" /> : <CoinIcon name={icon} size={size ?? 36} face="plain" />}
+        {flat ? <Icon name={icon} size={size ?? 20} tone="soft" /> : <CoinIcon name={icon} size={size ?? 36} face="plain" />}
       </Animated.View>
     </Pressable>
   );
