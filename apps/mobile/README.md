@@ -724,6 +724,22 @@ Each tile under DEFI HUB opens a list of other projects on Stellar of that kind.
 280. **Remove and keep.** Press **Remove** under your line, then **Yes, remove**. The line is gone and a line in its place says that it was removed. Add it again and reload the page: it is still there under the kind you added it to, and not under the others
 281. **Back.** Press **Back to the wallet**, or the browser's Back button. The first screen is there again
 
+### Tiny amounts off the lists, and screens that fade in
+
+282. **Tests.** `pnpm install`, then `pnpm test` reports 475 tests and `pnpm typecheck` is clean
+283. **Tiny and empty balances.** On the first screen, under the balances, a link reads **Hide tiny and empty** with a count. Press it. Every token with nothing or next to nothing in it leaves the list, and the link now reads **Show tiny and empty**. XLM keeps its line, also when it is empty. The large figure above does not change
+284. **Kept.** Reload the page. The list is still the short one. Press **Show tiny and empty**: every line is back
+285. **No link without a reason.** In a wallet where every token holds a real amount, the link is not there
+286. **Tiny activity.** When the activity list has a line with a tiny amount, a link **Hide tiny amounts** with a count stands under the list. Press it: those lines leave, and "Show all" counts only what is left. Reload: still hidden. Press **Show tiny amounts**: they are back
+287. **A screen arrives.** Open any screen, such as Tokens, and come back. The content fades in quickly each time, while the logo line on top and the Back bar at the bottom stand still. With "reduce motion" switched on in the device's settings, nothing moves
+
+What counts as tiny:
+
+- An amount worth less than 0.01 in the currency chosen under Display settings, or nothing at all
+- For a token without a price: less than 0.01 of the token
+- Hiding only shortens a list. The worth in all still counts every token, and nothing in the wallet decides anything by it
+- Both switches are kept in this browser with the other display settings, and both start off
+
 Good to know about the hub:
 
 - The list is names and links, in no particular order. Each address was opened once on 2026-12-23 to see that an app answers there. Nothing else about the projects was checked

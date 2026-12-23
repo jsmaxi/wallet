@@ -15,6 +15,13 @@ const SCHEME_ATTRIBUTE = 'data-jayx-scheme';
  * to show them. A native build has its own setting for this.
  */
 export const ALWAYS_SCROLLBAR = 'data-jayx-scrollbar';
+/**
+ * Put on the content of a screen: it fades in and settles when the screen comes onto the page, so that
+ * a change of screen reads as a change. Short, and left out where the device asks for less movement.
+ * Without the rule below nothing is hidden: the content simply stands there.
+ */
+export const ENTERS = 'data-jayx-enters';
+const ENTER_MS = 180;
 
 /**
  * Font files the app serves itself from its own address: they lie in this app's public/fonts folder,
@@ -69,6 +76,10 @@ export function setPageHead(): void {
     `[${ALWAYS_SCROLLBAR}]::-webkit-scrollbar{width:10px}`,
     `[${ALWAYS_SCROLLBAR}]::-webkit-scrollbar-track{background:${colors.raised}}`,
     `[${ALWAYS_SCROLLBAR}]::-webkit-scrollbar-thumb{background:${colors.edge};border-radius:5px;border:2px solid ${colors.raised}}`,
+    // A screen's content arriving. The movement ends where the content stands anyway, and leaves nothing behind.
+    `@keyframes jayx-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}`,
+    `[${ENTERS}]{animation:jayx-enter ${ENTER_MS}ms ease-out}`,
+    `@media (prefers-reduced-motion:reduce){[${ENTERS}]{animation:none}}`,
     // For a browser without those parts.
     `@supports not selector(::-webkit-scrollbar){[${ALWAYS_SCROLLBAR}]{scrollbar-width:thin;scrollbar-color:${colors.edge} ${colors.raised}}}`,
   ].join('\n');

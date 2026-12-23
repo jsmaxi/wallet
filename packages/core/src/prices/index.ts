@@ -248,6 +248,24 @@ export function sumWorth(items: { token: TokenInfo; units: bigint }[], rates: { 
   return { lines, total, leftOut };
 }
 
+/** An amount under one of this many parts of a whole counts as tiny: under a hundredth. */
+export const TINY_PARTS = 100n;
+
+/**
+ * Is this amount tiny? Nothing at all is. With a price: worth under a hundredth of the money the
+ * rates count in. Without a price: under a hundredth of one token, since there is nothing else to
+ * measure it by. Only ever used to leave a line off a list: nothing is decided by it.
+ */
+export function isTiny(token: TokenInfo, units: bigint, rates: { [contract: string]: Rate }): boolean {
+  if (units <= 0n) return true;
+  const rate = Object.prototype.hasOwnProperty.call(rates, token.contract) ? rates[token.contract] : undefined;
+  if (rate && rate.num > 0n && rate.den > 0n) {
+    return worthUnits(units, token.decimals, rate) * TINY_PARTS < 10n ** BigInt(WORTH_DECIMALS);
+  }
+  if (!Number.isInteger(token.decimals) || token.decimals < 0) return false;
+  return units * TINY_PARTS < 10n ** BigInt(token.decimals);
+}
+
 /**
  * The order a list of balances is shown in: what the wallet holds comes before what it does not.
  *

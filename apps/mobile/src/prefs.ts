@@ -28,10 +28,14 @@ export type Prefs = {
    * so it stands open. A panel that lies over the page is not kept here: it always starts closed.
    */
   panelOpen: boolean | null;
+  /** Balances that are empty or tiny are left off the first screen. The native token always has its line. */
+  hideTinyBalances: boolean;
+  /** Tiny amounts are left off the activity list. */
+  hideTinyActivity: boolean;
 };
 
 const KEY = 'jayx/prefs/v1';
-const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', look: '2d', currency: 'USD', panelOpen: null };
+const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', look: '2d', currency: 'USD', panelOpen: null, hideTinyBalances: false, hideTinyActivity: false };
 const EDGES: readonly string[] = ['bottom', 'top', 'left', 'right'];
 
 /** Only values the app knows are taken from what is stored. Anything else falls back to the default. */
@@ -39,7 +43,7 @@ function load(): Prefs {
   try {
     const stored: unknown = JSON.parse(globalThis.localStorage.getItem(KEY) ?? 'null');
     if (typeof stored !== 'object' || stored === null) return DEFAULTS;
-    const { edge, density, hidden, theme, look, currency, panelOpen } = stored as Record<string, unknown>;
+    const { edge, density, hidden, theme, look, currency, panelOpen, hideTinyBalances, hideTinyActivity } = stored as Record<string, unknown>;
     return {
       edge: typeof edge === 'string' && EDGES.includes(edge) ? (edge as DockEdge) : null,
       density: density === 'full' ? 'full' : 'condensed',
@@ -49,6 +53,8 @@ function load(): Prefs {
       // An earlier build counted in the tokens USDC and EURC. What was chosen then carries over.
       currency: currency === 'EUR' || currency === 'EURC' ? 'EUR' : 'USD',
       panelOpen: typeof panelOpen === 'boolean' ? panelOpen : null,
+      hideTinyBalances: hideTinyBalances === true,
+      hideTinyActivity: hideTinyActivity === true,
     };
   } catch {
     return DEFAULTS;

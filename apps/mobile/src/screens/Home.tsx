@@ -5,7 +5,7 @@
 // and space. The coins of the assets are the only things on it drawn with depth.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, ratesPer, sumWorth, tokenKind, tokenOrigin, truncateMiddle } from '@jayx/core';
+import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, isTiny, orderHoldings, ratesPer, sumWorth, tokenKind, tokenOrigin, truncateMiddle } from '@jayx/core';
 import type { SessionState, TokenInfo, Wallet } from '@jayx/core';
 import { SUPPORT_URL } from '../config';
 import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
@@ -79,7 +79,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
   const name = useWalletName(wallet.address);
   const picture = usePictureVariation(wallet.address);
   const priced = usePrices();
-  const { edge: chosenEdge, density, hidden, theme, look, currency, panelOpen } = usePrefs();
+  const { edge: chosenEdge, density, hidden, theme, look, currency, panelOpen, hideTinyBalances, hideTinyActivity } = usePrefs();
   const deep = look === '3d';
   // After a recovery on this browser, until the person has seen it or opened Settings.
   const [recovered, setRecovered] = useState(() => wasRecoveredHere(wallet.address));
@@ -138,7 +138,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
   // A token the person added that did not answer has a line too, at the end, so that it is not simply missing.
   const unread: { token: TokenInfo; units: bigint | null }[] = tokenList.shown
     .filter((token) => funds.unread.includes(token.contract)).map((token) => ({ token, units: null }));
-  const holdings: { token: TokenInfo; units: bigint | null }[] = [...orderHoldings(inView, rates), ...(ready ? unread : [])];
+  const ordered = orderHoldings(inView, rates);
+  // Balances that are empty or tiny can be left off the list. The native token always keeps its line,
+  // and so does a token that could not be read. The worth in all still counts every one of them.
+  const tinyOnes = ordered.filter((item) => !item.token.native && isTiny(item.token, item.units, rates));
+  const kept = hideTinyBalances ? ordered.filter((item) => !tinyOnes.includes(item)) : ordered;
+  const holdings: { token: TokenInfo; units: bigint | null }[] = [...kept, ...(ready ? unread : [])];
   const hiddenTokens = tokenList.hidden.length;
   const listed = holdings.slice(0, lines);
   const notListed = holdings.length - listed.length;
@@ -302,6 +307,14 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
             </ScrollView>
           );
         })()}
+        {/* Empty and tiny balances, taken off the list or put back with one press. Only there when there are any. */}
+        {ready && tinyOnes.length > 0 ? (
+          <TextButton
+            icon={hideTinyBalances ? 'eye' : 'eye-off'}
+            label={`${hideTinyBalances ? 'Show' : 'Hide'} tiny and empty (${tinyOnes.length})`}
+            onPress={() => prefs.set({ hideTinyBalances: !hideTinyBalances })}
+          />
+        ) : null}
         {/* The way to other projects on Stellar, by kind. A tile opens that kind's list inside the wallet.
             The sites themselves open from there, in a new tab. */}
         <View style={styles.laterHead}>
@@ -343,6 +356,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
 
         <ActivityCard
           state={recent} hiddenAs={hidden ? HIDDEN_AMOUNT : null} onRead={() => void activity?.read()}
+          isTiny={(item) => isTiny(item.token, item.units, rates)}
+          hideTiny={hideTinyActivity} onHideTiny={(next) => prefs.set({ hideTinyActivity: next })}
           onExplore={() => void Linking.openURL(explorerLink(TESTNET, 'contract', wallet.address))}
         />
 

@@ -97,4 +97,4 @@ Apache-2.0, see [LICENSE](LICENSE). Provided as is, without warranty.
 
 ---
 
-<p align="center"><strong>A wallet for everyone. Even your pet.</strong></p>
+<p align="center"><strong>A wallet for everyone.</strong></p>

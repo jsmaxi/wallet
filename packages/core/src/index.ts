@@ -32,7 +32,7 @@ export type { KnownWallet, KnownWallets, KnownWalletsOptions } from './wallets/i
 export { createSession } from './session/index.ts';
 export type { Session, SessionState, SessionStatus, SessionActivity } from './session/index.ts';
 
-export { createPrices, priceUnits, worthUnits, sumWorth, orderHoldings, ratesPer, WORTH_DECIMALS } from './prices/index.ts';
+export { createPrices, priceUnits, worthUnits, sumWorth, orderHoldings, isTiny, ratesPer, WORTH_DECIMALS, TINY_PARTS } from './prices/index.ts';
 export { PICTURE_GRID, PICTURE_VARIATION_MAX, walletPicture, readPictureVariation, nextPictureVariation } from './pictures/index.ts';
 export type { WalletPicture } from './pictures/index.ts';
 export type { Prices, PricesState, PricesOptions, PricePort, PriceReading, Rate, Worth, WorthLine } from './prices/index.ts';

@@ -40,16 +40,20 @@ function detail(item: ActivityItem, nameOf: (address: string) => string | null):
 /**
  * `hiddenAs` is shown in place of every amount while the balances are hidden.
  * `onExplore` opens the wallet on the explorer, where everything older than the list is.
+ * `isTiny` says which lines carry a tiny amount. With `hideTiny` those are left off, and `onHideTiny` changes that.
  */
-export function ActivityCard({ state, hiddenAs, onRead, onExplore }: {
+export function ActivityCard({ state, hiddenAs, onRead, onExplore, isTiny, hideTiny, onHideTiny }: {
   state: ActivityState; hiddenAs: string | null; onRead: () => void; onExplore: () => void;
+  isTiny: (item: ActivityItem) => boolean; hideTiny: boolean; onHideTiny: (hide: boolean) => void;
 }) {
   const [all, setAll] = useState(false);
   const saved = useContacts();
   const nameOf = (address: string): string | null => saved.find((contact) => contact.address === address)?.name ?? null;
   // Why the list covers the time it does: said on request, behind the small calendar.
   const [why, setWhy] = useState(false);
-  const shown = all ? state.items : state.items.slice(0, FIRST_LINES);
+  const tiny = state.items.filter(isTiny).length;
+  const items = hideTiny ? state.items.filter((item) => !isTiny(item)) : state.items;
+  const shown = all ? items : items.slice(0, FIRST_LINES);
   const reading = state.status !== 'ready';
   return (
     <Card>
@@ -90,8 +94,12 @@ export function ActivityCard({ state, hiddenAs, onRead, onExplore }: {
           </Pressable>
         );
       })}
-      {state.items.length > FIRST_LINES ? (
-        <TextButton label={all ? 'Show fewer' : `Show all ${state.items.length}`} onPress={() => setAll(!all)} />
+      {items.length > FIRST_LINES ? (
+        <TextButton label={all ? 'Show fewer' : `Show all ${items.length}`} onPress={() => setAll(!all)} />
+      ) : null}
+      {/* Tiny amounts, taken off the list or put back with one press. Only there when there are any. */}
+      {tiny > 0 ? (
+        <TextButton icon={hideTiny ? 'eye' : 'eye-off'} label={`${hideTiny ? 'Show' : 'Hide'} tiny amounts (${tiny})`} onPress={() => onHideTiny(!hideTiny)} />
       ) : null}
       {reading ? (
         <Progress>Reading {KEPT} from the network: {Math.round(state.covered * 100)}% read.</Progress>
@@ -102,6 +110,8 @@ export function ActivityCard({ state, hiddenAs, onRead, onExplore }: {
         </>
       ) : state.items.length === 0 ? (
         <Hint>Nothing came in or went out in {KEPT}.</Hint>
+      ) : items.length === 0 ? (
+        <Hint>Only tiny amounts came in or went out in {KEPT}.</Hint>
       ) : null}
       <Pressable accessibilityRole="link" accessibilityLabel="Explore full activity. Opens the explorer." onPress={onExplore} style={styles.explore}>
         <Text style={styles.exploreText}>Explore full activity</Text>

@@ -8,6 +8,7 @@ import { useScheme } from './appearance';
 import { Icon, IconButton } from './icons';
 import type { IconName } from './icons';
 import { LOGO_HORIZONTAL, LOGO_HORIZONTAL_ON_LIGHT, LOGO_STACKED, LOGO_STACKED_ON_LIGHT, drawingUri } from './brand';
+import { ENTERS } from './pageHead';
 import { useLook } from './prefs';
 import { LIFT, TARGET, colors, figures, fonts, motion, radius, raised, safe, sizes, space, tones, weights } from './theme';
 import { useReducedMotion } from './useReducedMotion';
@@ -87,6 +88,11 @@ function useUnfold(open: boolean) {
     onLayout: (event: LayoutChangeEvent) => setHeight(Math.ceil(event.nativeEvent.layout.height)),
   };
 }
+
+/** Marks a screen's content so that the page's own style sheet lets it fade in. Web only: elsewhere it does nothing. */
+const enters = (node: any): void => {
+  if (Platform.OS === 'web' && node && typeof node.setAttribute === 'function') node.setAttribute(ENTERS, '');
+};
 
 /**
  * The frame of every screen: the logo and the test network marker on top, the short disclaimer at the
@@ -194,7 +200,8 @@ export function Screen({ children, hero = false, clear, foot }: {
         </Animated.View>
       ) : null}
       {hero ? <Image source={{ uri: heroUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.hero} /> : null}
-      {children}
+      {/* What the screen is about arrives with a short fade. The top line and the foot stand still. */}
+      <View ref={enters}>{children}</View>
       <Text style={styles.foot}>{SHORT_DISCLAIMER}</Text>
     </ScrollView>
   );

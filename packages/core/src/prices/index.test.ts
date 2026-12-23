@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrices, orderHoldings, priceUnits, ratesPer, sumWorth, worthUnits, WORTH_DECIMALS } from './index.ts';
+import { createPrices, isTiny, orderHoldings, priceUnits, ratesPer, sumWorth, worthUnits, WORTH_DECIMALS } from './index.ts';
 import type { PriceReading, Rate } from './index.ts';
 import type { TokenInfo } from '../network/index.ts';
 
@@ -253,6 +253,32 @@ test('order of balances: without prices, and between equal worths, the given ord
   assert.deepEqual(orderHoldings([{ token: XLM, units: 7n }, { token: USDC, units: 1n }], broken).map((item) => item.token.symbol), ['USDC', 'XLM']);
 });
 
+test('tiny: nothing, or worth under a hundredth of the money counted in', () => {
+  const rates = { CXLM: { num: 1n, den: 10n }, CUSDC: { num: 1n, den: 1n } };
+  assert.equal(isTiny(XLM, 0n, rates), true);
+  assert.equal(isTiny(USDC, 0n, {}), true);
+  // 0.01 USDC is worth exactly a hundredth: not tiny. One part less is.
+  assert.equal(isTiny(USDC, 100_000n, rates), false);
+  assert.equal(isTiny(USDC, 99_999n, rates), true);
+  // XLM at 0.1: a hundredth of the money is 0.1 XLM.
+  assert.equal(isTiny(XLM, 1_000_000n, rates), false);
+  assert.equal(isTiny(XLM, 999_999n, rates), true);
+  assert.equal(isTiny(XLM, 1_000n * 10n ** 7n, rates), false);
+});
+
+test('tiny: without a price, under a hundredth of one token', () => {
+  assert.equal(isTiny(TEST, 100_000n, {}), false);
+  assert.equal(isTiny(TEST, 99_999n, {}), true);
+  // A rate that is not a real price counts as no price.
+  assert.equal(isTiny(XLM, 100_000n, { CXLM: { num: 0n, den: 0n } }), false);
+  assert.equal(isTiny(XLM, 5n, { CXLM: { num: 0n, den: 0n } }), true);
+  // A token of whole pieces only: one piece is never tiny.
+  const whole: TokenInfo = { contract: 'CNFT', symbol: 'ONE', name: 'One', decimals: 0, native: false };
+  assert.equal(isTiny(whole, 1n, {}), false);
+  // A price named like a property every object has is no price.
+  const odd: TokenInfo = { contract: 'toString', symbol: 'ODD', name: 'Odd', decimals: 7, native: false };
+  assert.equal(isTiny(odd, 10n ** 7n, {}), false);
+});
 
 test('rates can be counted in another currency, exactly', () => {
   // In the first money: A is worth 0.1, C 2.5. One of the new currency costs 1.25.
