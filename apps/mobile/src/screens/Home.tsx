@@ -1,7 +1,7 @@
 // Signed in: the first screen. The balances, then what a wallet is for: send, receive, and approve a
 // transaction made elsewhere. Then what happened lately and what would make the wallet safer. Over it
 // lies the wallet panel, which slides in from an edge and holds everything else.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, sumWorth, truncateMiddle } from '@jayx/core';
 import type { SessionState, Wallet } from '@jayx/core';
@@ -39,6 +39,8 @@ const LATER: { icon: IconName; label: string }[] = [
 const BALANCE_LINE = 64;
 const LINES_IN_VIEW = 3;
 const LINES_AT_A_TIME = 20;
+// How long the copy button shows that it worked, and its line of words stays.
+const COPIED_SHOWS_MS = 4000;
 /** Marks the list's own scroller, so that its scrollbar is always there and says that there is more. */
 const showScrollbar = (node: any): void => {
   const scroller = node && typeof node.getScrollableNode === 'function' ? node.getScrollableNode() : node;
@@ -72,6 +74,19 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   const [later, setLater] = useState<string | null>(null);
   // How many balance lines are on the page. More are added at the end of the list, on request.
   const [lines, setLines] = useState(LINES_AT_A_TIME);
+  // What the last press on the copy button came to. It goes back to 'no' by itself.
+  const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copyTimer.current !== null) clearTimeout(copyTimer.current); }, []);
+
+  // Copies the whole address, also while it is shown as dots: hiding is for eyes on the screen, and nothing is shown by copying.
+  async function copyAddress() {
+    let done = false;
+    try { await (globalThis as any).navigator.clipboard.writeText(wallet.address); done = true; } catch { done = false; }
+    setCopied(done ? 'yes' : 'failed');
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setCopied('no'), COPIED_SHOWS_MS);
+  }
 
   const edge = dockFor(chosenEdge, width);
   // A panel that stands beside the page starts open. One that would lie over the page starts closed.
@@ -107,13 +122,28 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
     <View style={styles.root} onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
       <Screen clear={{ edge, size: sheetRoom(edge, open, width) }}>
         {/* Whose wallet this is, in full: the address is what identifies it, the name in brackets is the person's own label. */}
-        <Text
-          style={styles.owner} selectable
-          accessibilityLabel={hidden ? 'Wallet address hidden' : `Wallet address ${wallet.address}${name !== null ? `, named ${name}` : ''}`}
-        >
-          {hidden ? HIDDEN_AMOUNT : wallet.address}
-          {name !== null ? <Text style={styles.ownerName}> ({name})</Text> : null}
-        </Text>
+        <View style={styles.ownerLine}>
+          <Text
+            style={styles.owner} selectable
+            accessibilityLabel={hidden ? 'Wallet address hidden' : `Wallet address ${wallet.address}${name !== null ? `, named ${name}` : ''}`}
+          >
+            {hidden ? HIDDEN_AMOUNT : wallet.address}
+            {name !== null ? <Text style={styles.ownerName}> ({name})</Text> : null}
+          </Text>
+          <View style={styles.ownerCopy}>
+            <IconButton
+              flat icon={copied === 'yes' ? 'check' : 'copy'} label={copied === 'yes' ? 'Address copied' : 'Copy the wallet address'}
+              onPress={() => void copyAddress()}
+            />
+          </View>
+        </View>
+        {copied !== 'no' ? (
+          <Text style={styles.ownerNote} accessibilityLiveRegion="polite">
+            {copied === 'yes'
+              ? 'Address copied. After pasting, check that the whole address matches.'
+              : hidden ? 'Could not copy. Open Receive and copy the address there.' : 'Could not copy. Select the address and copy it by hand.'}
+          </Text>
+        ) : null}
         <View style={styles.head}>
           <View style={styles.headTitle}><Title>{TESTNET.tokens.length > 1 ? 'Balances' : 'Balance'}</Title></View>
           <IconButton icon={hidden ? 'eye-off' : 'eye'} label={hidden ? 'Show the balances' : 'Hide the balances'} onPress={() => prefs.set({ hidden: !hidden })} />
@@ -194,8 +224,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
           <ActionTile icon="paste" label="Paste" spoken="Paste a transaction" onPress={onPaste} />
         </View>
 
-        {/* The place for what is not built yet. Each tile says so when pressed, and does nothing else. */}
-        <Text style={styles.laterTitle}>COMING LATER</Text>
+        {/* The place for what other protocols will offer. Nothing in it is built yet: the mark beside the
+            title says so, and each tile says so when pressed and does nothing else. */}
+        <View style={styles.laterHead}>
+          <Text style={styles.laterTitle}>DEFI HUB</Text>
+          <Text style={styles.laterMark}>COMING LATER</Text>
+        </View>
         <View style={styles.laterRow}>
           {LATER.map((item) => (
             <Pressable
@@ -321,7 +355,12 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   // The title with the two icon buttons at its end. They sit on the title's line, a little out to the edge.
   // The full address breaks where the line ends. It is small and quiet: it is there to be checked and copied, not read.
-  owner: { fontFamily: fonts.mono, color: colors.soft, fontSize: sizes.small, lineHeight: 18, marginTop: space.s },
+  // The copy button stands after it. Its press area is larger than the two lines of text, so it reaches out of the line a little.
+  ownerLine: { flexDirection: 'row', alignItems: 'center', marginTop: space.s },
+  // Without a least width of zero the address, one long word, would keep its full width and push the button off the page.
+  owner: { flex: 1, minWidth: 0, fontFamily: fonts.mono, color: colors.soft, fontSize: sizes.small, lineHeight: 18 },
+  ownerCopy: { marginVertical: -6, marginRight: -space.m },
+  ownerNote: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, lineHeight: 18, marginTop: 2 },
   ownerName: { fontFamily: fonts.text, color: colors.text, fontWeight: weights.strong },
   head: { flexDirection: 'row', alignItems: 'flex-end', marginRight: -space.s },
   headTitle: { flex: 1 },
@@ -347,7 +386,9 @@ const styles = StyleSheet.create({
   totalValue: { fontFamily: fonts.display, color: colors.text, fontSize: sizes.heading, fontWeight: weights.strong, ...figures },
 
   // What is not built yet: five small tiles with a broken outline, so that they do not read as buttons that do something.
-  laterTitle: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8, marginTop: space.l },
+  laterHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.l },
+  laterTitle: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8 },
+  laterMark: { fontFamily: fonts.text, color: colors.faint, fontSize: 11, fontWeight: weights.strong, letterSpacing: 0.8 },
   laterRow: { flexDirection: 'row', marginTop: space.s, marginRight: -space.s },
   later: {
     flexGrow: 1, flexBasis: 0, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingVertical: space.s, marginRight: space.s,

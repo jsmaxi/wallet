@@ -199,7 +199,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
           {!recipient.ok && recipient.problem !== 'empty' ? <Problem>{recipient.message}</Problem> : null}
           {recipient.ok ? (
             <>
-              <Hint>{recipient.kind === 'account' ? 'An account address.' : 'A contract address: a smart wallet or another contract.'} Compare the start and the end with what you were given.</Hint>
+              <Hint>{recipient.kind === 'account' ? 'An account address.' : 'A contract address: a smart wallet or another contract.'} Compare the whole address with what you were given, not only its start and end.</Hint>
               <Mono>{inGroups(recipient.address).join(' ')}</Mono>
               {savedAs(recipient.address) !== null ? <Hint>In your contacts as {savedAs(recipient.address)}.</Hint> : null}
             </>

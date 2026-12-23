@@ -16,7 +16,7 @@ export function Receive({ wallet, onClose }: { wallet: Wallet; onClose: () => vo
   async function copy() {
     try {
       await browser.clipboard.writeText(wallet.address);
-      setNote(`Copied ${truncateMiddle(wallet.address, 6, 6)}. Check the start and the end after pasting.`);
+      setNote(`Copied ${truncateMiddle(wallet.address, 6, 6)}. After pasting, check that the whole address matches.`);
     } catch {
       setNote('Could not copy. Select the address above and copy it by hand.');
     }

@@ -41,6 +41,7 @@ const SHAPES = {
   'arrow-left': '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   'arrow-right': '<path d="M5 12h14M13 6l6 6-6 6"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15h-.2A1.8 1.8 0 0 1 3 13.2V4.8A1.8 1.8 0 0 1 4.8 3h8.4A1.8 1.8 0 0 1 15 4.8V5"/>',
   book: '<path d="M7 3h11v18H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><circle cx="12" cy="9.5" r="2"/><path d="M8.8 15c.7-1.9 5.7-1.9 6.4 0"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.3c-.8.5-1.2 1-1.2 1.9M12 17h.01"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.4 3 14.6 0 18M12 3c-3 3.4-3 14.6 0 18"/>',
@@ -138,8 +139,10 @@ export function useTurn(kind: Turn = 'nudge') {
  * A button that shows only an icon. `label` is what it does, in words: read out by a screen reader
  * and shown as the title when a pointer rests on it.
  */
-export function IconButton({ icon, label, onPress, disabled = false, size = 36, turn = 'nudge' }: {
+export function IconButton({ icon, label, onPress, disabled = false, size, turn = 'nudge', flat = false }: {
   icon: IconName; label: string; onPress: () => void; disabled?: boolean; size?: number;
+  /** A plain line icon in the colour of a link, for a small button beside text. Without it the icon sits on a coin. */
+  flat?: boolean;
   /** How the icon moves when the button is pressed. */
   turn?: Turn;
 }) {
@@ -151,7 +154,9 @@ export function IconButton({ icon, label, onPress, disabled = false, size = 36, 
       accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={() => { moving.turn(); onPress(); }}
       style={({ pressed }) => [styles.button, pressed && styles.down, disabled && styles.off]}
     >
-      <Animated.View style={moving.style}><CoinIcon name={icon} size={size} face="plain" /></Animated.View>
+      <Animated.View style={moving.style}>
+        {flat ? <Icon name={icon} size={size ?? 20} tone="link" /> : <CoinIcon name={icon} size={size ?? 36} face="plain" />}
+      </Animated.View>
     </Pressable>
   );
 }

@@ -135,7 +135,7 @@ export function assessTransfer(input: RiskInput): Risk[] {
   }
 
   if (!paidBefore) {
-    add('first-time', 'info', 'First payment to this address from this browser.', `Check that ${truncateMiddle(intent.to)} is right, start and end.`);
+    add('first-time', 'info', 'First payment to this address from this browser.', `Check that ${truncateMiddle(intent.to)} is right: the whole address, not only its start and end.`);
   }
 
   return risks.sort((a, b) => ORDER[a.level] - ORDER[b.level]);

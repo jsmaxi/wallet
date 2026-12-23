@@ -475,7 +475,7 @@ Good to know:
 179. **The balance list.** On the first screen every token has one line: its coin and its symbol at the left, the amount at the right, and a thin line between two tokens. The worth of a priced token stands under its amount, at the right
 180. **What you hold comes first.** In a new wallet press **Get test JTEST** and wait. JTEST moves to the top of the list, above XLM, USDC and EURC with nothing in them. Then get test XLM: XLM is now on top, because it is held and has a price, then JTEST, then USDC and EURC.
 181. **The eye hides the address.** Press the eye. The amounts turn into dots, and so does the address, both above the balances and on the bar of the wallet panel. The wallet's name stays. Press the eye again: all of it is back
-182. **Coming later.** Under the three main buttons a row titled COMING LATER holds five small tiles with a broken outline: Swap, Bridge, Perps, Stocks and NFTs. Press Swap: a line under the row says that Swap is not built yet. Press it again: the line is gone. Nothing else happens
+182. **DeFi Hub.** Under the three main buttons a row titled DEFI HUB, with the words COMING LATER at its right end, holds five small tiles with a broken outline: Swap, Bridge, Perps, Stocks and NFTs. Press Swap: a line under the row says that Swap is not built yet. Press it again: the line is gone. Nothing else happens
 183. **Support, language and no logo in the panel.** Open the panel. If the build names a support address, the list has a line **Support**, which opens that address in the browser. The address comes from the build setting `EXPO_PUBLIC_SUPPORT_URL`. In a run without that setting the line is not there, which is right. Press **Display settings**: the last choice is **Language** with **EN** alone, chosen. On a wide window choose **Dock to: Left**: the narrow strip at the side shows its grip and no logo
 184. **Back stays, everywhere.** Open Send, Receive, Paste, Test funds, Security and Contacts in turn. Each has its Back, Cancel or Done button at the bottom of the screen at once, and it stays there while the page scrolls. Where the page is longer than the screen the sign **More below** stands above it. On a review, while the device is asked or the transaction is sent, Cancel is greyed
 185. **Add a contact.** Open the panel and press **Contacts**. The screen starts with a caution: a name is only a label. Type `Alice-B!` as the name: the field reads `AliceB`. Paste an address with its last characters cut off and press **Save the contact**: a message says the address does not check out. Paste a whole address and save: the list shows the name, what kind of address it is and the address in groups of four
@@ -484,7 +484,7 @@ Good to know:
 188. **Change, remove, remove all.** Press **Change** on a contact: the form holds its name and address. Change the name and press **Save the change**. Press **Remove**: the line asks first. Press **Keep**, then Remove again and confirm: the contact is gone. Reload the page: the others are still there. Press **Remove all contacts** and confirm: the list is empty
 189. **Pick a contact in Send.** With a contact saved, press Send. A card **Contacts** lists the names. Press one: its address fills the field, shown in full, and a line reads "In your contacts as" with the name. Go on to the review: under the address a row reads IN YOUR CONTACTS AS with the name
 190. **Names in the activity list.** Save the sender or the recipient of a listed payment as a contact. On the first screen that line now reads the name in front of the short address
-191. **The full address on the first screen.** Above the balances the wallet's address stands in full, all 56 characters, with the wallet's name in brackets after it. Without a name there are no brackets. On a narrow window it takes two lines and nothing runs off the side. The text can be selected and copied
+191. **The full address on the first screen.** Above the balances the wallet's address stands in full, all 56 characters, with the wallet's name in brackets after it. Without a name there are no brackets. On a narrow window it takes two lines and nothing runs off the side. The text can be selected and copied, and a copy button stands after it (check 201)
 
 ### EURC
 
@@ -510,13 +510,19 @@ Buttons, and the icons on the main ones, now have the look of the coins in front
 
 197. **Raised buttons.** On the first screen **Send**, **Receive** and **Paste** stand up from the page, each with a darker edge under it. Press and hold one: it sinks onto its edge. Let go: it comes back. The same goes for every button in the app, for the keys of the number pad in Send, and for the three lines under "Make this wallet safer"
 198. **Icons on coins.** The eye and the round arrow at the top are small grey coins. Send, Receive and Paste each carry a white coin with a blue sign. The three lines under "Make this wallet safer" carry grey coins, and a white coin with a tick once a step is done. No button carries a coin in colour: a coin in colour is always an asset
-199. **Choices and plain signs.** In Send, the token choices stand up like keys and the chosen one stays down with a blue outline. The lines of the wallet panel, the small signs under **Display settings** and the five "Coming later" tiles keep plain line icons
+199. **Choices and plain signs.** In Send, the token choices stand up like keys and the chosen one stays down with a blue outline. The lines of the wallet panel, the small signs under **Display settings** and the five DeFi Hub tiles keep plain line icons
 200. **Both colour schemes.** Switch between dark and light. Every raised button and every coin stays clear on both, and the words on the buttons read as before
 
 Good to know about the raised look:
 
 - Coins are kept to the main buttons on purpose. A column of them in the panel was heavy, and at the size of a small sign a coin cannot be read
 - Nothing moves except the button under the finger, and that movement is a few points. A person who asked the device for less movement gets the same
+
+### Copy the address from the first screen
+
+201. **The copy button.** After the address at the top of the first screen stands a small icon of two sheets. Press it. The icon turns into a tick and a line under the address says that the address was copied. After about four seconds both are back as before. Paste somewhere: it is the whole address, 56 characters, without the name
+202. **Hidden, it still copies.** Press the eye, so that the address shows as dots. Press the copy button: the same line appears, the address stays hidden on the screen, and pasting gives the whole address
+203. **When the browser refuses.** If the browser does not let the page write to the clipboard, the line says that it could not copy and what to do instead. Nothing else changes
 
 Good to know:
 
@@ -526,7 +532,7 @@ Good to know:
 - The wallet cannot know whether a saved address is right. A payment to a wrong address cannot be taken back
 - The name on a passkey is set when the passkey is made and cannot be changed by the app afterwards. Renaming the wallet in the panel changes the name in the app only
 - With the balances hidden, the Receive screen and the activity list still show addresses. Hiding is for a glance over the shoulder, not for more
-- The five tiles under COMING LATER do nothing. Each needs a protocol on the test network first
+- The five tiles under DEFI HUB do nothing. Each needs a protocol on the test network first
 - Not seen: any of this on a phone, and the passkey's name in a real device prompt. The test browser used a simulated passkey, which was handed the name "JAYX Trip2027abcd (test)"
 
 ## If the dev server page stays blank or will not load
