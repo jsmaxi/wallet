@@ -208,8 +208,15 @@ export const TESTNET: NetworkConfig = {
   tokenLists: [
     { url: 'https://api.stellar.expert/explorer/testnet/asset-list/top50', provider: 'StellarExpert' },
   ],
-  // This project's own test pool (contracts/test-pool) goes here once it is deployed.
-  swapPools: [],
+  // This project's own test pool (contracts/test-pool): XLM for the test token.
+  swapPools: [
+    {
+      contract: 'CB5VI2G4QF75HGNC4YT6KOJUJGNUEB4FWLEX3DZHERYZMS3NRY7DTWTP',
+      name: 'JAYX test pool',
+      tokens: ['CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC', 'CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG'],
+      source: 'This project',
+    },
+  ],
 };
 
 export type ExplorerTarget = 'tx' | 'account' | 'contract';

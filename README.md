@@ -84,7 +84,7 @@ Planning notes live in [`docs/`](docs/). Start with the [product brief](docs/01-
 - [`apps/mobile/`](apps/mobile/): the app.
 - [`services/api/`](services/api/): the fee sponsor, which pays the network fees of the wallet's transactions.
 - [`contracts/test-token/`](contracts/test-token/): the project's own test token.
-- [`contracts/test-pool/`](contracts/test-pool/): a small pool that trades XLM for the test token, for the demo site's swap example. Not deployed yet.
+- [`contracts/test-pool/`](contracts/test-pool/): a small pool that trades XLM for the test token, for the demo site's swap example. On the test network at `CB5VI2G4QF75HGNC4YT6KOJUJGNUEB4FWLEX3DZHERYZMS3NRY7DTWTP`.
 - [`demo/dapp/`](demo/dapp/): the demo site that asks the wallet.
 - [`spikes/`](spikes/): the three feasibility tests that came first.
 

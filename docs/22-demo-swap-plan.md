@@ -3,7 +3,7 @@
 It adds a second example to the demo site in `demo/dapp`:
 a swap between XLM and JTEST through a small pool contract of our own, on the test network.
 
-Status: written on 2026-12-23 with every choice as recommended (see "Progress" at the end). The contract is not compiled, tested or deployed yet, which is the cloud run.
+Status: written on 2026-12-23 with every choice as recommended (see "Progress" at the end). The contract passed its 16 tests in the cloud and is deployed (2026-12-23), and a swap in both directions was seen on the test network; see "Deployed" at the end.
 
 ## Why this pair
 
@@ -160,4 +160,22 @@ Not seen:
 - A swap. With it: that the wallet's approval has no calls under it on the real network, that the XLM contract lets a contract spend with `transfer_from`, and what a first swap costs against the sponsor's cap.
 - A real passkey, a real second window, a phone.
 
-After deployment the address goes into: `TESTNET.swapPools` in `packages/core/src/network/index.ts`, `TESTNET.swapPool` in `services/api/src/settings.ts`, `POOL` in `demo/dapp/swap.js`, and "Where it is" in the contract's README.
+The pool's address is in: `TESTNET.swapPools` in `packages/core/src/network/index.ts`, `TESTNET.swapPool` in `services/api/src/settings.ts`, `POOL` in `demo/dapp/swap.js`, and "Where it is" in the contract's README.
+
+## Deployed
+
+2026-12-23, owner's cloud run: `cargo test` → 16 passed, 0 failed (first compile, no corrections). `bash deploy.sh` → `CB5VI2G4QF75HGNC4YT6KOJUJGNUEB4FWLEX3DZHERYZMS3NRY7DTWTP`.
+
+- Read back from the network: `tokens` = XLM contract and JTEST, as intended.
+- The pool was empty when first read (`reserves` = 0, 0; `quote` → error 3). **Filled from a throwaway test account with 200 XLM and 2,000 JTEST** (two claims of the test token for the pool, one XLM transfer), a tenth of the planned filling at the same ratio. `seed.sh` adds the planned 2,000 XLM and 20,000 JTEST on top.
+- Address written into the wallet's network settings, the sponsor's settings and the demo page. 478 tests. Not type-checked.
+
+Seen on the test network, simulated passkey, sponsor running in the page, the demo page and the wallet as two frames:
+
+- 10 XLM: page quoted 94.9659475 JTEST (rate 9.4965, impact 4.74%, least 94.016288). `approve` confirmed, then `swap` confirmed. The wallet received exactly 94.9659475 JTEST. Event `swapped` {sell XLM, amount 100000000, out 949659475}.
+- 50 JTEST back: quoted 5.355049 XLM, received exactly that. So both tokens let the pool spend with `transfer_from`, the XLM contract included.
+- **Each swap transaction carries one approval, for `swap`, with no calls under it.** The contract test says the same. This was the unverified point of the design.
+- The wallet's review of the swap: "A call the wallet cannot explain", cautions `cannot-explain` and funds leaving in the preview, the site note, no stop, fee "Free for you".
+- **Fees charged to the sponsor: first swap 38,217,942 stroops (3.82 XLM; 4.40 reserved), second 120,931 (0.012 XLM).** The first gave the wallet its first JTEST balance entry; whether that is the whole cause was not isolated (it was also the pool's first swap). Above the sponsor's default cap of 0.5 XLM, so a sponsor without a raised cap refuses a first swap into a token the wallet never held.
+
+Still not seen: a real passkey, a real second window, a phone, the hosted sponsor with the pool. Slice 36 (own review line for a listed pool) not started.

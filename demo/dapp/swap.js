@@ -6,8 +6,8 @@
 import { callOperation, previewEnvelope, readNumber, value } from './encode.js';
 
 // The pool: this project's own test contract (contracts/test-pool in the repository).
-// Null until it is deployed. The page then shows balances and says that the pool is missing.
-const POOL = null;
+// With null here the page shows balances only and says that the pool is missing.
+const POOL = 'CB5VI2G4QF75HGNC4YT6KOJUJGNUEB4FWLEX3DZHERYZMS3NRY7DTWTP';
 // XLM as contracts see it: the test network's own contract for it.
 const XLM = 'CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC';
 

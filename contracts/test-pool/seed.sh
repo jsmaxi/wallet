@@ -43,4 +43,5 @@ while [ "$i" -lt "$CLAIMS" ]; do
 done
 
 echo "The pool now holds, in ten-millionths (XLM first):"
-stellar contract invoke --id "$POOL" --source-account "$IDENTITY" --network testnet -- reserves
+# A read: nothing is sent, and the CLI does not remark on it.
+stellar contract invoke --id "$POOL" --source-account "$IDENTITY" --network testnet --send no -- reserves

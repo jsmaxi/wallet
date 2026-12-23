@@ -8,7 +8,11 @@ A small pool that trades XLM for the wallet's test token and back. It is what th
 
 ## Where it is
 
-Not deployed yet. Once it is, its address goes here.
+On the Stellar test network, at this address:
+
+`CB5VI2G4QF75HGNC4YT6KOJUJGNUEB4FWLEX3DZHERYZMS3NRY7DTWTP`
+
+It trades XLM, `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, and the test token, `CAFZNEC62HLXDA24TMCOXR22ET7KH6HCMLDZ6F27IJNAHKUJTOUE23PG`. Its first filling was 200 XLM and 2,000 test tokens. `seed.sh` adds more, see "Fill" below.
 
 A reset of the test network removes it. See "After a reset of the test network" below.
 
@@ -93,7 +97,7 @@ It uses the same deploying account as the test token, `token-deployer`. If that 
 bash seed.sh <pool address>
 ```
 
-This sends 2,000 XLM from the deploying account to the pool and claims 1,000 test tokens for the pool twenty times. It takes about two minutes. At the end it prints what the pool holds: `["20000000000","200000000000"]`.
+This sends 2,000 XLM from the deploying account to the pool and claims 1,000 test tokens for the pool twenty times. It takes about two minutes. At the end it prints what the pool holds. For an empty pool that is `["20000000000","200000000000"]`.
 
 To add other amounts, give them after the address: whole XLM, then the number of claims.
 
@@ -101,7 +105,7 @@ To add other amounts, give them after the address: whole XLM, then the number of
 bash seed.sh <pool address> 500 5
 ```
 
-Then try a quote. 10 XLM, for the pool as filled above, answers `"992054607"`:
+Then try a quote. 10 XLM, for a pool that holds exactly 2,000 XLM and 20,000 test tokens, answers `"992054607"`:
 
 ```sh
 stellar contract invoke --id test-pool --source-account token-deployer --network testnet -- quote --sell "$(stellar contract id asset --asset native --network testnet)" --amount 100000000
@@ -109,11 +113,11 @@ stellar contract invoke --id test-pool --source-account token-deployer --network
 
 ## After deploying
 
-The pool's address has to be written into three places before the swap example works:
+The pool's address is written into three places. For the address above that is done. A new deployment at another address means changing all three:
 
-- the wallet's network settings, so that the wallet knows the fee sponsor pays for it
-- the fee sponsor's settings, so that it does pay
-- the demo site, so that it knows what to call
+- the wallet's network settings, `swapPools` in `packages/core/src/network/index.ts`, so that the wallet knows the fee sponsor pays for it
+- the fee sponsor's settings, `swapPool` in `services/api/src/settings.ts`, so that it does pay
+- the demo site, `POOL` in `demo/dapp/swap.js`, so that it knows what to call
 
 ## After a reset of the test network
 

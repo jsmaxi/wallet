@@ -29,9 +29,9 @@ const TESTNET = {
   spendingLimitPolicy: 'CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5',
   /**
    * This project's own test pool (contracts/test-pool), which trades XLM for the test token.
-   * Null until it is deployed: no swap is paid for before then.
+   * Null would mean that no swap is paid for.
    */
-  swapPool: null as string | null,
+  swapPool: 'CB5VI2G4QF75HGNC4YT6KOJUJGNUEB4FWLEX3DZHERYZMS3NRY7DTWTP' as string | null,
 };
 
 /**

@@ -25,7 +25,7 @@ The page has two examples. A bar at the lower edge of the page switches between 
 - The swap names the least it may pay out, one percent under the figure shown. If the price moved further than that in the meantime, the trade fails and nothing changes hands
 - The page never asks for more than the wallet holds, and never for a permission without an upper bound
 
-The pool is not on the test network yet. Until it is, the Swap view shows balances and says that the pool is missing. Its address then goes into the line `const POOL` at the top of `swap.js`.
+The pool runs on the test network. Its address is the line `const POOL` at the top of `swap.js`, and [`contracts/test-pool/README.md`](../../contracts/test-pool/README.md) names it too. With `null` in that line the Swap view shows balances only and says that the pool is missing.
 
 ## How it talks to the wallet
 
