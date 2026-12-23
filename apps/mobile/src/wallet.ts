@@ -10,6 +10,7 @@ import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
 import { forgetKey, heldKey, makeKey, postQuantumProblem, signWithKey, usesPostQuantum } from './adapters/postQuantum';
+import type { PostQuantumProblem } from './adapters/postQuantum';
 import { EVENT_SPAN, claimCall, lastPrice, readEventRange, readLimit, readRules, readTokenEvents, sendTestFunds, tokenBalance } from './adapters/stellar';
 import { createOutsideCallPort } from './adapters/outsideCalls';
 import { createRecoveryPort } from './adapters/recovery';
@@ -180,7 +181,7 @@ export function keysOf(address: string): Keys {
 // ---------------------------------------------------------------------------------------------
 
 export { setUsesPostQuantum, usesPostQuantum } from './adapters/postQuantum';
-export type { PostQuantumProblem } from './adapters/postQuantum';
+export type { PostQuantumProblem };
 
 /** How things stand between this browser, the passkey that is signed in and the wallet's rules. */
 export type PostQuantumState = {
