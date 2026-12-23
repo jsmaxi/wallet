@@ -4,6 +4,7 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { pressAmountKey } from '@jayx/core';
 import type { AmountKey } from '@jayx/core';
+import { useLook } from './prefs';
 import { colors, figures, fonts, radius, raised, sizes, space, weights } from './theme';
 
 type PadKey = { key: AmountKey; sign: string; label: string };
@@ -25,6 +26,8 @@ export function AmountField(props: {
   placeholder?: string; disabled?: boolean; autoFocus?: boolean;
 }) {
   const { value, decimals, disabled = false } = props;
+  // In the 3D look the keys stand up from the page, as every button does.
+  const deep = useLook() === '3d';
   const press = (key: AmountKey) => {
     const next = pressAmountKey(value, key, decimals);
     if (next !== value) props.onChangeText(next);
@@ -54,7 +57,9 @@ export function AmountField(props: {
                   onPress={() => press(item.key)}
                   // Holding the delete key empties the field.
                   onLongPress={item.key === 'delete' ? () => press('clear') : undefined}
-                  style={({ pressed }) => [styles.key, raised.plain, pressed && raised.plainDown, idle && styles.keyIdle]}
+                  style={({ pressed }) => (deep
+                    ? [styles.key, styles.keyDeep, raised.plain, pressed && raised.plainDown, idle && styles.keyIdle]
+                    : [styles.key, pressed && styles.keyDown, idle && styles.keyIdle])}
                 >
                   <Text style={[styles.sign, item.key === 'delete' && styles.signDelete]}>{item.sign}</Text>
                 </Pressable>
@@ -80,8 +85,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   key: {
     flex: 1, height: KEY_HEIGHT, alignItems: 'center', justifyContent: 'center', margin: space.xs,
-    backgroundColor: colors.button, borderRadius: radius.xl,
+    borderColor: colors.line, borderWidth: 1, borderRadius: radius.m,
   },
+  keyDown: { backgroundColor: colors.raised },
+  keyDeep: { backgroundColor: colors.button, borderWidth: 0, borderRadius: radius.xl },
   keyIdle: { opacity: 0.35 },
   sign: { ...figures, fontFamily: fonts.display, color: colors.text, fontSize: sizes.second, fontWeight: weights.medium, lineHeight: 32 },
   signDelete: { fontFamily: fonts.text, fontSize: sizes.unit, color: colors.soft },

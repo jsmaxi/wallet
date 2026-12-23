@@ -64,8 +64,8 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 | Name | Dark | Light | Use | Contrast, dark / light |
 |---|---|---|---|---|
 | ink | `#000000` | `#FFFFFF` | Page ground | — |
-| card | `#141414` | `#F4F4F4` | Cards, the wallet panel | — |
-| raised | `#1F1F1F` | `#EBEBEB` | Chosen option, pad keys, notice ground | against the card 1.12 / 1.08 |
+| card | `#141414` | `#F4F4F4` | The wallet panel, a layer over the page. Not a ground for parts of the page any more, see "One ground" | — |
+| raised | `#1F1F1F` | `#EBEBEB` | Chosen option, anything held down, notice ground | against the card 1.12 / 1.08 |
 | line | `#2E2E2E` | `#D4D4D4` | Dividers, outline of a pad key | decoration only |
 | edge | `#757575` | `#767676` | Outline of fields, choices, quiet buttons, the wallet panel | on ink 4.6 / 4.5, on card 4.0 / 4.1 |
 | text | `#FFFFFF` | `#000000` | Main text | on card 18.4 / 19.1 |
@@ -74,7 +74,7 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 | dim | `#8F8F8F` | `#6A6A6A` | Footer, field examples | on ink 6.5 / 5.4, on card 5.7 / 4.9 |
 | action | `#3F4CF5` | `#2B2FD9` (Ultramarine) | The main button | white on it 5.9 / 8.4, against the card 3.1 / 7.6 |
 | link | `#78A2FF` | `#1A46CC` | Text that can be pressed, chosen option, focus ring | on ink 8.4 / 7.5, on card 7.4 / 6.8, on raised 6.6 / 6.3 |
-| button | `#2E2E2E` | `#E2E2E2` | A button that is not the main one | its text on it 13.6 / 16.2 |
+| button | `#2E2E2E` | `#E2E2E2` | The small plain button of the test screen only. Other buttons are an outline | its text on it 13.6 / 16.2 |
 | red | `#F2495C` (Cardinal on dark) | `#D7263D` (Cardinal) | Stop | on ink 5.9 / 5.0, on card 5.2 / 4.5 |
 
 | Meaning | Ground | Bar down the side | Mark |
@@ -88,7 +88,7 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 - Before the change the accent was Jay: white on the button 5.2, links 5.1 on dark and 4.6 on light at worst. Every pair is now higher
 - **Blue is what can be pressed or is done. Red is stop and nothing else.** Before 2026-12-22 the app had a green, an amber and a red of its own and Cardinal appeared in the logo only (decided 2026-12-21). The five-colour rule replaces that
 - With no amber, a caution and a note differ by their word and sign (CAUTION ⚠, NOTE ℹ) and by the strength of the bar down their side. Every meaning is said by a word and a sign, never by colour alone
-- **Cards and notices have no outline** (2026-12-22). A card is told from the page by its ground alone. A notice carries a bar 4 points wide down its side in the colour of its meaning: red vs its ground 4.6 / 4.2, caution 16.5 / 17.6, note 2.4 / 2.0 (the faint one on purpose). Fields, choices, quiet buttons, pad keys and the wallet panel keep their outline, because each is something to press or type into
+- **Cards and notices have no outline** (2026-12-22). A card was told from the page by its ground alone until 2026-12-23, and since then by a thin line above it ("One ground"). A notice carries a bar 4 points wide down its side in the colour of its meaning: red vs its ground 4.6 / 4.2, caution 16.5 / 17.6, note 2.4 / 2.0 (the faint one on purpose). Fields, choices, quiet buttons, pad keys and the wallet panel keep their outline, because each is something to press or type into
 - **Links are a plainer blue than the button** (2026-12-22): the first Ultramarine tints read as violet in running text. The filled button keeps Ultramarine
 - No red words on a notice's ground in the light scheme: red there is 4.2 : 1. Red words stand on the page or on a card (5.0 and 4.5)
 - The logo has a drawing for each ground. The app shows the on-dark one in the dark scheme and the plain one in the light scheme
@@ -97,16 +97,18 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 - **One green, for one dot** (2026-12-23, asked for by the owner): the network that is in use has a green dot in the network chooser, `#3DD68C` on dark and `#1A8F4C` on light (9.8 and 3.8 to 1 against the card). The network to come has a grey one. Neither has an outline, and the words beside each dot say the same ("In use", "Coming later"). Green appears nowhere else: blue stays the colour of what is done
 - **Wallet pictures have colours of their own** (2026-12-23): a wallet's picture is a tile with a mirrored 5 by 5 pattern in two hues that follow from its address, the pattern's hue at least a third of the way round from the ground's. The colours are the same in both schemes, because the picture is what a person recognises. Two shapes of the one picture: a small flat disc in front of the address on the first screen (asked for by the owner the same day), and a rounded square tile on the wallet bar and where it is chosen. The disc has no edge under it, no rim and no sign, so it does not read as one of the token coins, which stand lower on the page in a list of their own
 
-### Depth (added 2026-12-23, asked for by the owner as a try)
+### One ground (2026-12-23, replaces the raised buttons tried earlier the same day)
 
-- Buttons and icons take the look of the token coins: a face lighter at the top, an edge showing under it, a thin highlight along the top, a soft shadow
-- **Buttons** are drawn with the page's own style language (two gradients and a shadow), no image. Three looks in `theme.ts` (`raised`): the main action in Ultramarine, a plain grey, and a quiet outline that stands up a little. Held down, a button sinks by 3 of its 4 points. Colours `actionTop / actionLow / actionEdge` and `buttonTop / buttonLow / buttonEdge`, per scheme
-- **Icons on main buttons** sit on a small coin (`CoinIcon` in `icons.tsx`, colours in `theme.ts` `coins`): grey, or white with a blue sign. Same parts as the token coins. Used on Send, Receive, Paste, the two round buttons beside "Balances" and the "safer" lines, and nowhere else
-- **A coin in colour means an asset, always.** A first try put blue coins on every panel line and every small sign. It was heavy, and a blue Receive coin beside a blue USDC coin blurred what a coin says. Panel lines, small signs and the DeFi Hub tiles are plain line icons
-- No new colour: every shade is a step of Ultramarine, black, white or grey
-- The wallet's picture stands up the same way: an edge under its face, a shade under each cell of the pattern, a light from above
-- White words on the main button: 4.7 to 1 at the lightest part of its face and 7 to 1 at the darkest in the dark scheme, 6.3 and 9.7 in the light one (the gloss fades out above the line of text)
-- A native build has no such style language here and keeps flat faces. The coins are images and show everywhere
+- **The page is one ground.** A part of the page (what the code calls a card) has no fill, no outline and no rounded box: a 1-point line above it in `line`, and space. Rows of a list are divided the same way
+- **A grey ground is kept for three things:** a message (note, caution, stop), a state (chosen, held down) and a layer over the page (the wallet panel)
+- **One figure per screen.** The first screen opens with what the wallet is worth in all, set in Space Grotesk at 56 points (44 or 34 for a longer figure, so that it stays on one line at 375 points wide). The whole units are in `text`, the part after the point and the unit in `dim`. Its label, and the label of the balance list, are small capitals set wide in `faint`
+- **One filled button per screen**, in Ultramarine with white words. Every other button is an outline in `edge`, a quiet one in `line`. Held down, an outlined button takes the `raised` ground and the filled one fades a little
+- **Only the coin of an asset has depth, in the look a new browser gets.** Buttons, pad keys, choices and icons are flat. The rule from the earlier try stays: a coin in colour means an asset, always
+- **The raised look is a choice** (asked for by the owner the same day): Display settings, "Buttons and icons", 2D (the default) or 3D, kept in the browser with the other display settings. 3D draws buttons, pad keys and choices standing on an edge, and puts the icons of the main buttons on small white or grey coins, as the earlier try did (`raised`, `LIFT` and `coins` in `theme.ts`, `CoinIcon` in `icons.tsx`). Nothing else differs: the one ground, the lines between parts, the large figure, the labels and the order of every screen are the same in both. A part that draws a button asks `useLook()` in `prefs.ts`
+- **Icons are line icons in one colour**: soft grey on an icon button, the text colour on an outlined button, white on the filled one, link blue in the panel's lines
+- Two faces with separate jobs (Space Grotesk for figures and titles, Inter for the rest), a blue main action in place of a white one, corners of 10 points in place of sharp ones, labels in capitals, and the coins
+- The wallet's picture and the logo are unchanged. The logo is flat and stands at the top of every screen
+- Contrast is as in the table above: the main button's words 5.9 / 8.4, an outline 4.6 / 4.5 on the ground, labels 8.8 / 7.5 on the ground
 
 ## Type
 

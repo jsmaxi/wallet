@@ -1,6 +1,8 @@
-// Signed in: the first screen. The balances, then what a wallet is for: send, receive, and approve a
-// transaction made elsewhere. Then what happened lately and what would make the wallet safer. Over it
-// lies the wallet panel, which slides in from an edge and holds everything else.
+// Signed in: the first screen. First the one figure it is about, what the wallet is worth in all. Then
+// what a wallet is for: send, receive, and approve a transaction made elsewhere. Then the balances, what
+// happened lately and what would make the wallet safer. Over it lies the wallet panel, which slides in
+// from an edge and holds everything else. The page is one ground: its parts are set apart by thin lines
+// and space. The coins of the assets are the only things on it drawn with depth.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, ratesPer, sumWorth, tokenKind, tokenOrigin, truncateMiddle } from '@jayx/core';
@@ -24,7 +26,7 @@ import { usePrices } from '../usePrices';
 import { useWalletName, walletNames } from '../walletName';
 import { WalletPicture, usePictureVariation, walletPictures } from '../walletPicture';
 import { HIDDEN_AMOUNT, WalletSheet, sheetCovers, sheetRoom } from '../WalletSheet';
-import { Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, TextButton, Title } from '../ui';
+import { Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, TextButton } from '../ui';
 import { TokenIcon, tokenArtFor } from '../TokenIcon';
 import { TestFundsCard } from './TestFunds';
 
@@ -59,6 +61,8 @@ const unpricedWords = (symbols: string[]): string => (symbols.length > 3
   : `${symbols.join(' and ')} ${symbols.length > 1 ? 'have' : 'has'}`);
 const worthText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 2 });
 const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 4 });
+// The large figure is set smaller the longer it is, so that it stays on one line on a narrow phone.
+const heroSize = (text: string): number => (text.length <= 8 ? sizes.hero : text.length <= 11 ? sizes.heroLong : sizes.heroLonger);
 
 export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onFunds, onContacts, onTokens, onSettings, onPostQuantum, onAbout, onTerms, onPrivacy }: {
   state: SessionState; wallet: Wallet;
@@ -75,7 +79,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
   const name = useWalletName(wallet.address);
   const picture = usePictureVariation(wallet.address);
   const priced = usePrices();
-  const { edge: chosenEdge, density, hidden, theme, currency, panelOpen } = usePrefs();
+  const { edge: chosenEdge, density, hidden, theme, look, currency, panelOpen } = usePrefs();
+  const deep = look === '3d';
   // After a recovery on this browser, until the person has seen it or opened Settings.
   const [recovered, setRecovered] = useState(() => wasRecoveredHere(wallet.address));
   // The window's width as this screen has it. Zero until it has been laid out.
@@ -123,7 +128,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
   const unitSymbol = currency;
   const worth = sumWorth(inView, rates);
   const worthOf = (contract: string) => worth.lines.find((line) => line.token.contract === contract) ?? null;
-  const total = QUOTE !== null && ready && worth.total !== null ? `${worthText(worth.total)} ${unitSymbol}` : null;
+  const totalFigure = QUOTE !== null && ready && worth.total !== null ? worthText(worth.total) : null;
+  const total = totalFigure !== null ? `${totalFigure} ${unitSymbol}` : null;
+  // The figure in two parts: the whole units carry the weight, the part after the point steps back.
+  const point = totalFigure === null ? -1 : totalFigure.lastIndexOf('.');
+  const totalWhole = totalFigure === null ? '' : point < 0 ? totalFigure : totalFigure.slice(0, point);
+  const totalPart = totalFigure === null || point < 0 ? '' : totalFigure.slice(point);
 
   // What the wallet holds comes first, the largest worth on top. Tokens with nothing in them come last.
   // A token the person added that did not answer has a line too, at the end, so that it is not simply missing.
@@ -178,25 +188,66 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
               : hidden ? 'Could not copy. Open Receive and copy the address there.' : 'Could not copy. Select the address and copy it by hand.'}
           </Text>
         ) : null}
+        {/* The one figure this screen is about: what the wallet is worth in all. Its label is the screen's heading. */}
         <View style={styles.head}>
-          <View style={styles.headTitle}><Title>Balances</Title></View>
+          <Text style={styles.label} accessibilityRole="header">{QUOTE !== null ? 'WORTH IN ALL' : 'BALANCES'}</Text>
           <IconButton icon={hidden ? 'eye-off' : 'eye'} label={hidden ? 'Show the balances' : 'Hide the balances'} onPress={() => prefs.set({ hidden: !hidden })} />
           <IconButton
             icon="refresh" label="Refresh" turn="full" disabled={funds.refreshing || funds.funding !== 'idle'}
             onPress={() => { void balances?.refresh(); void activity?.read(); void prices?.refresh(); }}
           />
         </View>
-        {listed.length === 0 ? <Placeholder label="Reading the balances" /> : null}
+        {QUOTE === null ? null : totalFigure !== null ? (
+          <Text
+            style={[styles.hero, { fontSize: heroSize(hidden ? HIDDEN_AMOUNT : totalFigure), lineHeight: heroSize(hidden ? HIDDEN_AMOUNT : totalFigure) + 4 }]}
+            numberOfLines={1} accessibilityLabel={hidden ? 'Worth hidden' : `About ${total}`}
+          >
+            {hidden ? HIDDEN_AMOUNT : totalWhole}
+            {hidden ? null : <Text style={styles.heroPart}>{totalPart}</Text>}
+            <Text style={styles.heroUnit}> {unitSymbol}</Text>
+          </Text>
+        ) : ready ? (
+          // The balances are read and there is no price to count them with. Nothing is shown in a wrong unit.
+          <Text style={styles.heroNone}>No prices right now</Text>
+        ) : (
+          <Placeholder label="Reading the balances" />
+        )}
+        <Hint>
+          {funds.status === 'loading' && !funds.error ? 'Reading the balances from the test network.' : null}
+          {funds.updatedAt ? `Test funds, no real value. Updated ${clock(funds.updatedAt)}.` : null}
+          {total !== null && QUOTE !== null && priced.pricedAt !== null
+            ? ` Worth is what the same amounts of the real tokens would fetch, at ${QUOTE.source}'s prices of ${minute(priced.pricedAt)}.`
+              + (worth.leftOut.length > 0 ? ` ${unpricedWords(worth.leftOut)} no price and ${worth.leftOut.length > 1 ? 'are' : 'is'} not counted.` : '')
+            : null}
+        </Hint>
+
+        {/* What the wallet is for, right under what it holds. You review every payment before your passkey confirms it. */}
+        <View style={styles.actions}>
+          <ActionTile icon="send" label="Send" onPress={onSend} primary={!empty} disabled={!ready || empty} />
+          <ActionTile icon="receive" label="Receive" onPress={onReceive} primary={empty} />
+          {/* For a transaction that another site or tool made. It is previewed and explained before anything is signed. */}
+          <ActionTile icon="paste" label="Paste" spoken="Paste a transaction" onPress={onPaste} />
+        </View>
+
+        {/* The balances, one line for each token. At the end of their title line: where the list is kept,
+            to add a token, hide one, or look at what arrived unasked. */}
+        <View style={styles.listHead}>
+          <Text style={styles.label}>BALANCES</Text>
+          <View style={styles.listLink}>
+            <TextButton label={hiddenTokens === 0 ? 'Tokens' : `Tokens (${hiddenTokens} hidden)`} icon="sliders" onPress={onTokens} />
+          </View>
+        </View>
+        {listed.length === 0 && QUOTE === null ? <Placeholder label="Reading the balances" /> : null}
         {(() => {
           if (listed.length === 0) return null;
-          const rows = listed.map((item, index) => {
+          const rows = listed.map((item) => {
             const line = worthOf(item.token.contract);
             const origin = tokenOrigin(item.token, tokenList.all);
             const kind = tokenKind(item.token);
             const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null;
             return (
               // One line for each token: its coin and symbol at the left, how much there is at the right.
-              <View key={item.token.contract} style={[styles.balance, index > 0 && styles.balanceNext]}>
+              <View key={item.token.contract} style={[styles.balance, styles.balanceNext]}>
                 <View style={styles.coin}><TokenIcon art={tokenArtFor(item.token)} size={32} /></View>
                 {/* The code is a link to the token's contract on the explorer. Under it: what kind of token it is, and
                     for a token the person added, or one that shares its code with another, where it comes from. */}
@@ -252,36 +303,6 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
             </ScrollView>
           );
         })()}
-        {/* All of it together, like the sum under a column of figures. Only there when there are prices. */}
-        {total !== null ? (
-          <View style={styles.total}>
-            <Text style={styles.totalLabel}>WORTH IN ALL</Text>
-            <Text style={styles.totalValue} accessibilityLabel={hidden ? 'Hidden' : `About ${total}`}>{hidden ? HIDDEN_AMOUNT : `≈ ${total}`}</Text>
-          </View>
-        ) : null}
-        {/* Where the list is kept: add a token, hide one, or look at what arrived unasked. */}
-        <View style={styles.tokensLine}>
-          <TextButton
-            label={hiddenTokens === 0 ? 'Tokens' : `Tokens (${hiddenTokens} hidden)`} icon="sliders" onPress={onTokens}
-          />
-        </View>
-        <Hint>
-          {funds.status === 'loading' && !funds.error ? 'Reading the balances from the test network.' : null}
-          {funds.updatedAt ? `Test funds, no real value. Updated ${clock(funds.updatedAt)}.` : null}
-          {total !== null && QUOTE !== null && priced.pricedAt !== null
-            ? ` Worth is what the same amounts of the real tokens would fetch, at ${QUOTE.source}'s prices of ${minute(priced.pricedAt)}.`
-              + (worth.leftOut.length > 0 ? ` ${unpricedWords(worth.leftOut)} no price and ${worth.leftOut.length > 1 ? 'are' : 'is'} not counted.` : '')
-            : null}
-        </Hint>
-
-        {/* What the wallet is for, right under what it holds. You review every payment before your passkey confirms it. */}
-        <View style={styles.actions}>
-          <ActionTile icon="send" label="Send" onPress={onSend} primary={!empty} disabled={!ready || empty} />
-          <ActionTile icon="receive" label="Receive" onPress={onReceive} primary={empty} />
-          {/* For a transaction that another site or tool made. It is previewed and explained before anything is signed. */}
-          <ActionTile icon="paste" label="Paste" spoken="Paste a transaction" onPress={onPaste} />
-        </View>
-
         {/* The place for what other protocols will offer. Nothing in it is built yet: the mark beside the
             title says so, and each tile says so when pressed and does nothing else. */}
         <View style={styles.laterHead}>
@@ -331,8 +352,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
                   <Text style={styles.count}>{stepsDone} of {steps.length} done</Text>
                 </View>
                 {steps.map((step) => (step.done ? (
-                  <View key={step.todo} style={styles.step} accessibilityLabel={`Done: ${step.label}`}>
-                    <View style={styles.tile}><CoinIcon name="check" size={38} face="paper" /></View>
+                  <View key={step.todo} style={[styles.step, deep && styles.stepDeep]} accessibilityLabel={`Done: ${step.label}`}>
+                    <View style={[styles.tile, deep && styles.tileDeep]}>{deep ? <CoinIcon name="check" size={38} face="paper" /> : <Icon name="check" size={20} tone="link" />}</View>
                     <View style={styles.stepBody}>
                       <Text style={styles.stepTitle}>{step.label}</Text>
                       <Text style={styles.stepNote}>Done</Text>
@@ -341,9 +362,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
                 ) : (
                   <Pressable
                     key={step.todo} accessibilityRole="button" accessibilityLabel={step.todo} onPress={onSettings}
-                    style={({ pressed }) => [styles.step, raised.plain, pressed && raised.plainDown]}
+                    // In the 3D look a step is a raised tile with its sign on a coin. Flat, it is a line of the list.
+                    style={({ pressed }) => (deep
+                      ? [styles.step, styles.stepDeep, raised.plain, pressed && raised.plainDown]
+                      : [styles.step, pressed && styles.stepDown])}
                   >
-                    <View style={styles.tile}><CoinIcon name={step.icon} size={38} face="plain" /></View>
+                    <View style={[styles.tile, deep && styles.tileDeep]}>{deep ? <CoinIcon name={step.icon} size={38} face="plain" /> : <Icon name={step.icon} size={20} tone="soft" />}</View>
                     <View style={styles.stepBody}>
                       <Text style={styles.stepTitle}>{step.todo}</Text>
                       <Text style={styles.stepNote}>{step.why}</Text>
@@ -379,6 +403,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
         edge={edge} onEdge={(next) => { setOver(open); prefs.set({ edge: next, panelOpen: open }); }}
         density={density} onDensity={(next) => prefs.set({ density: next })}
         theme={theme} onTheme={(next) => prefs.set({ theme: next })}
+        look={look} onLook={(next) => prefs.set({ look: next })}
         address={truncateMiddle(wallet.address)} hidden={hidden}
         currency={currency} onCurrency={(next) => prefs.set({ currency: next })}
         wallet={wallet.address} picture={picture} onPicture={(next) => walletPictures.set(wallet.address, next)}
@@ -406,19 +431,28 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
   );
 }
 
-/** One of the wallet's main actions: a sign over a word. `spoken` is the longer label a screen reader says. */
+/**
+ * One of the wallet's main actions. Flat: a line sign beside a word. In the 3D look: a raised tile with
+ * the sign on a white coin over the word. `spoken` is the longer label a screen reader says.
+ */
 function ActionTile({ icon, label, spoken, onPress, primary = false, disabled = false }: {
   icon: IconName; label: string; spoken?: string; onPress: () => void; primary?: boolean; disabled?: boolean;
 }) {
   const moving = useTurn();
+  const deep = usePrefs().look === '3d';
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={spoken ?? label} accessibilityState={{ disabled }} disabled={disabled}
       onPress={() => { moving.turn(); onPress(); }}
-      style={({ pressed }) => [styles.action, primary ? raised.main : raised.plain, primary && styles.actionMain, pressed && (primary ? raised.mainDown : raised.plainDown), disabled && styles.actionOff]}
+      // The main action is the one filled button of the screen. The others are an outline.
+      style={({ pressed }) => (deep
+        ? [styles.action, styles.actionDeep, primary ? raised.main : raised.plain, primary && styles.actionMainDeep, pressed && (primary ? raised.mainDown : raised.plainDown), disabled && styles.actionOff]
+        : [styles.action, primary && styles.actionMain, pressed && (primary ? styles.actionMainDown : styles.actionDown), disabled && styles.actionOff])}
     >
-      <Animated.View style={moving.style}><CoinIcon name={icon} size={36} face="paper" /></Animated.View>
-      <Text style={[styles.actionText, primary && styles.actionMainText]} numberOfLines={1}>{label}</Text>
+      <Animated.View style={moving.style}>
+        {deep ? <CoinIcon name={icon} size={36} face="paper" /> : <Icon name={icon} size={18} tone={primary ? 'white' : 'text'} />}
+      </Animated.View>
+      <Text style={[styles.actionText, deep && styles.actionTextDeep, primary && styles.actionMainText]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -441,8 +475,19 @@ const styles = StyleSheet.create({
   lastSignIn: { fontFamily: fonts.text, color: colors.dim, fontSize: sizes.small, lineHeight: 17, marginTop: space.xl },
   ownerNote: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, lineHeight: 18, marginTop: 2 },
   ownerName: { fontFamily: fonts.text, color: colors.text, fontWeight: weights.strong },
-  head: { flexDirection: 'row', alignItems: 'flex-end', marginRight: -space.s },
-  headTitle: { flex: 1 },
+  // The label of the large figure, with the two icon buttons at the end of its line.
+  head: { flexDirection: 'row', alignItems: 'center', marginTop: space.l, marginRight: -space.m },
+  // A small label in capitals, set wide: the page's own way to name a part.
+  label: { flex: 1, fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8 },
+  // The figure the screen is about. The whole units are the strongest thing on the page, the part after the point and the unit step back.
+  // One figure alone needs no figures of equal width: it takes the face's own, which are the better drawn.
+  hero: { fontFamily: fonts.display, color: colors.text, fontWeight: weights.strong, letterSpacing: -1.5 },
+  heroPart: { color: colors.dim },
+  heroUnit: { fontFamily: fonts.text, color: colors.dim, fontSize: sizes.input, fontWeight: weights.strong, letterSpacing: 0 },
+  heroNone: { fontFamily: fonts.display, color: colors.faint, fontSize: sizes.second, lineHeight: 34, fontWeight: weights.medium },
+  // The title line of the balance list, with the way to the token list at its end.
+  listHead: { flexDirection: 'row', alignItems: 'center', marginTop: space.xl },
+  listLink: { marginRight: -space.xl },
 
   // A balance line. The coins share one column, so the amounts start at the same place. The space
   // above a coin is the space the amount beside it keeps above itself.
@@ -451,6 +496,7 @@ const styles = StyleSheet.create({
   balances: { height: BALANCE_LINE * LINES_IN_VIEW, flexGrow: 0 },
   balancesInside: { paddingRight: space.s },
   balanceMore: { borderTopWidth: 1, borderTopColor: colors.line, alignItems: 'center' },
+  // Every line has a thin line above it, the first one too: it closes the list's title line.
   balanceNext: { borderTopWidth: 1, borderTopColor: colors.line },
   coin: { width: 32, alignItems: 'center', marginRight: space.m },
   symbol: { fontFamily: fonts.text, color: colors.text, fontSize: sizes.body, fontWeight: weights.strong },
@@ -463,15 +509,8 @@ const styles = StyleSheet.create({
   unreadValue: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.hint },
   tokensLine: { alignItems: 'flex-start', marginTop: space.xs },
   balanceSide: { flex: 1, alignItems: 'flex-end', marginLeft: space.m },
-  balanceValue: { fontFamily: fonts.display, color: colors.text, fontSize: 22, lineHeight: 28, fontWeight: weights.bold, ...figures },
+  balanceValue: { fontFamily: fonts.display, color: colors.text, fontSize: sizes.unit, lineHeight: 26, fontWeight: weights.strong, ...figures },
   worth: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, lineHeight: 18, ...figures, textAlign: 'right' },
-  total: {
-    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap',
-    marginTop: space.s, paddingTop: space.s, borderTopWidth: 1, borderTopColor: colors.line,
-  },
-  totalLabel: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8, marginRight: space.m },
-  totalValue: { fontFamily: fonts.display, color: colors.text, fontSize: sizes.heading, fontWeight: weights.strong, ...figures },
-
   // What is not built yet: five small tiles with a broken outline, so that they do not read as buttons that do something.
   laterHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.l },
   laterTitle: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8 },
@@ -486,21 +525,30 @@ const styles = StyleSheet.create({
 
   // The main actions, side by side and equally wide.
   actions: { flexDirection: 'row', marginTop: space.l, marginRight: -space.s },
-  action: { flexGrow: 1, flexBasis: 0, minHeight: 72, alignItems: 'center', justifyContent: 'center', paddingVertical: space.m, paddingHorizontal: space.xs, marginRight: space.s, marginBottom: LIFT, borderRadius: radius.xl, backgroundColor: colors.button },
-  actionMain: { backgroundColor: colors.action },
+  action: { flexGrow: 1, flexBasis: 0, flexDirection: 'row', minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs, marginRight: space.s, borderRadius: radius.m, borderWidth: 1, borderColor: colors.edge },
+  actionMain: { backgroundColor: colors.action, borderColor: colors.action },
+  actionDown: { backgroundColor: colors.raised },
+  actionMainDown: { opacity: 0.85 },
+  // The 3D look: a taller tile with no outline, the coin over the word, and room under it for its edge.
+  actionDeep: { flexDirection: 'column', minHeight: 72, paddingVertical: space.m, marginBottom: LIFT, borderRadius: radius.xl, borderWidth: 0, backgroundColor: colors.button },
+  actionMainDeep: { backgroundColor: colors.action },
+  actionTextDeep: { marginLeft: 0, marginTop: space.xs },
   actionOff: { opacity: 0.5 },
-  actionText: { color: colors.text, fontFamily: fonts.text, fontSize: sizes.label, fontWeight: weights.strong, marginTop: space.xs },
+  actionText: { color: colors.text, fontFamily: fonts.text, fontSize: sizes.label, fontWeight: weights.strong, marginLeft: 6 },
   actionMainText: { color: colors.white },
 
   // How far along: one short bar for each step, filled for those that are done.
-  meter: { flexDirection: 'row', alignItems: 'center', marginTop: space.m, marginBottom: space.xs },
+  meter: { flexDirection: 'row', alignItems: 'center', marginTop: space.m, marginBottom: space.m },
   part: { width: 28, height: 6, borderRadius: 3, marginRight: 6, backgroundColor: colors.line },
   partDone: { backgroundColor: colors.action },
   count: { color: colors.faint, fontFamily: fonts.text, fontSize: sizes.hint, fontWeight: weights.strong, marginLeft: space.xs },
 
-  // One step: a tile with its sign, what it is and why, and an arrow where there is something to do.
-  step: { flexDirection: 'row', alignItems: 'center', minHeight: 60, marginTop: space.s, paddingVertical: space.s, paddingHorizontal: space.m, marginBottom: LIFT, borderRadius: radius.l, backgroundColor: colors.raised },
-  tile: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', marginRight: space.m },
+  // One step: a line with its sign, what it is and why, and an arrow where there is something to do.
+  step: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: space.s, borderTopWidth: 1, borderTopColor: colors.line },
+  stepDown: { backgroundColor: colors.raised },
+  stepDeep: { marginTop: space.s, paddingHorizontal: space.m, marginBottom: LIFT, borderTopWidth: 0, borderRadius: radius.l, backgroundColor: colors.raised },
+  tileDeep: { width: 38, height: 38 },
+  tile: { width: 32, alignItems: 'center', justifyContent: 'center', marginRight: space.m },
   stepBody: { flex: 1, marginRight: space.s },
   stepTitle: { color: colors.text, fontFamily: fonts.text, fontSize: sizes.body, fontWeight: weights.strong, lineHeight: 21 },
   stepNote: { color: colors.faint, fontFamily: fonts.text, fontSize: sizes.small, lineHeight: 17 },

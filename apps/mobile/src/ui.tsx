@@ -8,6 +8,7 @@ import { useScheme } from './appearance';
 import { Icon, IconButton } from './icons';
 import type { IconName } from './icons';
 import { LOGO_HORIZONTAL, LOGO_HORIZONTAL_ON_LIGHT, LOGO_STACKED, LOGO_STACKED_ON_LIGHT, drawingUri } from './brand';
+import { useLook } from './prefs';
 import { LIFT, TARGET, colors, figures, fonts, motion, radius, raised, safe, sizes, space, tones, weights } from './theme';
 import { useReducedMotion } from './useReducedMotion';
 
@@ -238,13 +239,17 @@ type ButtonProps = { label: string; onPress: () => void; kind?: 'primary' | 'sec
 
 export function Button({ label, onPress, kind = 'secondary', disabled = false, busy = false }: ButtonProps) {
   const off = disabled || busy;
-  // Every button stands up from the page and sinks while it is held down.
+  // The 3D look: every button stands up from the page and sinks while it is held down.
+  const deep = useLook() === '3d';
   const up = kind === 'primary' ? raised.main : kind === 'quiet' ? raised.quiet : raised.plain;
   const down = kind === 'primary' ? raised.mainDown : kind === 'quiet' ? raised.quietDown : raised.plainDown;
   return (
     <Pressable
       accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off} onPress={onPress}
-      style={({ pressed }) => [styles.button, kind === 'primary' && styles.buttonPrimary, kind === 'quiet' && styles.buttonQuiet, up, pressed && down, off && styles.buttonOff]}
+      // Flat: the main action is the one filled button, the others are an outline. Held down, each shows it by its ground.
+      style={({ pressed }) => (deep
+        ? [styles.button, styles.buttonDeep, kind === 'primary' && styles.buttonPrimaryDeep, kind === 'quiet' && styles.buttonQuietDeep, up, pressed && down, off && styles.buttonOff]
+        : [styles.button, kind === 'primary' && styles.buttonPrimary, kind === 'quiet' && styles.buttonQuiet, pressed && (kind === 'primary' ? styles.buttonPrimaryDown : styles.buttonDown), off && styles.buttonOff])}
     >
       {busy ? <ActivityIndicator color={kind === 'primary' ? colors.white : colors.buttonText} style={styles.spinner} /> : null}
       <Text style={[styles.buttonText, kind === 'primary' && styles.buttonPrimaryText, kind === 'quiet' && styles.buttonQuietText]}>{label}</Text>
@@ -274,6 +279,7 @@ export function Choice<T extends string>(props: {
   signs?: boolean;
 }) {
   const signs = props.signs !== false;
+  const deep = useLook() === '3d';
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={props.label}>
       {props.spokenLabelOnly ? null : <Text style={styles.fieldLabel}>{props.label}</Text>}
@@ -285,8 +291,11 @@ export function Choice<T extends string>(props: {
               key={option.value} accessibilityRole="radio" accessibilityLabel={option.note ? `${option.label}, ${option.note}` : option.label}
               accessibilityState={{ checked: on, disabled: props.disabled }} aria-checked={on} disabled={props.disabled}
               onPress={() => props.onChange(option.value)}
-              // A choice stands up like a key. The chosen one stays down.
-              style={({ pressed }) => [styles.choice, raised.quiet, on && styles.choiceOn, (on || pressed) && raised.quietDown]}
+              // The chosen one has a heavier outline and a ground. One that is held down shows the ground.
+              // In the 3D look a choice stands up like a key and the chosen one stays down.
+              style={({ pressed }) => (deep
+                ? [styles.choice, raised.quiet, on && styles.choiceOn, (on || pressed) && raised.quietDown]
+                : [styles.choice, pressed && styles.choiceDown, on && styles.choiceOn])}
             >
               <View style={styles.choiceLine}>
                 <View style={styles.choiceWords}>
@@ -495,8 +504,9 @@ const styles = StyleSheet.create({
   cardClose: { marginVertical: -10, marginRight: -10 },
   // A part that opens downward: the opening is cut, the content inside keeps its size and its room above.
   unfold: { overflow: 'hidden' },
-  unfoldInside: { paddingTop: space.l },
-  cardInFold: { marginTop: 0 },
+  unfoldInside: { paddingTop: space.l, paddingBottom: space.s },
+  // The chooser has no ground of its own, so a line closes it as one opens it: what follows is the page again.
+  cardInFold: { marginTop: 0, paddingBottom: space.m, borderBottomWidth: 1, borderBottomColor: colors.line },
   // The network chooser: one line for each network, a dot, its name, and a sign that explains it.
   networkNext: { borderTopWidth: 1, borderTopColor: colors.line },
   networkLine: { flexDirection: 'row', alignItems: 'center' },
@@ -519,11 +529,17 @@ const styles = StyleSheet.create({
   body: { ...body, color: colors.soft, fontSize: sizes.body, lineHeight: 22, marginTop: space.s },
   hint: { ...body, color: colors.faint, fontSize: sizes.hint, lineHeight: 19, marginTop: space.s },
   mono: { color: colors.soft, fontSize: sizes.hint, lineHeight: 20, marginTop: space.s, fontFamily: fonts.mono },
-  // No outline: a card is told from the page by its ground alone.
-  card: { backgroundColor: colors.card, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.button, borderRadius: radius.l, paddingVertical: 14, paddingHorizontal: 18, marginTop: space.m, marginBottom: LIFT, minHeight: 48 },
-  buttonPrimary: { backgroundColor: colors.action },
-  buttonQuiet: { backgroundColor: 'transparent', borderColor: colors.edge, borderWidth: 1 },
+  // A part of the page, not a box: a thin line above it and room around it. It has the page's own ground.
+  card: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.l, paddingBottom: space.xs, marginTop: space.xl },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: 13, paddingHorizontal: 18, marginTop: space.m, minHeight: 48 },
+  buttonPrimary: { backgroundColor: colors.action, borderColor: colors.action },
+  buttonQuiet: { borderColor: colors.line },
+  buttonDown: { backgroundColor: colors.raised },
+  // The 3D look: a filled face with no outline, and room under it for the edge it stands on.
+  buttonDeep: { backgroundColor: colors.button, borderWidth: 0, borderRadius: radius.l, paddingVertical: 14, marginBottom: LIFT },
+  buttonPrimaryDeep: { backgroundColor: colors.action },
+  buttonQuietDeep: { backgroundColor: 'transparent', borderColor: colors.edge, borderWidth: 1, paddingVertical: 13 },
+  buttonPrimaryDown: { opacity: 0.85 },
   buttonOff: { opacity: 0.5 },
   buttonText: { ...body, color: colors.buttonText, fontSize: sizes.input, fontWeight: weights.strong },
   buttonPrimaryText: { color: colors.white },
@@ -566,13 +582,15 @@ const styles = StyleSheet.create({
   row: { marginTop: space.m },
   rowLabel: { ...body, color: colors.faint, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.6 },
   rowValue: { ...body, ...figures, color: colors.text, fontSize: sizes.input, marginTop: 2 },
-  amount: { ...display, ...figures, color: colors.text, fontSize: sizes.amount, fontWeight: weights.bold, marginTop: space.s, letterSpacing: -0.5 },
+  // A large amount stands alone and takes the face's own figures. The small one stands in a column and keeps figures of equal width.
+  amount: { ...display, color: colors.text, fontSize: sizes.amount, fontWeight: weights.strong, marginTop: space.s, letterSpacing: -1 },
   amountUnit: { ...body, color: colors.faint, fontSize: sizes.unit, fontWeight: weights.strong, letterSpacing: 0 },
-  amountSmall: { fontSize: sizes.second, marginTop: space.xs },
+  amountSmall: { ...figures, fontSize: sizes.second, marginTop: space.xs, letterSpacing: -0.5 },
   amountUnitSmall: { fontSize: sizes.input },
   choiceRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6, marginRight: -space.s },
   choice: { flexGrow: 1, flexBasis: 140, minHeight: 48, justifyContent: 'center', borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: 10, paddingHorizontal: space.m, marginRight: space.s, marginBottom: space.s },
   choiceOn: { borderColor: colors.link, borderWidth: 2, backgroundColor: colors.raised, paddingVertical: 9, paddingHorizontal: 11 },
+  choiceDown: { backgroundColor: colors.raised },
   choiceLine: { flexDirection: 'row', alignItems: 'center' },
   choiceWords: { flex: 1, marginRight: space.xs },
   choiceText: { ...body, color: colors.soft, fontSize: sizes.input, fontWeight: weights.strong },

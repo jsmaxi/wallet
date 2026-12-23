@@ -1,15 +1,17 @@
 // The app's own small line icons: drawn here as text, shown as images, nothing loaded from anywhere
-// and no icon library. Each is a few strokes on a 24 by 24 grid. On a main button an icon is shown on
-// a small coin, drawn the same way as the coins in front of the balances. Those coins are white or
-// grey: a coin in colour always means an asset. An icon never stands alone for a
-// meaning: a button made of one carries a spoken label and a title that shows on hover.
+// and no icon library. Each is a few strokes on a 24 by 24 grid, in one colour of the scheme in use.
+// Icons are flat lines. In the 3D look, which a person may choose in the display settings, the icon of a
+// main button sits on a small coin, drawn like the coins in front of the balances. Those coins are white
+// or grey: a coin in colour always means an asset.
+// An icon never stands alone for a meaning: a button made of one carries a spoken label and a title that shows on hover.
 //
 // An icon may move a little when it is pressed. That is feedback and nothing else: it says nothing
 // that is not also said in words, and it stays still for a person who asked for less movement.
 import { useCallback, useRef } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet } from 'react-native';
 import { useScheme } from './appearance';
-import { TARGET, coins, motion, palettes, radius } from './theme';
+import { useLook } from './prefs';
+import { TARGET, coins, colors, motion, palettes, radius } from './theme';
 import { useReducedMotion } from './useReducedMotion';
 import type { CoinFace, ColorName } from './theme';
 
@@ -54,6 +56,9 @@ const SHAPES = {
   bars: '<path d="M6 20V11M12 20V4M18 20v-6"/>',
   image: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5 5 5"/><circle cx="15" cy="9" r="1.5"/>',
   shrink: '<path d="M4 10h6V4M20 14h-6v6M10 10L3 3M14 14l7 7"/>',
+  // A button seen from the front: flat, and standing on an edge.
+  flat: '<rect x="4" y="8" width="16" height="8" rx="2.5"/>',
+  raised: '<rect x="4" y="5.5" width="16" height="8" rx="2.5"/><path d="M4 13v3a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 16v-3"/>',
   expand: '<path d="M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7"/>',
   document: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>',
@@ -148,21 +153,23 @@ export function useTurn(kind: Turn = 'nudge') {
  */
 export function IconButton({ icon, label, onPress, disabled = false, size, turn = 'nudge', flat = false }: {
   icon: IconName; label: string; onPress: () => void; disabled?: boolean; size?: number;
-  /** A plain line icon in the colour of a link, for a small button beside text. Without it the icon sits on a coin. */
+  /** A smaller and quieter icon, for a button beside a line of text. It stays a line icon in the 3D look too. */
   flat?: boolean;
   /** How the icon moves when the button is pressed. */
   turn?: Turn;
 }) {
   const moving = useTurn(turn);
+  // In the 3D look the icon sits on a grey coin, and the coin sinks a little while it is held down.
+  const deep = useLook() === '3d' && !flat;
   return (
     <Pressable
       // The browser's own hover title. A native build has no such thing and keeps the spoken label.
       ref={(node: any) => { if (node && typeof node.setAttribute === 'function') node.setAttribute('title', label); }}
       accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={() => { moving.turn(); onPress(); }}
-      style={({ pressed }) => [styles.button, pressed && styles.down, disabled && styles.off]}
+      style={({ pressed }) => [styles.button, pressed && (deep ? styles.sunk : styles.down), disabled && styles.off]}
     >
       <Animated.View style={moving.style}>
-        {flat ? <Icon name={icon} size={size ?? 20} tone="soft" /> : <CoinIcon name={icon} size={size ?? 36} face="plain" />}
+        {deep ? <CoinIcon name={icon} size={size ?? 36} face="plain" /> : <Icon name={icon} size={size ?? (flat ? 20 : 22)} tone="soft" />}
       </Animated.View>
     </Pressable>
   );
@@ -170,7 +177,9 @@ export function IconButton({ icon, label, onPress, disabled = false, size, turn 
 
 const styles = StyleSheet.create({
   button: { width: TARGET + 4, height: TARGET + 4, alignItems: 'center', justifyContent: 'center', borderRadius: radius.l },
+  // Held down, the button shows the ground of something pressed.
+  down: { backgroundColor: colors.raised },
   // The coin has its own edge drawn under it. Held down, it sinks by about that much.
-  down: { transform: [{ translateY: 2 }] },
+  sunk: { transform: [{ translateY: 2 }] },
   off: { opacity: 0.4 },
 });

@@ -1,5 +1,5 @@
 // How this browser shows the wallet: where the wallet panel is docked, how much it shows, whether
-// amounts are hidden, whether the app is dark or light, and what worth is counted in. Kept in the browser, per browser. These are preferences, not secrets,
+// amounts are hidden, whether the app is dark or light, whether buttons are flat or stand up, and what worth is counted in. Kept in the browser, per browser. These are preferences, not secrets,
 // and nothing here is needed to open or use the wallet.
 import { useSyncExternalStore } from 'react';
 
@@ -9,6 +9,8 @@ export type Density = 'condensed' | 'full';
 export type ThemeChoice = 'system' | 'dark' | 'light';
 /** What the worth of the balances is counted in: US dollars, as the price feed counts, or euros. */
 export type Currency = 'USD' | 'EUR';
+/** How buttons and their icons are drawn: flat, or standing up from the page with icons on small coins. */
+export type Look = '2d' | '3d';
 
 export type Prefs = {
   /** Where the wallet panel is docked. Null: not chosen yet, the app picks by the window's width. */
@@ -17,6 +19,8 @@ export type Prefs = {
   /** Amounts are shown as dots on the first screen and in the wallet panel. */
   hidden: boolean;
   theme: ThemeChoice;
+  /** Flat unless the person chose otherwise. Only the drawing of buttons and icons differs: every screen has the same parts in the same places. */
+  look: Look;
   /** What worth and prices are shown in. */
   currency: Currency;
   /**
@@ -27,7 +31,7 @@ export type Prefs = {
 };
 
 const KEY = 'jayx/prefs/v1';
-const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', currency: 'USD', panelOpen: null };
+const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', look: '2d', currency: 'USD', panelOpen: null };
 const EDGES: readonly string[] = ['bottom', 'top', 'left', 'right'];
 
 /** Only values the app knows are taken from what is stored. Anything else falls back to the default. */
@@ -35,12 +39,13 @@ function load(): Prefs {
   try {
     const stored: unknown = JSON.parse(globalThis.localStorage.getItem(KEY) ?? 'null');
     if (typeof stored !== 'object' || stored === null) return DEFAULTS;
-    const { edge, density, hidden, theme, currency, panelOpen } = stored as Record<string, unknown>;
+    const { edge, density, hidden, theme, look, currency, panelOpen } = stored as Record<string, unknown>;
     return {
       edge: typeof edge === 'string' && EDGES.includes(edge) ? (edge as DockEdge) : null,
       density: density === 'full' ? 'full' : 'condensed',
       hidden: hidden === true,
       theme: theme === 'dark' || theme === 'light' ? theme : 'system',
+      look: look === '3d' ? '3d' : '2d',
       // An earlier build counted in the tokens USDC and EURC. What was chosen then carries over.
       currency: currency === 'EUR' || currency === 'EURC' ? 'EUR' : 'USD',
       panelOpen: typeof panelOpen === 'boolean' ? panelOpen : null,
@@ -69,6 +74,11 @@ export const prefs = {
 
 export function usePrefs(): Prefs {
   return useSyncExternalStore(prefs.subscribe, prefs.getState, prefs.getState);
+}
+
+/** How buttons and icons are drawn right now. A part that draws one asks here, so a change shows at once on every screen. */
+export function useLook(): Look {
+  return usePrefs().look;
 }
 
 /** Below this width a side dock lies over the page. From it on, it is a panel beside the page. */

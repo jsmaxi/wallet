@@ -42,7 +42,7 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
-Where things are: the first screen shows the wallet's picture and its full address with its name in brackets (press the picture for **Wallets**, the list of wallets on this browser), then the balances with the link **Tokens** (the wallet's own token list) under them, and then the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It holds no balances, since the first screen shows them. It lists, one line each with a sign in front: **Wallets**, **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **Post-quantum** (a second key that signs beside the passkey), **About**, **Terms**, **Privacy Policy**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name and picture**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
+Where things are: the first screen shows the wallet's picture and its full address with its name in brackets (press the picture for **Wallets**, the list of wallets on this browser), then what the wallet is worth in all as one large figure, then the buttons **Send**, **Receive** and **Paste** (a transaction), and then the balances, with the link **Tokens** (the wallet's own token list) at the end of their title line. Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It holds no balances, since the first screen shows them. It lists, one line each with a sign in front: **Wallets**, **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **Post-quantum** (a second key that signs beside the passkey), **About**, **Terms**, **Privacy Policy**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name and picture**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
 
 1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC, and 0.00 EURC one line further down the list
 2. **Reload the page.** The same wallet opens again without a prompt
@@ -425,7 +425,7 @@ Good to know:
 ### A name for the wallet, the main buttons and icons that move
 
 155. **Tests and types.** In the terminal, from the repository root, run `pnpm install`, then `pnpm test`, then `pnpm typecheck`. The tests report 368 passed. The type check prints no error
-156. **The main buttons.** The first screen has three buttons under the balances: Send, Receive and Paste, each with a sign over its name. With funds in the wallet Send is the filled one. The wallet panel no longer has these buttons
+156. **The main buttons.** The first screen has three buttons above the balances: Send, Receive and Paste, each with a sign beside its name. With funds in the wallet Send is the filled one. The wallet panel no longer has these buttons
 157. **Sign out is last.** Open the panel. The last line is **Sign out**, below a line of its own, after Display settings and set well apart from what is above it
 158. **Name the wallet.** In the panel press **Name and picture**. The wallet's picture and a field open. Type `my wallet!`: the field reads `mywallet`, because a name is made of letters and digits only. Type more than 12 characters: it stops at 12. Press **Save the name and picture**. The bar now shows the name above the address. Open Receive: it shows the name above the address
 159. **Change and remove the name.** Press **Name and picture**, change the name and save: the bar follows. Press it again, empty the field and save: the bar reads WALLET again. Reload the page in between: a saved name is still there
@@ -445,7 +445,7 @@ Good to know:
 163. **The panel scrolls.** Open the panel and press **Display settings**. The open panel has a thin scrollbar at its right side, and it is there also when everything fits. Scroll down: the last line is **Sign out**. On a phone the browser may draw its scrollbar only while you scroll. That is the phone's own way and is fine
 164. **At the side, in a short window.** On a wide window choose **Dock to: Right**, then make the window low, about a third of the screen. The panel is as tall as the window and no taller, it scrolls, and **Sign out** can be reached. Do the same with **Left**
 165. **System, and signs beside the choices.** Under **Colours** the first choice reads **System**. Choose **Full** under **Show**: every choice now carries a small sign at its end, a screen, a moon and a sun for the colours, an arrow pointing to its edge for each dock side, arrows pointing in for Condensed and out for Full. Choose **Condensed**: the signs are gone and the words stand alone
-166. **Worth.** With some test XLM in the wallet, the first screen shows a small line under the XLM balance, like "≈ 114.18 USD @ 0.1141": what the amount is worth in US dollars, then the price of one XLM. Under the balances a line reads **WORTH IN ALL** with the sum. The note below says whose prices these are and of what time, and that a token without a price, such as JTEST, is not counted. USDC and EURC have such a line too, since a coin is not always worth exactly one dollar or one euro
+166. **Worth.** With some test XLM in the wallet, the first screen shows a small line under the XLM balance, like "≈ 114.18 USD @ 0.1141": what the amount is worth in US dollars, then the price of one XLM. At the top of the screen, under the label **WORTH IN ALL**, the sum stands as one large figure. The note below it says whose prices these are and of what time, and that a token without a price, such as JTEST, is not counted. USDC and EURC have such a line too, since a coin is not always worth exactly one dollar or one euro
 167. **Worth follows the eye.** Press the eye. The amounts and every worth turn into dots. The price of one XLM after the @ stays, since it says nothing about this wallet
 168. **No balances in the panel.** Open the panel. It shows no tokens, no amounts and no worth. The closed bar shows the wallet's name and address and no amount. All of that is on the first screen only
 169. **Prices are read seldom.** Open the browser's network tools and press Refresh on the first screen a few times within a minute. The balances are read each time, and the prices are not read again. They are read again after about five minutes
@@ -484,7 +484,7 @@ Good to know:
 188. **Change, remove, remove all.** Press **Change** on a contact: the form holds its name and address. Change the name and press **Save the change**. Press **Remove**: the line asks first. Press **Keep**, then Remove again and confirm: the contact is gone. Reload the page: the others are still there. Press **Remove all contacts** and confirm: the list is empty
 189. **Pick a contact in Send.** With a contact saved, press Send. A card **Contacts** lists the names. Press one: its address fills the field, shown in full, and a line reads "In your contacts as" with the name. Go on to the review: under the address a row reads IN YOUR CONTACTS AS with the name
 190. **Names in the activity list.** Save the sender or the recipient of a listed payment as a contact. On the first screen that line now reads the name in front of the short address
-191. **The full address on the first screen.** Above the balances the wallet's address stands in full, all 56 characters, with the wallet's name in brackets after it. Without a name there are no brackets. On a narrow window it takes two lines and nothing runs off the side. The text can be selected and copied, and a copy button stands after it (check 201)
+191. **The full address on the first screen.** At the top of the first screen the wallet's address stands in full, all 56 characters, with the wallet's name in brackets after it. Without a name there are no brackets. On a narrow window it takes two lines and nothing runs off the side. The text can be selected and copied, and a copy button stands after it (check 201)
 
 ### EURC
 
@@ -504,18 +504,20 @@ Good to know about EURC:
 - What the USDC section says about classic accounts and about the first payment to a wallet that holds none applies to EURC as well
 - With four tokens the balance list scrolls from the start. EURC moves up as soon as the wallet holds some
 
-### Buttons that stand up and icons on coins
+### One ground, one large figure, and depth for the coins of assets only
 
-Buttons, and the icons on the main ones, now have the look of the coins in front of the balances: a face that is lighter at the top, an edge under it and a little gloss. It is drawn by the page itself. No picture is loaded for it.
+The look was made stricter on 2026-12-23. The page is one ground. Its parts are set apart by a thin line and by space, not by grey panels. Buttons are flat. The only things drawn with depth are the coins in front of the balances. This replaces the raised buttons and the icons on coins of the round before, which checks 197 to 200 used to describe.
 
-197. **Raised buttons.** On the first screen **Send**, **Receive** and **Paste** stand up from the page, each with a darker edge under it. Press and hold one: it sinks onto its edge. Let go: it comes back. The same goes for every button in the app, for the keys of the number pad in Send, and for the three lines under "Make this wallet safer"
-198. **Icons on coins.** The eye and the round arrow at the top are small grey coins. Send, Receive and Paste each carry a white coin with a blue sign. The three lines under "Make this wallet safer" carry grey coins, and a white coin with a tick once a step is done. No button carries a coin in colour: a coin in colour is always an asset
-199. **Choices and plain signs.** In Send, the token choices stand up like keys and the chosen one stays down with a blue outline. The lines of the wallet panel, the small signs under **Display settings** and the five DeFi Hub tiles keep plain line icons
-200. **Both colour schemes.** Switch between dark and light. Every raised button and every coin stays clear on both, and the words on the buttons read as before
+197. **Flat buttons.** On the first screen **Send**, **Receive** and **Paste** are flat, each with a line sign beside its word. One of them is filled with blue: Send when the wallet holds funds, Receive when it is empty. The other two are an outline. Press and hold an outlined one: its ground turns grey. Let go: it is clear again. The same goes for every button in the app and for the keys of the number pad in Send
+198. **One large figure.** Under the label WORTH IN ALL the sum stands much larger than anything else on the screen. The whole units are in the strongest colour, the part after the point and the unit are grey. Press the eye: the figure turns into dots. On a narrow phone the figure stays on one line, and a longer one is set smaller
+199. **No panels.** No part of the first screen has a grey ground of its own. The balances, Activity and "Make this wallet safer" each begin with a thin line. A grey ground remains in three places: a note, a caution or a stop, a choice that is chosen or held down, and the wallet panel that lies over the page
+200. **Coins for assets only.** The coins in front of XLM, JTEST, USDC and EURC look as before, with an edge, a rim and a gloss. Nothing else has that look: the eye, the round arrow, the signs on the buttons and the three lines under "Make this wallet safer" are plain line icons. Switch between dark and light: all of it stays clear on both
 
-Good to know about the raised look:
+Good to know about this look:
 
-- Coins are kept to the main buttons on purpose. A column of them in the panel was heavy, and at the size of a small sign a coin cannot be read
+- What older checks call a card is now a part of the page with a thin line above it. The words and buttons in it are the same
+- The logo stands at the top left of every screen as before, flat
+- Without prices there is no large figure. The label reads BALANCES and the line "No prices right now" stands in its place
 - Nothing moves except the button under the finger, and that movement is a few points. A person who asked the device for less movement gets the same
 
 ### Copy the address from the first screen
@@ -553,7 +555,7 @@ What the line is and is not: it is kept in this browser and nowhere else. It is 
 
 The wallet is built with four tokens. A person can add more, hide what they do not want to see, and look at what arrived unasked. The list is kept in this browser, for this wallet. Nothing in these checks needs the passkey or pays a fee, except check 223.
 
-214. **Where it is.** On the first screen, under the balances, press **Tokens**. The screen has four parts: **Your list**, **Add from a list**, **Add by address** and **Found in this wallet**. Your list shows the four built-in tokens with their balances. XLM has no button. The others have **Hide**
+214. **Where it is.** On the first screen, at the end of the line that reads BALANCES, press **Tokens**. The screen has four parts: **Your list**, **Add from a list**, **Add by address** and **Found in this wallet**. Your list shows the four built-in tokens with their balances. XLM has no button. The others have **Hide**
 215. **Add from a list.** Press **Fetch the list of StellarExpert**. About 50 tokens appear, ten at a time, with a search field. Several are called USDC, each with a different issuer. The one that is built in reads **On your list**
 216. **A second USDC.** Press **Look at it** on a USDC that is not on your list. A review opens with the code, the kind **Classic asset**, the issuer and the contract in full, and a caution: another USDC is on your list already, the two are different tokens, and this one gets no price. The **Add** button works only after the box is ticked. Add it
 217. **How it shows.** Go back to the wallet. Both USDC lines now carry the start and the end of their issuer under the code. The added one has the plain grey coin, not the blue one, and no worth line. Open **Send**, go to the amount step: the token choice names the issuer on both as well
@@ -588,7 +590,7 @@ Four additions of 2026-12-23. The network chooser opens and closes with movement
 232. **Hidden balances.** Press the eye on the first screen. The address shows as dots. The picture stays
 233. **Terms and privacy come first.** Sign out. Under the opening text the first screen says "By continuing you agree to the Terms and the Privacy Policy", with the links **Terms** and **Privacy Policy** under it. Each opens a short page that says this is a test wallet built for a hackathon and that more information follows. **Back** returns to the first screen, and so does the browser's Back button
 234. **The same two pages, signed in.** Sign in and open the panel. **Terms** and **Privacy Policy** are lines of its list, after About. Each opens the same page
-235. **Currency.** Open the panel and press **Display settings**. Under **Currency**, **USD** is chosen. With test XLM in the wallet the first screen reads "≈ … USD @ …" under the XLM balance and "WORTH IN ALL ≈ … USD". Choose **EUR**: the same lines read EUR, with smaller figures, since a euro costs more than a dollar. Every token with a price keeps its line in both, USDC and EURC included
+235. **Currency.** Open the panel and press **Display settings**. Under **Currency**, **USD** is chosen. With test XLM in the wallet the first screen reads "≈ … USD @ …" under the XLM balance, and the large figure under WORTH IN ALL ends in USD. Choose **EUR**: both read EUR, with smaller figures, since a euro costs more than a dollar. Every token with a price keeps its line in both, USDC and EURC included
 236. **The currency stays.** Reload the page: EUR is still chosen. Choose **USD** again: the lines read USD as before. A browser that had USDC or EURC chosen in an earlier build shows USD or EUR
 
 What these are and are not:
@@ -606,7 +608,7 @@ What these are and are not:
 
 Additions of 2026-12-23, after the currency became USD or EUR.
 
-237. **The panel stays closed.** Make the window wider than about 900 points and dock the panel to the right or the left, so that it stands beside the page. Close it. Press **Tokens** under the balances, then **Back to the wallet**. The panel is still closed. Reload the page: still closed
+237. **The panel stays closed.** Make the window wider than about 900 points and dock the panel to the right or the left, so that it stands beside the page. Close it. Press **Tokens** beside BALANCES, then **Back to the wallet**. The panel is still closed. Reload the page: still closed
 238. **And it stays open.** Open the panel, press **Contacts** in it, then **Back**. The panel is open. Reload the page: still open
 239. **A panel over the page starts closed.** In a narrow window, or with the panel docked to the bottom or the top, open the panel, press **Contacts**, then **Back**. The first screen is in view and the panel is closed, as before. What check 237 kept does not open it here
 240. **Hide all, show all.** Open **Tokens**. Above the list press **Hide all**: every token except XLM carries HIDDEN, and only **Show all** is offered. Back on the first screen only XLM is listed and the link reads "Tokens (N hidden)". Press **Show all** in Tokens: every token shows again, and only **Hide all** is offered. With some hidden and some shown, both are there
@@ -691,6 +693,22 @@ What this is and is not:
 - The fee on the review is the network's preview, made before the second signature exists. The real fee is higher, by about 0.002 XLM at usual fees, and the first payment under a new rule costs more. The fee payer pays it either way
 - The contract that checks the signature was published by another wallet project and is on the test network already. It keeps no state and cannot be changed. It is not audited. About lists it
 - Not seen: a real passkey and a phone. The run so far used a simulated passkey and one test browser, on the real test network with the fee sponsor's code
+
+### Buttons and icons, flat or raised
+
+Display settings has a choice for how buttons and their icons are drawn. **2D** is the flat look and is what a new browser gets. **3D** is the raised look of before: buttons stand up from the page and the icons on the main ones sit on small coins. Only the drawing differs. Every screen has the same parts in the same places in both.
+
+269. **The choice.** Open the panel and press **Display settings**. Under **Buttons and icons**, **2D** is chosen. Press **3D** and close the panel. Send, Receive and Paste are taller tiles that stand on a darker edge, each with a white coin over its word. The eye and the round arrow are small grey coins. The three lines under "Make this wallet safer" are raised tiles with grey coins
+270. **Everywhere.** Still in 3D, press **Send** and go to the amount. The token choices stand up like keys, the chosen one stays down, and the keys of the number pad stand up too. Press and hold a key: it sinks onto its edge. Every button of every screen does the same
+271. **It is kept.** Reload the page. The look is still 3D. Choose **2D** again: everything is flat at once, with no reload, and the buttons are an outline again
+272. **What does not change.** In both looks the page has the same order, the large figure under WORTH IN ALL is the same, the parts are divided by thin lines, and the coins in front of the balances look the same. Try both in dark and in light
+
+Good to know about the two looks:
+
+- The choice is kept in this browser with the other display settings. Another browser starts in 2D
+- In 3D no button carries a coin in colour. The coins on buttons are white or grey, and a coin in colour is always an asset
+- The small icon buttons beside a line of text, such as the copy button after the address, stay plain in both looks
+- Checks 197 and 200 describe the 2D look
 
 Good to know:
 

@@ -257,6 +257,18 @@ Known, not done:
 - The phone's own Back button and gesture have not been tried. A native Android build would need its own Back handling
 - The explorer has no page for a code hash that this was checked against, so the wallet code has no link
 
+### One ground: a tenth pass (2026-12-23)
+
+- Asked for by the owner after a mock: a stricter look, with choices of our own, the coins of the assets kept and the logo where it is. Rules and values in `10-brand.md`, "One ground"
+- **Shared parts** (`theme.ts`, `ui.tsx`, `icons.tsx`, `NumberPad.tsx`): a card is a part of the page with a line above it and no fill. Buttons are flat: one filled, the others an outline. Choices and pad keys are an outline. Icon buttons show a line icon. The gradients, edges and icon coins of the raised look are removed. Every screen follows, since all of them use these parts
+- **First screen** (`Home.tsx`), in this order: address line, label WORTH IN ALL with the eye and Refresh at its end, the sum as one large figure, the note on the funds and the prices, Send / Receive / Paste, then the label BALANCES with the Tokens link at its end and the balance rows with their coins, the DeFi Hub tiles, notices, Activity, the steps to a safer wallet as plain lines, the last sign-in
+- The sum is no longer a line under the balances. Without prices the label reads BALANCES and the words "No prices right now" stand where the figure would be
+- Seen in the test page at phone size with a simulated passkey, every screen: the first screen top to bottom, Send (all three steps), Receive, Tokens, Paste with a review, Wallets, Test funds, Contacts, Security, Post-quantum, About, the network chooser, the open panel and the signed-out screen. Both schemes for the first screen, Security, Contacts, Send and the signed-out screen. No sideways scrolling, no press area under 44 points, no errors. At 1280 points wide the places were measured (page column, panel beside it), not looked at
+- Two things found on that pass and changed: the network chooser has no ground now, so a line closes it and what follows stands a little lower. The large amount on a payment's review takes the display face's own figures, as the large sum does
+- **Not seen (unverified):** a figure long enough to step down a size, a picture of the wide window, a phone
+- **2D or 3D, a choice (same day, asked for by the owner).** `prefs.look` ('2d' by default, '3d'), chosen under Display settings as "Buttons and icons" and kept with the other display settings. 3D brings back the raised drawing of buttons, choices, pad keys, the three main tiles (coin over word) and the "safer" steps, and the coins under the two icon buttons at the top. The structure of the pages is the same in both. Seen in the test page at phone size: the choice, the first screen top to bottom in 3D in both schemes, Send's amount step and review in 3D, the look kept across a reload, and the switch back to flat without a reload. Not type-checked
+- Not type-checked
+
 ### Panel state, all tokens at once, token kinds, where the passkey is kept: a ninth pass (2026-12-23)
 
 - **The panel comes back as it was left.** Reported by the owner: closing the side panel, opening another screen and pressing Back showed it open again. The open or closed state lived in the first screen, which is built anew on every return. Now a panel that stands **beside** the page keeps its state with the other display settings (`panelOpen`, in the browser, also across a reload). A panel that lies **over** the page is a layer of the visit and still starts closed, so that the page is what a person sees first on a phone

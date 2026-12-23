@@ -178,7 +178,7 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
 
 const text = { fontFamily: fonts.text };
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: radius.xl, padding: space.l, marginTop: space.l },
+  card: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.l, marginTop: space.xl },
   h2: { ...text, color: colors.text, fontSize: sizes.heading, fontWeight: weights.bold },
   hint: { ...text, color: colors.faint, fontSize: sizes.hint, lineHeight: 19, marginTop: 6 },
   input: { ...text, color: colors.text, backgroundColor: colors.ink, borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: space.m, paddingHorizontal: space.m, marginTop: space.m, marginBottom: 10, fontSize: sizes.input, minHeight: 48 },

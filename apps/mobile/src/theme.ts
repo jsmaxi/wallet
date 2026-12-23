@@ -9,7 +9,10 @@ const web = Platform.OS === 'web';
 export type Scheme = 'dark' | 'light';
 
 // Five colours carry the look: the red of the logo, Ultramarine, black, white and grey.
-// Grey comes in steps, so that a card, a line and a quiet text can each be told from the ground.
+// The page is one ground. Its parts are told apart by a thin line and by space, not by a grey panel.
+// A grey ground is kept for three things: a message, something chosen or held down, and a layer over the page.
+// Nothing is drawn with depth but the coin of an asset, unless the person chose the 3D look in the
+// display settings: then buttons stand up from the page and the icons on the main ones sit on small coins.
 // The red is the logo's own, in the form the brand gives for a dark and for a light ground.
 // Ultramarine is the app's own blue, deeper than the blue of the logo, which stays in the logo.
 // It fills the main button. Text that can be pressed is a plainer blue, so that it reads as blue and not as violet.
@@ -32,14 +35,14 @@ const DARK = {
   /** Green, for one thing only: the dot beside what is in use right now. Never the only sign: the words say it too. */
   live: '#3DD68C',
 
-  /** Ultramarine: the one colour of the main action. Lifted a little here, so that the button stands off the dark ground. */
+  /** Ultramarine: the one colour of the main action, and there is one such action on a screen. Lifted a little here, so that the button stands off the dark ground. */
   action: '#3F4CF5',
   /** A clear blue for text that can be pressed and for the chosen option. */
   link: '#78A2FF',
-  /** A button that is not the main action, and the text on it. */
+  /** The ground of a small plain button on the test screen, and the text on any button that is not the main action. */
   button: '#2E2E2E',
   buttonText: '#FFFFFF',
-  // A button stands up from the page: the top and the foot of its face, and the edge that shows under it.
+  // The 3D look: the top and the foot of a button's face, and the edge that shows under it.
   actionTop: '#5560FA', actionLow: '#3540E0', actionEdge: '#1B2187',
   buttonTop: '#3D3D3D', buttonLow: '#292929', buttonEdge: '#1A1A1A',
 
@@ -140,6 +143,8 @@ export const fonts = {
 export const sizes = {
   tiny: 11, small: 12, hint: 13, label: 14, body: 15, input: 16, heading: 17, group: 18,
   unit: 20, second: 26, title: 28, amount: 40,
+  /** The one figure a screen is about, in three steps: the longer the figure, the smaller it is set. */
+  hero: 56, heroLong: 44, heroLonger: 34,
 };
 
 export const weights = { regular: '400', medium: '500', strong: '600', bold: '700' } as const;
@@ -168,6 +173,7 @@ export function safe(side: 'top' | 'right' | 'bottom' | 'left', base: number): n
 }
 
 // ---- Depth ----
+// For the 3D look, which a person chooses in the display settings. The flat look uses none of this.
 // Buttons and icons are drawn as things that stand up from the page, the way the coins in front of
 // the balances do: a face that is lighter at the top, an edge that shows under it, a little gloss.
 // A pressed button sinks by most of its edge. It is drawn with the page's own style language, so it

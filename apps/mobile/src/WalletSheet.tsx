@@ -11,7 +11,7 @@ import type { PanResponderGestureState, ViewStyle } from 'react-native';
 import { WALLET_NAME_MAX, nextPictureVariation, typeWalletName } from '@jayx/core';
 import { ALWAYS_SCROLLBAR } from './pageHead';
 import { WIDE_WINDOW } from './prefs';
-import type { Currency, Density, DockEdge, ThemeChoice } from './prefs';
+import type { Currency, Density, DockEdge, Look, ThemeChoice } from './prefs';
 import { TARGET, colors, fonts, motion, radius, safe, sizes, space, weights } from './theme';
 import { Icon, useTurn } from './icons';
 import type { IconName } from './icons';
@@ -68,6 +68,11 @@ const THEMES: { value: ThemeChoice; label: string; icon: IconName }[] = [
   { value: 'dark', label: 'Dark', icon: 'moon' },
   { value: 'light', label: 'Light', icon: 'sun' },
 ];
+// How buttons and their icons are drawn. Nothing else differs between the two.
+const LOOKS: { value: Look; label: string; note: string; icon: IconName }[] = [
+  { value: '2d', label: '2D', note: 'Flat', icon: 'flat' },
+  { value: '3d', label: '3D', note: 'Raised', icon: 'raised' },
+];
 const EDGES: { value: DockEdge; label: string; icon: IconName }[] = [
   { value: 'bottom', label: 'Bottom', icon: 'arrow-down' }, { value: 'top', label: 'Top', icon: 'arrow-up' },
   { value: 'left', label: 'Left', icon: 'arrow-left' }, { value: 'right', label: 'Right', icon: 'arrow-right' },
@@ -90,6 +95,7 @@ export function WalletSheet(props: {
   edge: DockEdge; onEdge: (edge: DockEdge) => void;
   density: Density; onDensity: (density: Density) => void;
   theme: ThemeChoice; onTheme: (theme: ThemeChoice) => void;
+  look: Look; onLook: (look: Look) => void;
   currency: Currency; onCurrency: (currency: Currency) => void;
   /** The wallet's whole address. Only its picture is drawn from it here. */
   wallet: string;
@@ -266,6 +272,7 @@ export function WalletSheet(props: {
           <>
             {/* The signs beside the choices belong to the full panel. Condensed shows the words alone. */}
             <Choice label="Colours" value={props.theme} onChange={props.onTheme} options={THEMES} signs={full} />
+            <Choice label="Buttons and icons" value={props.look} onChange={props.onLook} options={LOOKS} signs={full} />
             <Choice label="Dock to" value={edge} onChange={props.onEdge} options={EDGES} signs={full} />
             <Choice label="Show" value={density} onChange={props.onDensity} options={DENSITIES} signs={full} />
             {/* What the worth of the balances and the price of a token are counted in on the first screen. */}
