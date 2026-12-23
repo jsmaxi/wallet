@@ -28,7 +28,9 @@ export type { NetworkConfig, TokenInfo, TokenListSource, PriceFeed, ExplorerTarg
 export { createSession } from './session/index.ts';
 export type { Session, SessionState, SessionStatus, SessionActivity } from './session/index.ts';
 
-export { createPrices, priceUnits, worthUnits, sumWorth, orderHoldings, WORTH_DECIMALS } from './prices/index.ts';
+export { createPrices, priceUnits, worthUnits, sumWorth, orderHoldings, ratesIn, WORTH_DECIMALS } from './prices/index.ts';
+export { PICTURE_GRID, PICTURE_VARIATION_MAX, walletPicture, readPictureVariation, nextPictureVariation } from './pictures/index.ts';
+export type { WalletPicture } from './pictures/index.ts';
 export type { Prices, PricesState, PricesOptions, PricePort, PriceReading, Rate, Worth, WorthLine } from './prices/index.ts';
 export { createBalances } from './balances/index.ts';
 export type { Balances, BalancesState, BalancesOptions, TokenBalance } from './balances/index.ts';

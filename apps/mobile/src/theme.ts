@@ -29,6 +29,8 @@ const DARK = {
   dim: '#8F8F8F',
   /** White that stays white: text on the blue of the main action, and the paper of a QR code. */
   white: '#FFFFFF',
+  /** Green, for one thing only: the dot beside what is in use right now. Never the only sign: the words say it too. */
+  live: '#3DD68C',
 
   /** Ultramarine: the one colour of the main action. Lifted a little here, so that the button stands off the dark ground. */
   action: '#3F4CF5',
@@ -63,6 +65,7 @@ const LIGHT: typeof DARK = {
   faint: '#555555',
   dim: '#6A6A6A',
   white: '#FFFFFF',
+  live: '#1A8F4C',
 
   action: '#2B2FD9',
   link: '#1A46CC',
@@ -101,7 +104,7 @@ export function paletteRule(selector: string, scheme: Scheme): string {
 
 export const colors = {
   ink: named('ink'), card: named('card'), raised: named('raised'), line: named('line'), edge: named('edge'),
-  text: named('text'), soft: named('soft'), faint: named('faint'), dim: named('dim'), white: named('white'),
+  text: named('text'), soft: named('soft'), faint: named('faint'), dim: named('dim'), white: named('white'), live: named('live'),
   action: named('action'), link: named('link'), button: named('button'), buttonText: named('buttonText'),
   actionTop: named('actionTop'), actionLow: named('actionLow'), actionEdge: named('actionEdge'),
   buttonTop: named('buttonTop'), buttonLow: named('buttonLow'), buttonEdge: named('buttonEdge'),

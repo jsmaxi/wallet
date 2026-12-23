@@ -1,5 +1,6 @@
 // Signed out: create a wallet or sign in with an existing passkey.
 import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { WALLET_NAME_MAX, explainError, typeWalletName } from '@jayx/core';
 import type { ExplainedError, SessionState } from '@jayx/core';
 import { feePayer, session } from '../wallet';
@@ -14,8 +15,8 @@ type Readiness = 'preparing' | 'ready' | ExplainedError;
 const PASSKEY_LABEL = 'JAYX testnet wallet';
 const passkeyLabel = (name: string): string => (name === '' ? PASSKEY_LABEL : `JAYX ${name} (test)`);
 
-export function Welcome({ state, onAbout, onRecover, asking }: {
-  state: SessionState; onAbout: () => void; onRecover: () => void;
+export function Welcome({ state, onAbout, onRecover, onTerms, onPrivacy, asking }: {
+  state: SessionState; onAbout: () => void; onRecover: () => void; onTerms: () => void; onPrivacy: () => void;
   /** Set in a window that a site opened: the site waits for an answer, and no wallet is open here yet. */
   asking?: { site: string; onRefuse: () => void };
 }) {
@@ -50,6 +51,12 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
       <Title>Your wallet. Move freely. Stay sovereign.</Title>
       <Body>No password and no recovery phrase. Your device keeps a passkey, and your fingerprint, face or PIN unlocks it.</Body>
       <TextButton label="About" icon="info" onPress={onAbout} />
+      {/* Said before anything can be created or signed in to, with both texts one press away. */}
+      <Hint>By continuing you agree to the Terms and the Privacy Policy.</Hint>
+      <View style={styles.agreed}>
+        <TextButton label="Terms" icon="document" onPress={onTerms} />
+        <TextButton label="Privacy Policy" icon="lock" onPress={onPrivacy} />
+      </View>
 
       {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
       {startFailed ? <Button label="Check again" kind="quiet" onPress={() => void session.retryStart()} /> : null}
@@ -102,3 +109,8 @@ export function Welcome({ state, onAbout, onRecover, asking }: {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  // The two links side by side, and under each other where the screen is too narrow for both.
+  agreed: { flexDirection: 'row', flexWrap: 'wrap' },
+});

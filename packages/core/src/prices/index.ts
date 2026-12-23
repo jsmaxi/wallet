@@ -145,6 +145,23 @@ export function createPrices(options: PricesOptions): Prices {
   };
 }
 
+/**
+ * The same rates counted in another token: the one at `contract`, which must have a rate itself.
+ * Without that rate there is nothing to count with, and the answer is empty: no worth is shown.
+ * Exact: only whole numbers are multiplied.
+ */
+export function ratesIn(rates: { [contract: string]: Rate }, contract: string): { [contract: string]: Rate } {
+  const unit = Object.prototype.hasOwnProperty.call(rates, contract) ? rates[contract] : undefined;
+  if (!unit || unit.num <= 0n || unit.den <= 0n) return {};
+  const counted: { [contract: string]: Rate } = {};
+  for (const key of Object.keys(rates)) {
+    const rate = rates[key];
+    if (!rate || rate.num <= 0n || rate.den <= 0n) continue;
+    counted[key] = { num: rate.num * unit.den, den: rate.den * unit.num };
+  }
+  return counted;
+}
+
 /** The price of one whole token, in the quote's smallest parts. Cut off, never rounded up. */
 export function priceUnits(rate: Rate): bigint {
   if (rate.den <= 0n || rate.num <= 0n) return 0n;

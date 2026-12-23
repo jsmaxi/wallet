@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPrices, orderHoldings, priceUnits, sumWorth, worthUnits, WORTH_DECIMALS } from './index.ts';
-import type { PriceReading } from './index.ts';
+import { createPrices, orderHoldings, priceUnits, ratesIn, sumWorth, worthUnits, WORTH_DECIMALS } from './index.ts';
+import type { PriceReading, Rate } from './index.ts';
 import type { TokenInfo } from '../network/index.ts';
 
 const XLM: TokenInfo = { contract: 'CXLM', symbol: 'XLM', name: 'Lumens', decimals: 7, native: true, priceTicker: 'XLM' };
@@ -212,4 +212,27 @@ test('order of balances: without prices, and between equal worths, the given ord
   // A rate that is not a real price orders nothing: the token counts as held, with a worth of nothing.
   const broken = { CXLM: { num: 0n, den: 0n }, CUSDC: { num: 1n, den: 1n } };
   assert.deepEqual(orderHoldings([{ token: XLM, units: 7n }, { token: USDC, units: 1n }], broken).map((item) => item.token.symbol), ['USDC', 'XLM']);
+});
+
+test('rates can be counted in another priced token, exactly', () => {
+  // In the first unit: A is worth 0.1, B (the new unit) 1.25, C 2.5.
+  const rates = { A: { num: 1n, den: 10n }, B: { num: 5n, den: 4n }, C: { num: 5n, den: 2n } };
+  const counted = ratesIn(rates, 'B');
+  // One B is one B, A is 0.08 B, C is 2 B.
+  assert.equal(priceUnits(counted.B as Rate), 10_000_000n);
+  assert.equal(priceUnits(counted.A as Rate), 800_000n);
+  assert.equal(priceUnits(counted.C as Rate), 20_000_000n);
+  assert.equal(worthUnits(30_000_000n, 7, counted.C as Rate), 60_000_000n);
+  // The rates that were handed in are not changed.
+  assert.deepEqual(rates.A, { num: 1n, den: 10n });
+});
+
+test('without a price for the new unit there are no rates, and nothing breaks', () => {
+  const rates = { A: { num: 1n, den: 10n } };
+  assert.deepEqual(ratesIn(rates, 'B'), {});
+  assert.deepEqual(ratesIn({}, 'A'), {});
+  assert.deepEqual(ratesIn({ A: { num: 0n, den: 10n }, B: { num: 1n, den: 1n } }, 'A'), {});
+  // A rate that cannot be used is left out, the others are counted.
+  assert.deepEqual(Object.keys(ratesIn({ A: { num: 1n, den: 0n }, B: { num: 1n, den: 1n } }, 'B')), ['B']);
+  assert.equal(sumWorth([], ratesIn(rates, 'B')).total, null);
 });

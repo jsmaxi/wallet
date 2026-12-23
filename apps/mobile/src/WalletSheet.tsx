@@ -1,6 +1,6 @@
 // What belongs to the wallet but is not an everyday action, as one surface that slides in from an edge
-// of the screen, as a keyboard does: whose wallet this is, its contacts and security, its display
-// settings and, last, signing out. The balances, Send, Receive and Paste are on the first screen itself:
+// of the screen, as a keyboard does: whose wallet this is, its contacts and security, its name and
+// picture, its display settings and, last, signing out. The balances, Send, Receive and Paste are on the first screen itself:
 // the panel does not repeat them.
 // It is given everything it shows: it reads nothing, signs nothing and keeps nothing itself.
 // Its handle opens and closes it, by a press or by a pull.
@@ -8,15 +8,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { PanResponderGestureState, ViewStyle } from 'react-native';
-import { WALLET_NAME_MAX, typeWalletName } from '@jayx/core';
+import { WALLET_NAME_MAX, nextPictureVariation, typeWalletName } from '@jayx/core';
 import { ALWAYS_SCROLLBAR } from './pageHead';
 import { WIDE_WINDOW } from './prefs';
-import type { Density, DockEdge, ThemeChoice } from './prefs';
+import type { Currency, Density, DockEdge, ThemeChoice } from './prefs';
 import { TARGET, colors, fonts, motion, radius, safe, sizes, space, weights } from './theme';
 import { Icon, useTurn } from './icons';
 import type { IconName } from './icons';
 import { useReducedMotion } from './useReducedMotion';
-import { Button, Choice, Field, Hint } from './ui';
+import { Button, Choice, Field, Hint, TextButton } from './ui';
+import { WalletPicture } from './walletPicture';
 
 /** One line of the panel's list: a sign and what it opens or does. */
 export type SheetLink = { label: string; icon: IconName; onPress: () => void; disabled?: boolean };
@@ -75,6 +76,11 @@ const DENSITIES: { value: Density; label: string; note: string; icon: IconName }
   { value: 'condensed', label: 'Condensed', note: 'Words only', icon: 'shrink' },
   { value: 'full', label: 'Full', note: 'With signs beside the choices', icon: 'expand' },
 ];
+// What the worth of the balances is counted in. Each is a token with a price: a dollar coin and a euro coin.
+const CURRENCIES: { value: Currency; label: string; note: string; icon: IconName }[] = [
+  { value: 'USDC', label: 'USDC', note: 'US dollar coin', icon: 'dollar' },
+  { value: 'EURC', label: 'EURC', note: 'Euro coin', icon: 'euro' },
+];
 const LANGUAGES: { value: 'en'; label: string; note: string; icon: IconName }[] = [
   { value: 'en', label: 'EN', note: 'English', icon: 'globe' },
 ];
@@ -84,6 +90,12 @@ export function WalletSheet(props: {
   edge: DockEdge; onEdge: (edge: DockEdge) => void;
   density: Density; onDensity: (density: Density) => void;
   theme: ThemeChoice; onTheme: (theme: ThemeChoice) => void;
+  currency: Currency; onCurrency: (currency: Currency) => void;
+  /** The wallet's whole address. Only its picture is drawn from it here. */
+  wallet: string;
+  /** Which variation of its picture the wallet has on this browser. */
+  picture: number;
+  onPicture: (variation: number) => void;
   /** The wallet's address in its short form. */
   address: string;
   /** The name the person gave this wallet on this browser, if any. */
@@ -103,13 +115,18 @@ export function WalletSheet(props: {
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [measured, setMeasured] = useState(0);
   const [tuning, setTuning] = useState(false);
-  // The name being typed, while the naming part is open. Null: it is closed.
+  // The name being typed, while the part for the name and the picture is open. Null: it is closed.
   const [draft, setDraft] = useState<string | null>(null);
-  const saveName = () => {
+  // The picture being tried there. It becomes the wallet's picture only when it is saved.
+  const [tried, setTried] = useState(props.picture);
+  const unchanged = draft === (props.name ?? '') && tried === props.picture;
+  const saveOwner = () => {
     if (draft === null) return;
-    props.onName(draft === '' ? null : draft);
+    if (draft !== (props.name ?? '')) props.onName(draft === '' ? null : draft);
+    if (tried !== props.picture) props.onPicture(tried);
     setDraft(null);
   };
+  const whose = { name: props.name, address: props.address, hidden, wallet: props.wallet, picture: props.picture };
   const still = useReducedMotion();
 
   // The open part's size along the dock's direction. Sideways it is chosen, upright it is as tall as
@@ -193,7 +210,7 @@ export function WalletSheet(props: {
         style={[styles.bar, edge === 'top' && styles.barTop]}
       >
         <View style={[styles.grip, edge === 'top' ? styles.gripBelow : styles.gripAbove]} />
-        <View style={styles.barSide}><Owner name={props.name} address={props.address} hidden={hidden} /></View>
+        <View style={styles.barSide}><Owner {...whose} /></View>
       </Pressable>
     </View>
   ) : (
@@ -211,7 +228,7 @@ export function WalletSheet(props: {
     <View style={[styles.content, edge === 'top' && styles.contentTop, !vertical && styles.contentSide]}>
       {/* Sideways the handle is too narrow for words, so the open part says whose wallet this is. */}
       {vertical ? null : (
-        <View style={styles.owner}><Owner name={props.name} address={props.address} hidden={hidden} /></View>
+        <View style={styles.owner}><Owner {...whose} /></View>
       )}
       <View style={styles.links}>
         {props.links.map((link) => <SheetRow key={link.label} icon={link.icon} label={link.label} disabled={link.disabled} onPress={link.onPress} />)}
@@ -219,19 +236,26 @@ export function WalletSheet(props: {
       </View>
 
       <View style={styles.tune}>
+        {/* The wallet's own labels on this browser: a name and a picture. Neither is part of the wallet. */}
         <SheetRow
-          icon="pencil" expanded={draft !== null} onPress={() => setDraft(draft === null ? props.name ?? '' : null)}
-          label={props.name === null ? 'Name this wallet' : 'Rename this wallet'}
+          icon="pencil" expanded={draft !== null} label="Name and picture"
+          onPress={() => { setTried(props.picture); setDraft(draft === null ? props.name ?? '' : null); }}
         />
         {draft !== null ? (
           <>
+            <View style={styles.pictureLine}>
+              <WalletPicture address={props.wallet} variation={tried} size={72} />
+              <View style={styles.pictureSide}>
+                {/* Another one by chance, as often as wanted. Nothing is kept until it is saved. */}
+                <TextButton label="Another picture" icon="dice" onPress={() => setTried(nextPictureVariation(tried, Math.random()))} />
+                {tried !== 0 ? <TextButton label="The first picture" onPress={() => setTried(0)} /> : null}
+              </View>
+            </View>
             {/* The field keeps only what a name can have, so what it holds is empty or a valid name. */}
-            <Field label="Wallet name" value={draft} onChangeText={(next) => setDraft(typeWalletName(next))} placeholder="Savings" exact autoFocus />
-            <Hint>Up to {WALLET_NAME_MAX} letters and digits. The name is kept on this browser only. It is a label for you and is not part of the wallet.</Hint>
-            <Button
-              label={draft === '' && props.name !== null ? 'Remove the name' : 'Save the name'} kind="primary"
-              disabled={draft === (props.name ?? '')} onPress={saveName}
-            />
+            <Field label="Wallet name" value={draft} onChangeText={(next) => setDraft(typeWalletName(next))} placeholder="Savings" exact />
+            <Hint>Up to {WALLET_NAME_MAX} letters and digits. The name and the picture are kept on this browser only. They are labels for you and are not part of the wallet.</Hint>
+            <Hint>The picture helps you tell your own wallets apart. It does not prove an address: for that, compare the whole address.</Hint>
+            <Button label="Save the name and picture" kind="primary" disabled={unchanged} onPress={saveOwner} />
           </>
         ) : null}
       </View>
@@ -244,6 +268,8 @@ export function WalletSheet(props: {
             <Choice label="Colours" value={props.theme} onChange={props.onTheme} options={THEMES} signs={full} />
             <Choice label="Dock to" value={edge} onChange={props.onEdge} options={EDGES} signs={full} />
             <Choice label="Show" value={density} onChange={props.onDensity} options={DENSITIES} signs={full} />
+            {/* What the worth of the balances and the price of a token are counted in on the first screen. */}
+            <Choice label="Currency" value={props.currency} onChange={props.onCurrency} options={CURRENCIES} signs={full} />
             {/* One language for now. The choice is here so that it has its place when a second one comes. */}
             <Choice label="Language" value={'en' as const} onChange={() => {}} options={LANGUAGES} signs={full} />
           </>
@@ -306,12 +332,16 @@ export function WalletSheet(props: {
 }
 
 /** Whose wallet this is: its name where it has one, and its address. With the balances hidden the address is hidden too: it leads to everything the wallet ever did. */
-function Owner({ name, address, hidden }: { name: string | null; address: string; hidden: boolean }) {
+function Owner({ name, address, hidden, wallet, picture }: { name: string | null; address: string; hidden: boolean; wallet: string; picture: number }) {
   return (
-    <>
-      {name === null ? <Text style={styles.barLabel}>WALLET</Text> : <Text style={styles.barName} numberOfLines={1}>{name}</Text>}
-      <Text style={styles.barAddress} numberOfLines={1} accessibilityLabel={hidden ? 'Address hidden' : address}>{hidden ? HIDDEN : address}</Text>
-    </>
+    <View style={styles.whose}>
+      {/* The picture stays when the address is hidden: it tells the person which wallet this is, and no one else. */}
+      <WalletPicture address={wallet} variation={picture} size={36} />
+      <View style={styles.whoseWords}>
+        {name === null ? <Text style={styles.barLabel}>WALLET</Text> : <Text style={styles.barName} numberOfLines={1}>{name}</Text>}
+        <Text style={styles.barAddress} numberOfLines={1} accessibilityLabel={hidden ? 'Address hidden' : address}>{hidden ? HIDDEN : address}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -406,6 +436,12 @@ const styles = StyleSheet.create({
   contentTop: { paddingTop: space.l, paddingBottom: space.xs },
   contentSide: { paddingTop: space.l },
   owner: { marginBottom: space.s },
+  // Whose wallet: its picture, then its name over its address.
+  whose: { flexDirection: 'row', alignItems: 'center' },
+  whoseWords: { flexShrink: 1, marginLeft: space.m },
+  // The picture being tried, with what can be done to it beside it.
+  pictureLine: { flexDirection: 'row', alignItems: 'center', marginTop: space.s },
+  pictureSide: { flex: 1, marginLeft: space.l },
 
 
   off: { opacity: 0.5 },

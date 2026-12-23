@@ -1,5 +1,5 @@
 // How this browser shows the wallet: where the wallet panel is docked, how much it shows, whether
-// amounts are hidden, and whether the app is dark or light. Kept in the browser, per browser. These are preferences, not secrets,
+// amounts are hidden, whether the app is dark or light, and what worth is counted in. Kept in the browser, per browser. These are preferences, not secrets,
 // and nothing here is needed to open or use the wallet.
 import { useSyncExternalStore } from 'react';
 
@@ -7,6 +7,8 @@ export type DockEdge = 'bottom' | 'top' | 'left' | 'right';
 export type Density = 'condensed' | 'full';
 /** Dark, light, or whatever the device is set to. */
 export type ThemeChoice = 'system' | 'dark' | 'light';
+/** What the worth of the balances is counted in. Each is a token the price feed knows. */
+export type Currency = 'USDC' | 'EURC';
 
 export type Prefs = {
   /** Where the wallet panel is docked. Null: not chosen yet, the app picks by the window's width. */
@@ -15,10 +17,12 @@ export type Prefs = {
   /** Amounts are shown as dots on the first screen and in the wallet panel. */
   hidden: boolean;
   theme: ThemeChoice;
+  /** What worth and prices are shown in. */
+  currency: Currency;
 };
 
 const KEY = 'jayx/prefs/v1';
-const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system' };
+const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', currency: 'USDC' };
 const EDGES: readonly string[] = ['bottom', 'top', 'left', 'right'];
 
 /** Only values the app knows are taken from what is stored. Anything else falls back to the default. */
@@ -26,12 +30,13 @@ function load(): Prefs {
   try {
     const stored: unknown = JSON.parse(globalThis.localStorage.getItem(KEY) ?? 'null');
     if (typeof stored !== 'object' || stored === null) return DEFAULTS;
-    const { edge, density, hidden, theme } = stored as Record<string, unknown>;
+    const { edge, density, hidden, theme, currency } = stored as Record<string, unknown>;
     return {
       edge: typeof edge === 'string' && EDGES.includes(edge) ? (edge as DockEdge) : null,
       density: density === 'full' ? 'full' : 'condensed',
       hidden: hidden === true,
       theme: theme === 'dark' || theme === 'light' ? theme : 'system',
+      currency: currency === 'EURC' ? 'EURC' : 'USDC',
     };
   } catch {
     return DEFAULTS;

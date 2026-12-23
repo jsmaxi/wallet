@@ -3,7 +3,7 @@
 // lies the wallet panel, which slides in from an edge and holds everything else.
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, sumWorth, tokenOrigin, truncateMiddle } from '@jayx/core';
+import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, orderHoldings, ratesIn, sumWorth, tokenOrigin, truncateMiddle } from '@jayx/core';
 import type { SessionState, TokenInfo, Wallet } from '@jayx/core';
 import { SUPPORT_URL } from '../config';
 import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
@@ -22,6 +22,7 @@ import { useLastSignIn } from '../lastSignIn';
 import { useLimits } from '../useLimits';
 import { usePrices } from '../usePrices';
 import { useWalletName, walletNames } from '../walletName';
+import { WalletPicture, usePictureVariation, walletPictures } from '../walletPicture';
 import { HIDDEN_AMOUNT, WalletSheet, sheetCovers, sheetRoom } from '../WalletSheet';
 import { Button, Card, ErrorNotice, Heading, Hint, Notice, Placeholder, Screen, TextButton, Title } from '../ui';
 import { TokenIcon, tokenArtFor } from '../TokenIcon';
@@ -29,7 +30,8 @@ import { TestFundsCard } from './TestFunds';
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const minute = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-// What worth is counted in, and how it is written: a worth with two decimals, the price of one with up to four.
+// Where prices come from, and how worth is written: a worth with two decimals, the price of one with up to four.
+// What worth is counted in is the person's choice, among the tokens that have a price.
 const QUOTE = TESTNET.priceFeed;
 // What a wallet like this is expected to do one day. None of it is built: each needs a protocol on the test network first.
 const LATER: { icon: IconName; label: string }[] = [
@@ -55,9 +57,9 @@ const unpricedWords = (symbols: string[]): string => (symbols.length > 3
 const worthText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 2 });
 const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 4 });
 
-export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onContacts, onTokens, onSettings, onAbout }: {
+export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onContacts, onTokens, onSettings, onAbout, onTerms, onPrivacy }: {
   state: SessionState; wallet: Wallet;
-  onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onTokens: () => void; onSettings: () => void; onAbout: () => void;
+  onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onTokens: () => void; onSettings: () => void; onAbout: () => void; onTerms: () => void; onPrivacy: () => void;
 }) {
   // The wallet's own token list. Hidden tokens are read like the others and left off this screen.
   const tokenList = useTokens(wallet.address);
@@ -68,8 +70,9 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
   const lastSignIn = useLastSignIn(wallet.address);
   const limits = useLimits(wallet.address).state;
   const name = useWalletName(wallet.address);
+  const picture = usePictureVariation(wallet.address);
   const priced = usePrices();
-  const { edge: chosenEdge, density, hidden, theme } = usePrefs();
+  const { edge: chosenEdge, density, hidden, theme, currency } = usePrefs();
   // After a recovery on this browser, until the person has seen it or opened Settings.
   const [recovered, setRecovered] = useState(() => wasRecoveredHere(wallet.address));
   // The window's width as this screen has it. Zero until it has been laid out.
@@ -107,15 +110,20 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
 
   // What the balances are worth. Without prices every worth is null and nothing about it is shown.
   const inView = funds.items.filter((item) => !tokenList.hidden.includes(item.token.contract));
-  const worth = sumWorth(inView, priced.rates);
+  // The prices are read in one token. Counted in another, every rate is turned by that token's own price.
+  // Without a price for the chosen one there are no rates, and so no worth: nothing is shown in a wrong unit.
+  const unit = TESTNET.tokens.find((token) => token.priceTicker === currency) ?? null;
+  const rates = QUOTE === null || unit === null ? {} : currency === QUOTE.quote ? priced.rates : ratesIn(priced.rates, unit.contract);
+  const unitSymbol = unit?.symbol ?? currency;
+  const worth = sumWorth(inView, rates);
   const worthOf = (contract: string) => worth.lines.find((line) => line.token.contract === contract) ?? null;
-  const total = QUOTE !== null && ready && worth.total !== null ? `${worthText(worth.total)} ${QUOTE.quoteSymbol}` : null;
+  const total = QUOTE !== null && ready && worth.total !== null ? `${worthText(worth.total)} ${unitSymbol}` : null;
 
   // What the wallet holds comes first, the largest worth on top. Tokens with nothing in them come last.
   // A token the person added that did not answer has a line too, at the end, so that it is not simply missing.
   const unread: { token: TokenInfo; units: bigint | null }[] = tokenList.shown
     .filter((token) => funds.unread.includes(token.contract)).map((token) => ({ token, units: null }));
-  const holdings: { token: TokenInfo; units: bigint | null }[] = [...orderHoldings(inView, priced.rates), ...(ready ? unread : [])];
+  const holdings: { token: TokenInfo; units: bigint | null }[] = [...orderHoldings(inView, rates), ...(ready ? unread : [])];
   const hiddenTokens = tokenList.hidden.length;
   const listed = holdings.slice(0, lines);
   const notListed = holdings.length - listed.length;
@@ -134,6 +142,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
       <Screen clear={{ edge, size: sheetRoom(edge, open, width) }}>
         {/* Whose wallet this is, in full: the address is what identifies it, the name in brackets is the person's own label. */}
         <View style={styles.ownerLine}>
+          {/* The wallet's picture on this browser, small and round here, level with the middle of the address beside it. It marks the wallet for its owner and proves nothing about the address. */}
+          <View style={styles.ownerPicture}><WalletPicture address={wallet.address} variation={picture} size={28} shape="round" /></View>
           <Text
             style={styles.owner} selectable
             accessibilityLabel={hidden ? 'Wallet address hidden' : `Wallet address ${wallet.address}${name !== null ? `, named ${name}` : ''}`}
@@ -170,7 +180,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
             const line = worthOf(item.token.contract);
             const origin = tokenOrigin(item.token, tokenList.all);
             // The token that worth is counted in gets no line of its own: its amount already says it.
-            const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null && item.token.priceTicker !== QUOTE.quote;
+            const shown = QUOTE !== null && line !== null && line.worth !== null && line.price !== null && item.token.priceTicker !== currency;
             return (
               // One line for each token: its coin and symbol at the left, how much there is at the right.
               <View key={item.token.contract} style={[styles.balance, index > 0 && styles.balanceNext]}>
@@ -195,9 +205,9 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
                     // Short for the eye, in full for a screen reader: the worth of the amount, then the price of one.
                     <Text
                       style={styles.worth}
-                      accessibilityLabel={`${hidden ? 'Worth hidden' : `About ${worthText(line.worth as bigint)} ${QUOTE.quoteSymbol}`}, at ${priceText(line.price as bigint)} ${QUOTE.quoteSymbol} each`}
+                      accessibilityLabel={`${hidden ? 'Worth hidden' : `About ${worthText(line.worth as bigint)} ${unitSymbol}`}, at ${priceText(line.price as bigint)} ${unitSymbol} each`}
                     >
-                      {`≈ ${hidden ? HIDDEN_AMOUNT : worthText(line.worth as bigint)} ${QUOTE.quoteSymbol} @ ${priceText(line.price as bigint)}`}
+                      {`≈ ${hidden ? HIDDEN_AMOUNT : worthText(line.worth as bigint)} ${unitSymbol} @ ${priceText(line.price as bigint)}`}
                     </Text>
                   ) : null}
                 </View>
@@ -348,6 +358,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
         density={density} onDensity={(next) => prefs.set({ density: next })}
         theme={theme} onTheme={(next) => prefs.set({ theme: next })}
         address={truncateMiddle(wallet.address)} hidden={hidden}
+        currency={currency} onCurrency={(next) => prefs.set({ currency: next })}
+        wallet={wallet.address} picture={picture} onPicture={(next) => walletPictures.set(wallet.address, next)}
         name={name} onName={(next) => { walletNames.set(wallet.address, next); }}
         links={[
           { label: 'Test funds', icon: 'drop', onPress: onFunds },
@@ -355,6 +367,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onFunds, onCon
           // The wallet's keys and limits. "Settings" would say too little, and the panel's own display settings sit right below.
           { label: 'Security', icon: 'shield', onPress: onSettings },
           { label: 'About', icon: 'info', onPress: onAbout },
+          { label: 'Terms', icon: 'document', onPress: onTerms },
+          { label: 'Privacy Policy', icon: 'lock', onPress: onPrivacy },
           // Where questions and faults are reported, on another site. The line is there only when the build names such a place.
           ...(SUPPORT_URL !== null ? [{ label: 'Support', icon: 'help' as const, onPress: () => void Linking.openURL(SUPPORT_URL as string) }] : []),
         ]}
@@ -392,6 +406,7 @@ const styles = StyleSheet.create({
   // Without a least width of zero the address, one long word, would keep its full width and push the button off the page.
   owner: { flex: 1, minWidth: 0, fontFamily: fonts.mono, color: colors.soft, fontSize: sizes.small, lineHeight: 18 },
   ownerCopy: { marginVertical: -6, marginRight: -space.m },
+  ownerPicture: { marginRight: space.s },
   // The last line of the page, right above the disclaimer and in its quiet tone.
   lastSignIn: { fontFamily: fonts.text, color: colors.dim, fontSize: sizes.small, lineHeight: 17, marginTop: space.xl },
   ownerNote: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, lineHeight: 18, marginTop: 2 },

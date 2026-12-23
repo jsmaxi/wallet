@@ -94,6 +94,8 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 - The logo has a drawing for each ground. The app shows the on-dark one in the dark scheme and the plain one in the light scheme
 - The page icon has no tile since 2026-12-22: it is the small symbol on no ground (`brand/jayx-favicon-clear.svg`), carrying both pairs of colours and choosing by the browser's own dark or light setting. `jayx-favicon.svg`, the cardinal on an Ink tile, stays in the folder. Ink `#0B1426` and Mist `#F3F5F9` remain brand colours for the logo, the icons and print. They are not grounds in the app any more
 - How it switches: in the browser every colour is a named style value (`--jx-…`) and the scheme is an attribute on the page, so a change needs no screen to be drawn again. A native build would get the dark values
+- **One green, for one dot** (2026-12-23, asked for by the owner): the network that is in use has a green dot in the network chooser, `#3DD68C` on dark and `#1A8F4C` on light (9.8 and 3.8 to 1 against the card). The network to come has a grey one. Neither has an outline, and the words beside each dot say the same ("In use", "Coming later"). Green appears nowhere else: blue stays the colour of what is done
+- **Wallet pictures have colours of their own** (2026-12-23): a wallet's picture is a tile with a mirrored 5 by 5 pattern in two hues that follow from its address, the pattern's hue at least a third of the way round from the ground's. The colours are the same in both schemes, because the picture is what a person recognises. Two shapes of the one picture: a small flat disc in front of the address on the first screen (asked for by the owner the same day), and a rounded square tile on the wallet bar and where it is chosen. The disc has no edge under it, no rim and no sign, so it does not read as one of the token coins, which stand lower on the page in a list of their own
 
 ### Depth (added 2026-12-23, asked for by the owner as a try)
 
@@ -102,6 +104,7 @@ Reworked 2026-12-22: **five colours carry the app: the logo's red, Ultramarine, 
 - **Icons on main buttons** sit on a small coin (`CoinIcon` in `icons.tsx`, colours in `theme.ts` `coins`): grey, or white with a blue sign. Same parts as the token coins. Used on Send, Receive, Paste, the two round buttons beside "Balances" and the "safer" lines, and nowhere else
 - **A coin in colour means an asset, always.** A first try put blue coins on every panel line and every small sign. It was heavy, and a blue Receive coin beside a blue USDC coin blurred what a coin says. Panel lines, small signs and the DeFi Hub tiles are plain line icons
 - No new colour: every shade is a step of Ultramarine, black, white or grey
+- The wallet's picture stands up the same way: an edge under its face, a shade under each cell of the pattern, a light from above
 - White words on the main button: 4.7 to 1 at the lightest part of its face and 7 to 1 at the darkest in the dark scheme, 6.3 and 9.7 in the light one (the gloss fades out above the line of text)
 - A native build has no such style language here and keeps flat faces. The coins are images and show everywhere
 

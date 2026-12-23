@@ -1,14 +1,15 @@
 // Shared building blocks for the screens. Their look comes from theme.ts and the brand drawings.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ViewStyle } from 'react-native';
 import type { ExplainedError, Risk } from '@jayx/core';
 import { useScheme } from './appearance';
 import { Icon, IconButton } from './icons';
 import type { IconName } from './icons';
 import { LOGO_HORIZONTAL, LOGO_HORIZONTAL_ON_LIGHT, LOGO_STACKED, LOGO_STACKED_ON_LIGHT, drawingUri } from './brand';
-import { LIFT, TARGET, colors, figures, fonts, radius, raised, safe, sizes, space, tones, weights } from './theme';
+import { LIFT, TARGET, colors, figures, fonts, motion, radius, raised, safe, sizes, space, tones, weights } from './theme';
+import { useReducedMotion } from './useReducedMotion';
 
 /** Said in full on every screen. The long form is on the About screen. */
 export const SHORT_DISCLAIMER = 'Test build. Not audited, use at your own risk. Not associated with the Stellar Development Foundation (SDF).';
@@ -47,6 +48,45 @@ const FADE = (Platform.OS === 'web'
   ? { backgroundImage: `linear-gradient(to bottom, transparent, ${colors.ink})`, transitionProperty: 'opacity', transitionDuration: '150ms' }
   : {}) as ViewStyle;
 
+// The two networks, in plain words. The test network is the only one this build works on.
+const NETWORKS = [
+  {
+    value: 'testnet', label: 'Testnet', note: 'In use', inUse: true, ask: 'What is the testnet?',
+    answer: 'A practice copy of the Stellar network. Everything works as on the real one, but its tokens are free and worth nothing, and it can be wiped and started again. It is the place to try things without risk.',
+  },
+  {
+    value: 'mainnet', label: 'Mainnet', note: 'Coming later', inUse: false, ask: 'What is the mainnet?',
+    answer: 'The real Stellar network. Tokens there have real value, and a payment that was sent cannot be taken back. This wallet does not work there yet.',
+  },
+] as const;
+type NetworkName = typeof NETWORKS[number]['value'];
+
+/**
+ * For a part of the page that opens downward and closes again with movement. It is on the page from
+ * the press that opens it until it has closed, and grows to its own height, which it measures itself.
+ * With less movement asked for on the device, it opens and closes at once.
+ */
+function useUnfold(open: boolean) {
+  const still = useReducedMotion();
+  const [onPage, setOnPage] = useState(open);
+  const [height, setHeight] = useState(0);
+  const amount = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => {
+    if (open) setOnPage(true);
+    const move = Animated.timing(amount, {
+      toValue: open ? 1 : 0, duration: still ? 0 : motion.sheet, easing: Easing.out(Easing.cubic), useNativeDriver: false,
+    });
+    move.start(({ finished }) => { if (finished && !open) setOnPage(false); });
+    return () => move.stop();
+  }, [open, still, amount]);
+  return {
+    onPage,
+    // The opening is cut to as much of the content's height as is open so far. The content keeps its own size.
+    outer: [styles.unfold, { opacity: amount, height: amount.interpolate({ inputRange: [0, 1], outputRange: [0, height] }) }],
+    onLayout: (event: LayoutChangeEvent) => setHeight(Math.ceil(event.nativeEvent.layout.height)),
+  };
+}
+
 /**
  * The frame of every screen: the logo and the test network marker on top, the short disclaimer at the
  * end, and content kept clear of a notch, rounded corners and the home bar.
@@ -64,8 +104,18 @@ export function Screen({ children, hero = false, clear, foot }: {
   foot?: ReactNode;
 }) {
   const scheme = useScheme();
-  // The network chooser under the marker: closed, open, or open after the main network was asked for.
-  const [network, setNetwork] = useState<'closed' | 'open' | 'asked'>('closed');
+  // The network chooser under the marker. It opens and closes with movement, by the marker and by its cross.
+  const [choosing, setChoosing] = useState(false);
+  // The main network was pressed: the chooser says that it is coming later.
+  const [asked, setAsked] = useState(false);
+  // Which network's explanation is open, if any.
+  const [told, setTold] = useState<NetworkName | null>(null);
+  const chooser = useUnfold(choosing);
+  const toggleChooser = () => {
+    // It opens as it was first seen, whatever was pressed in it the time before.
+    if (!choosing) { setAsked(false); setTold(null); }
+    setChoosing(!choosing);
+  };
   // How far the page has been scrolled, how much of it shows and how long it is: together they say
   // whether there is more below. Only kept for a screen with a foot.
   const seen = useRef({ offset: 0, view: 0, content: 0 });
@@ -93,34 +143,54 @@ export function Screen({ children, hero = false, clear, foot }: {
       <View style={styles.topLine}>
         {hero ? <View /> : <Image source={{ uri: logoUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.logo} />}
         <Pressable
-          accessibilityRole="button" accessibilityLabel="Test network. Choose the network" aria-expanded={network !== 'closed'}
-          onPress={() => setNetwork(network === 'closed' ? 'open' : 'closed')} style={styles.markerPress}
+          accessibilityRole="button" accessibilityLabel="Test network. Choose the network" aria-expanded={choosing}
+          onPress={toggleChooser} style={styles.markerPress}
         >
           <Text style={styles.marker}>TESTNET</Text>
         </Pressable>
       </View>
-      {network !== 'closed' ? (
-        <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Text style={styles.cardHeadText}>Network</Text>
-            <View style={styles.cardClose}><IconButton icon="close" label="Close" size={30} onPress={() => setNetwork('closed')} /></View>
-          </View>
-          {/* The test network stays chosen whatever is pressed: there is no other network in this build. */}
-          <Choice
-            label="Network" spokenLabelOnly value={'testnet' as 'testnet' | 'mainnet'}
-            onChange={(next) => setNetwork(next === 'mainnet' ? 'asked' : 'open')}
-            options={[{ value: 'testnet', label: 'Testnet', note: 'In use' }, { value: 'mainnet', label: 'Mainnet', note: 'Coming later' }]}
-          />
-          {network === 'asked' ? (
-            <View style={[styles.notice, styles.noticeCalm, styles.noticeClose]} accessibilityLiveRegion="polite">
-              <View style={[styles.noticeBar, styles.barCalm]} />
-              <Text style={styles.noticeTitle}>Mainnet is coming later</Text>
-              <Text style={styles.noticeAction}>This build works on the Stellar test network only. The wallet stays on testnet, where funds have no real value.</Text>
+      {chooser.onPage ? (
+        <Animated.View style={chooser.outer} aria-hidden={!choosing}>
+          <View onLayout={chooser.onLayout} style={styles.unfoldInside}>
+            <View style={[styles.card, styles.cardInFold]}>
+              <View style={styles.cardHead}>
+                <Text style={styles.cardHeadText}>Network</Text>
+                <View style={styles.cardClose}><IconButton icon="close" label="Close" size={30} onPress={() => setChoosing(false)} /></View>
+              </View>
+              {/* The test network stays in use whatever is pressed: there is no other network in this build. */}
+              <View accessibilityRole="radiogroup" accessibilityLabel="Network">
+                {NETWORKS.map((item, index) => (
+                  <View key={item.value} style={index > 0 ? styles.networkNext : null}>
+                    <View style={styles.networkLine}>
+                      <Pressable
+                        accessibilityRole="radio" accessibilityLabel={`${item.label}, ${item.note}`}
+                        accessibilityState={{ checked: item.inUse }} aria-checked={item.inUse}
+                        onPress={() => setAsked(!item.inUse)}
+                        style={({ pressed }) => [styles.networkPress, pressed && styles.networkDown]}
+                      >
+                        {/* Green for the one in use, grey for the one to come. The words beside the dot say the same. */}
+                        <View style={[styles.networkDot, item.inUse ? styles.networkDotLive : styles.networkDotLater]} />
+                        <View style={styles.networkWords}>
+                          <Text style={styles.networkName}>{item.label}</Text>
+                          <Text style={styles.choiceNote}>{item.note}</Text>
+                        </View>
+                      </Pressable>
+                      <IconButton flat icon="info" label={item.ask} onPress={() => setTold(told === item.value ? null : item.value)} />
+                    </View>
+                    {told === item.value ? <Text style={styles.networkAnswer} accessibilityLiveRegion="polite">{item.answer}</Text> : null}
+                  </View>
+                ))}
+              </View>
+              {asked ? (
+                <View style={[styles.notice, styles.noticeCalm, styles.noticeClose]} accessibilityLiveRegion="polite">
+                  <View style={[styles.noticeBar, styles.barCalm]} />
+                  <Text style={styles.noticeTitle}>Mainnet is coming later</Text>
+                  <Text style={styles.noticeAction}>This build works on the Stellar test network only. The wallet stays on testnet, where funds have no real value.</Text>
+                </View>
+              ) : null}
             </View>
-          ) : (
-            <Hint>This wallet runs on the Stellar test network. Funds here have no real value.</Hint>
-          )}
-        </View>
+          </View>
+        </Animated.View>
       ) : null}
       {hero ? <Image source={{ uri: heroUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.hero} /> : null}
       {children}
@@ -423,6 +493,21 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
   cardHeadText: { ...body, color: colors.soft, fontSize: sizes.hint, fontWeight: weights.strong },
   cardClose: { marginVertical: -10, marginRight: -10 },
+  // A part that opens downward: the opening is cut, the content inside keeps its size and its room above.
+  unfold: { overflow: 'hidden' },
+  unfoldInside: { paddingTop: space.l },
+  cardInFold: { marginTop: 0 },
+  // The network chooser: one line for each network, a dot, its name, and a sign that explains it.
+  networkNext: { borderTopWidth: 1, borderTopColor: colors.line },
+  networkLine: { flexDirection: 'row', alignItems: 'center' },
+  networkPress: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 56, borderRadius: radius.m, paddingHorizontal: space.s, marginLeft: -space.s },
+  networkDown: { backgroundColor: colors.raised },
+  networkDot: { width: 14, height: 14, borderRadius: 7, marginRight: space.m },
+  networkDotLive: { backgroundColor: colors.live },
+  networkDotLater: { backgroundColor: colors.dim },
+  networkWords: { flex: 1 },
+  networkName: { ...body, color: colors.text, fontSize: sizes.input, fontWeight: weights.strong },
+  networkAnswer: { ...body, color: colors.soft, fontSize: sizes.label, lineHeight: 20, paddingBottom: space.m, paddingLeft: 14 + space.m },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   logo: { width: Math.round(LOGO_HEIGHT * LOGO_HORIZONTAL.ratio), height: LOGO_HEIGHT },
   hero: { width: Math.round(HERO_HEIGHT * LOGO_STACKED.ratio), height: HERO_HEIGHT, alignSelf: 'center', marginTop: space.l, marginBottom: space.s },

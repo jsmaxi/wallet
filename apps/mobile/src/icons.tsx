@@ -53,6 +53,11 @@ const SHAPES = {
   image: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5 5 5"/><circle cx="15" cy="9" r="1.5"/>',
   shrink: '<path d="M4 10h6V4M20 14h-6v6M10 10L3 3M14 14l7 7"/>',
   expand: '<path d="M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7"/>',
+  document: '<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>',
+  dollar: '<path d="M12 3v18M16.5 8c-.7-1.5-2.3-2.3-4.4-2.3-2.5 0-4.1 1.2-4.1 3 0 4.2 8.8 2 8.8 6.5 0 1.9-1.8 3.1-4.6 3.1-2.3 0-4-.8-4.7-2.4"/>',
+  euro: '<path d="M18 6.6A7 7 0 1 0 18 17.4M4 10.3h9.5M4 13.7h8.5"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.5 8.5v.01M15.5 8.5v.01M12 12v.01M8.5 15.5v.01M15.5 15.5v.01"/>',
 } as const;
 
 export type IconName = keyof typeof SHAPES;

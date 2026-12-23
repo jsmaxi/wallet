@@ -9,6 +9,7 @@ import { FRAMED } from './src/framed';
 import { About } from './src/screens/About';
 import { BuildCheck } from './src/screens/BuildCheck';
 import { Home } from './src/screens/Home';
+import { Privacy, Terms } from './src/screens/Legal';
 import { Paste } from './src/screens/Paste';
 import { Receive } from './src/screens/Receive';
 import { Contacts } from './src/screens/Contacts';
@@ -29,6 +30,8 @@ export default function App() {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const [showAbout, setShowAbout] = useState(false);
   const [showBuildCheck, setShowBuildCheck] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const [showSend, setShowSend] = useState(false);
   const [showReceive, setShowReceive] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -53,6 +56,8 @@ export default function App() {
   // Each full screen is one step for the browser's Back button, which closes the top one.
   useBackCloses(showAbout, () => setShowAbout(false));
   useBackCloses(showBuildCheck, () => setShowBuildCheck(false));
+  useBackCloses(showTerms, () => setShowTerms(false));
+  useBackCloses(showPrivacy, () => setShowPrivacy(false));
   useBackCloses(showSend, () => setShowSend(false));
   useBackCloses(showReceive, () => setShowReceive(false));
   useBackCloses(showSettings, () => setShowSettings(false));
@@ -75,7 +80,9 @@ export default function App() {
       </Screen>
     );
   }
-  // About lies over whatever was open, and the build check over About.
+  // About, the terms and the privacy policy lie over whatever was open, signed in or not. The build check lies over About.
+  if (showTerms) return <Terms onClose={() => setShowTerms(false)} />;
+  if (showPrivacy) return <Privacy onClose={() => setShowPrivacy(false)} />;
   if (showBuildCheck) return <BuildCheck onClose={() => setShowBuildCheck(false)} />;
   if (showAbout) return <About onClose={() => setShowAbout(false)} onBuildCheck={() => setShowBuildCheck(true)} />;
   if (state.status === 'starting') {
@@ -94,7 +101,7 @@ export default function App() {
         wallet={state.status === 'signed-in' && state.wallet ? state.wallet : null}
         signIn={(asking) => (showRecover
           ? <Recover onClose={() => setShowRecover(false)} />
-          : <Welcome state={state} onAbout={() => setShowAbout(true)} onRecover={() => setShowRecover(true)} asking={asking} />)}
+          : <Welcome state={state} onAbout={() => setShowAbout(true)} onRecover={() => setShowRecover(true)} onTerms={() => setShowTerms(true)} onPrivacy={() => setShowPrivacy(true)} asking={asking} />)}
       />
     );
   }
@@ -119,9 +126,10 @@ export default function App() {
         state={state} wallet={state.wallet}
         onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onPaste={() => setShowPaste(true)}
         onFunds={() => setShowFunds(true)} onContacts={() => setShowContacts(true)} onTokens={() => setShowTokens(true)} onSettings={() => setShowSettings(true)} onAbout={() => setShowAbout(true)}
+        onTerms={() => setShowTerms(true)} onPrivacy={() => setShowPrivacy(true)}
       />
     );
   }
   if (showRecover) return <Recover onClose={() => setShowRecover(false)} />;
-  return <Welcome state={state} onAbout={() => setShowAbout(true)} onRecover={() => setShowRecover(true)} />;
+  return <Welcome state={state} onAbout={() => setShowAbout(true)} onRecover={() => setShowRecover(true)} onTerms={() => setShowTerms(true)} onPrivacy={() => setShowPrivacy(true)} />;
 }
