@@ -39,9 +39,18 @@ const QUOTE = TESTNET.priceFeed;
 const KIND_WORDS = { native: 'Native', asset: 'Classic', contract: 'Contract' } as const;
 const KIND_SPOKEN = { native: 'the network\'s own token', asset: 'a classic asset', contract: 'a token that is its own contract' } as const;
 // What a wallet like this is expected to do one day. None of it is built: each needs a protocol on the test network first.
-const LATER: { icon: IconName; label: string }[] = [
-  { icon: 'swap', label: 'Swap' }, { icon: 'bridge', label: 'Bridge' }, { icon: 'chart', label: 'Perps' },
-  { icon: 'bars', label: 'Stocks' }, { icon: 'image', label: 'NFTs' },
+// Two rows of five. `many` is for the sentence a tile says when pressed. The last place of the second
+// row is an empty slot: a place kept for one more, with a faint hourglass in it and nothing to press.
+type LaterTile = { icon: IconName; label: string; many?: boolean };
+const LATER: (LaterTile | null)[][] = [
+  [
+    { icon: 'swap', label: 'Swap' }, { icon: 'bridge', label: 'Bridge' }, { icon: 'chart', label: 'Perps', many: true },
+    { icon: 'bars', label: 'Stocks', many: true }, { icon: 'image', label: 'NFTs', many: true },
+  ],
+  [
+    { icon: 'building', label: 'RWAs', many: true }, { icon: 'percent', label: 'Loans', many: true }, { icon: 'vault', label: 'Vaults', many: true },
+    { icon: 'gamepad', label: 'Games', many: true }, null,
+  ],
 ];
 // The balance list: every line is this high, this many lines are in view, and this many are put on the
 // page at a time. More tokens than fit are reached by scrolling inside the list, which keeps its height.
@@ -89,7 +98,7 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
   // A panel that stands beside the page is kept with the other preferences instead, so it comes back as it was left.
   const [over, setOver] = useState(false);
   // Which of the things that are not built yet was pressed last, to say so right under it.
-  const [later, setLater] = useState<string | null>(null);
+  const [later, setLater] = useState<LaterTile | null>(null);
   // How many balance lines are on the page. More are added at the end of the list, on request.
   const [lines, setLines] = useState(LINES_AT_A_TIME);
   // What the last press on the copy button came to. It goes back to 'no' by itself.
@@ -309,19 +318,28 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
           <Text style={styles.laterTitle}>DEFI HUB</Text>
           <Text style={styles.laterMark}>COMING LATER</Text>
         </View>
-        <View style={styles.laterRow}>
-          {LATER.map((item) => (
-            <Pressable
-              key={item.label} accessibilityRole="button" accessibilityLabel={`${item.label}, coming later`} aria-expanded={later === item.label}
-              onPress={() => setLater(later === item.label ? null : item.label)}
-              style={({ pressed: down }) => [styles.later, (down || later === item.label) && styles.laterOn]}
-            >
-              <Icon name={item.icon} size={20} tone="soft" />
-              <Text style={styles.laterText} numberOfLines={1}>{item.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {later !== null ? <Hint>{later} is not built yet. It needs a protocol on the test network first.</Hint> : null}
+        {LATER.map((row, at) => (
+          <View key={at} style={styles.laterRow}>
+            {row.map((item) => (item === null ? (
+              // The empty slot. A faint hourglass says that more is to come. It takes no press.
+              <View key="empty" style={[styles.later, styles.laterEmpty]} accessibilityRole="image" accessibilityLabel="More coming later">
+                <View style={styles.laterWait}><Icon name="hourglass" size={20} tone="soft" /></View>
+              </View>
+            ) : (
+              <Pressable
+                key={item.label} accessibilityRole="button" accessibilityLabel={`${item.label}, coming later`} aria-expanded={later === item}
+                onPress={() => setLater(later === item ? null : item)}
+                style={({ pressed: down }) => [styles.later, (down || later === item) && styles.laterOn]}
+              >
+                <Icon name={item.icon} size={20} tone="soft" />
+                <Text style={styles.laterText} numberOfLines={1}>{item.label}</Text>
+              </Pressable>
+            )))}
+          </View>
+        ))}
+        {later !== null ? (
+          <Hint>{later.label} {later.many ? 'are' : 'is'} not built yet. {later.many ? 'They need' : 'It needs'} a protocol on the test network first.</Hint>
+        ) : null}
 
         {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
         {recovered ? (
@@ -511,7 +529,7 @@ const styles = StyleSheet.create({
   balanceSide: { flex: 1, alignItems: 'flex-end', marginLeft: space.m },
   balanceValue: { fontFamily: fonts.display, color: colors.text, fontSize: sizes.unit, lineHeight: 26, fontWeight: weights.strong, ...figures },
   worth: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, lineHeight: 18, ...figures, textAlign: 'right' },
-  // What is not built yet: five small tiles with a broken outline, so that they do not read as buttons that do something.
+  // What is not built yet: two rows of small tiles with a broken outline, so that they do not read as buttons that do something.
   laterHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.l },
   laterTitle: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8 },
   laterMark: { fontFamily: fonts.text, color: colors.faint, fontSize: 11, fontWeight: weights.strong, letterSpacing: 0.8 },
@@ -521,6 +539,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.l, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.edge,
   },
   laterOn: { backgroundColor: colors.raised },
+  // The empty slot: the same outline, fainter.
+  laterEmpty: { borderColor: colors.line },
+  laterWait: { opacity: 0.4 },
   laterText: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, fontWeight: weights.strong, marginTop: 2 },
 
   // The main actions, side by side and equally wide.

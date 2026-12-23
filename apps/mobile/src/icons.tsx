@@ -54,6 +54,12 @@ const SHAPES = {
   bridge: '<path d="M3 17h18M5 17V8M19 17V8M5 8c3 5 11 5 14 0M9 17v-5.6M15 17v-5.6"/>',
   chart: '<path d="M3 17l5-6 4 3 7-8M15 6h4v4"/>',
   bars: '<path d="M6 20V11M12 20V4M18 20v-6"/>',
+  hourglass: '<path d="M7 3h10M7 21h10M8 3v3.5a4 4 0 0 0 1.6 3.2L12 12l2.4-2.3A4 4 0 0 0 16 6.5V3M8 21v-3.5a4 4 0 0 1 1.6-3.2L12 12l2.4 2.3a4 4 0 0 1 1.6 3.2V21"/>',
+  // Two buildings of different height on one ground line.
+  building: '<path d="M3 21h18M5 21V5h8v16M13 21V11h6v10M8 9h2M8 13h2M8 17h2M16 15h.01M16 18h.01"/>',
+  percent: '<path d="M19 5L5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+  vault: '<rect x="3.5" y="4" width="17" height="15" rx="2.5"/><circle cx="12" cy="11.5" r="3.5"/><path d="M12 8v1.2M12 13.8V15M8.5 11.5h1.2M14.3 11.5h1.2M7 19v2M17 19v2"/>',
+  gamepad: '<path d="M7.5 7h9a5 5 0 0 1 4.9 6l-.6 3.2a2.3 2.3 0 0 1-4 1.1L15 15.5H9l-1.8 1.8a2.3 2.3 0 0 1-4-1.1L2.6 13A5 5 0 0 1 7.5 7z"/><path d="M7.5 10v3M6 11.5h3M15.5 10.5v.01M17.5 12.5v.01"/>',
   image: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5 5 5"/><circle cx="15" cy="9" r="1.5"/>',
   shrink: '<path d="M4 10h6V4M20 14h-6v6M10 10L3 3M14 14l7 7"/>',
   // A button seen from the front: flat, and standing on an edge.
