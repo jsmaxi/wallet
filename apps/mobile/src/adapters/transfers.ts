@@ -3,8 +3,8 @@
 import { ACCOUNT_OPENING_UNITS } from '@jayx/core';
 import type { RecipientKind, TransferPort } from '@jayx/core';
 import type { ArmedSignature, PasskeySigner } from './kitAccount';
-import { buildTransfer, describeRecipient, holdsAsset, retryWhenBusy, signedCall } from './stellar';
-import type { BuiltTransfer } from './stellar';
+import { buildTransfer, describeRecipient, holdsAsset, retryWhenBusy, signedCall, signedCallWithSecondKey } from './stellar';
+import type { BuiltTransfer, SecondKey } from './stellar';
 
 /**
  * How long a signature stays valid, in ledgers of about five seconds each.
@@ -12,8 +12,17 @@ import type { BuiltTransfer } from './stellar';
  */
 export const SIGNATURE_LEDGERS = 60;
 
-export function createTransfers(signer: PasskeySigner): TransferPort {
-  const open = new Map<string, { armed: ArmedSignature; built: BuiltTransfer }>();
+/**
+ * Where a second key comes from when a payment is signed under a rule that needs two: this
+ * browser's post-quantum key for the wallet. Null: there is none right now.
+ */
+export type SecondKeys = { forWallet(wallet: string): Promise<SecondKey | null> };
+
+/** What a second signature is made over, kept from the review until the passkey has signed. */
+type Together = { wallet: string; ruleId: number; expiresAtLedger: number; key: SecondKey };
+
+export function createTransfers(signer: PasskeySigner, secondKeys?: SecondKeys): TransferPort {
+  const open = new Map<string, { armed: ArmedSignature; built: BuiltTransfer; together: Together | null }>();
   let count = 0;
 
   return {
@@ -48,11 +57,20 @@ export function createTransfers(signer: PasskeySigner): TransferPort {
       }
       const built = preview.value;
       const expiresAtLedger = built.record.latestLedger + SIGNATURE_LEDGERS;
+      // A rule that needs two keys: the second key is looked up now, so that a missing key stops
+      // the payment here, before the device asks for the passkey.
+      let together: Together | null = null;
+      if (options?.together) {
+        const ruleId = options.ruleId;
+        const key = secondKeys && ruleId !== null ? await secondKeys.forWallet(from) : null;
+        if (!key || ruleId === null) throw new Error('This browser no longer holds the post-quantum key the wallet\'s rule needs. Open "Post-quantum" in the wallet panel.');
+        together = { wallet: from, ruleId, expiresAtLedger, key };
+      }
       // Getting the signature ready reads the wallet's rules from the network. Nothing is signed yet, so it can be retried.
       // The engine names the wallet rule the signature is made under, when it has read the rules.
       const armed = await retryWhenBusy(() => signer.arm(built.transaction, expiresAtLedger, options?.ruleId ?? null));
       const handle = `payment-${++count}`;
-      open.set(handle, { armed, built });
+      open.set(handle, { armed, built, together });
       return { handle, simulation: built.record, expiresAtLedger, recipient };
     },
 
@@ -61,7 +79,11 @@ export function createTransfers(signer: PasskeySigner): TransferPort {
       if (!entry) return Promise.reject(new Error('This payment is no longer prepared.'));
       open.delete(handle);
       // release() opens the device prompt before it returns. Nothing may come before it.
-      return entry.armed.release().then(() => signedCall(entry.built.transaction));
+      // The second key signs after the passkey, and what it signs is checked against what the review named.
+      const second = entry.together;
+      return entry.armed.release().then(() => (second
+        ? signedCallWithSecondKey(entry.built.transaction, second.wallet, second.ruleId, second.expiresAtLedger, second.key)
+        : signedCall(entry.built.transaction)));
     },
 
     discard(handle) {

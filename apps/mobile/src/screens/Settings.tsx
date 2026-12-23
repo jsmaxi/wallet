@@ -1,5 +1,5 @@
-// The screen the app calls "Security": the keys that can use the wallet, and its spending limits. Adding a recovery code or
-// another passkey, removing a key and setting or removing a limit are all changes to the wallet's own rules.
+// The screen the app calls "Security": the keys that can use the wallet, and its spending limits. Adding a recovery code,
+// another passkey or a post-quantum key, removing a key and setting or removing a limit are all changes to the wallet's own rules.
 // Each is reviewed and confirmed like a payment, and afterwards the rules are read again from
 // the network and compared with what the review promised.
 import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
@@ -16,6 +16,7 @@ import { useLimits } from '../useLimits';
 import { AmountField } from '../NumberPad';
 import { AddCode } from './AddCode';
 import { AddPasskey } from './AddPasskey';
+import { PostQuantum } from './PostQuantum';
 import {
   Body, Button, Card, Check, ErrorNotice, Heading, Hint, Notice, Problem, Progress, RiskNote, Row, Screen, TextButton, Title,
 } from '../ui';
@@ -29,13 +30,14 @@ const feeToken = nativeToken(TESTNET);
 
 type Step = 'list' | 'amount' | 'code' | 'passkey' | 'change';
 /** What the change under review is about. It decides a few sentences around the review. */
-type Subject = 'limit' | 'code' | 'passkey' | 'key';
+type Subject = 'limit' | 'code' | 'passkey' | 'key' | 'post-quantum' | 'rule';
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The label of the button that starts taking a key off the wallet. */
 function removeLabel(key: WalletKey): string {
   if (key.kind === 'code') return 'Remove the recovery code';
+  if (key.kind === 'post-quantum') return `Remove the post-quantum key (rule ${key.rules.map((rule) => rule.id).join(', ')})`;
   const rules = `rule ${key.rules.map((rule) => rule.id).join(', ')}`;
   return key.kind === 'passkey' ? `Remove the other passkey (${rules})` : `Remove the key on ${rules}`;
 }
@@ -49,7 +51,11 @@ function limitLine(item: TokenLimit): string {
   return `At most ${amount(limit.limit)} within ${periodWords(limit.periodLedgers)}. ${amount(limit.left)} is left right now.`;
 }
 
-export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => void }) {
+export function Settings({ wallet, onClose, only }: {
+  wallet: Wallet; onClose: () => void;
+  /** Shows one part in place of the whole list: the post-quantum key, which the wallet panel opens by itself. */
+  only?: 'post-quantum';
+}) {
   const [step, setStep] = useState<Step>('list');
   const [token, setToken] = useState<TokenInfo>(feeToken);
   const [amount, setAmount] = useState('');
@@ -135,6 +141,22 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
     void changes.prepare({ type: 'add-passkey', key });
   }
 
+  /** A post-quantum key was made and kept by this browser. It goes to the review, which the passkey confirms. */
+  function reviewPostQuantum(key: RuleSigner) {
+    if (!changes) return;
+    setSubject('post-quantum');
+    start();
+    void changes.prepare({ type: 'add-post-quantum', key });
+  }
+
+  /** One rule goes, named by its number. */
+  function reviewRule(ruleId: number) {
+    if (!changes) return;
+    setSubject('rule');
+    start();
+    void changes.prepare({ type: 'remove-rule', ruleId });
+  }
+
   /** Taking a key off the wallet: one rule at a time, limits first, its way in last. */
   function reviewRemoval(key: WalletKey) {
     const next = key.removal?.[0];
@@ -154,6 +176,10 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   function readAgain() {
     void limits?.refresh();
     void keys?.refresh();
+  }
+
+  if (step === 'list' && only === 'post-quantum') {
+    return <PostQuantum wallet={wallet} canChange={changes !== null && !owned.refreshing} onAdd={reviewPostQuantum} onRemove={reviewRule} onClose={onClose} />;
   }
 
   if (step === 'list') {
@@ -269,6 +295,9 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
           {subject === 'passkey' && (!finding || finding.ok) ? (
             <Notice>The new passkey now opens this wallet. To use it, open this site on the device that holds it and press Sign in. It starts with no spending limits.</Notice>
           ) : null}
+          {subject === 'post-quantum' && (!finding || finding.ok) ? (
+            <Notice>The post-quantum key is in place. Payments from this browser now carry both signatures, except for a token with a spending limit.</Notice>
+          ) : null}
           {rest ? (
             <>
               <Hint>That key is still on the wallet: {rest.can.join(', ')}. It is off the wallet once every one of its rules is removed.</Hint>
@@ -282,7 +311,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
   }
 
   return (
-    <Screen foot={state.phase === 'failed' ? <Button label="Back to the settings" kind="primary" onPress={() => { readAgain(); back(); }} /> : <Button label="Cancel" kind="quiet" disabled={busy} onPress={back} />}>
+    <Screen foot={state.phase === 'failed' ? <Button label={only ? 'Back' : 'Back to the settings'} kind="primary" onPress={() => { readAgain(); back(); }} /> : <Button label="Cancel" kind="quiet" disabled={busy} onPress={back} />}>
       <Title>{state.phase === 'failed' ? 'Not changed' : 'Review the change'}</Title>
       {state.phase === 'failed' ? null : <Hint>Check it, then confirm with your passkey.</Hint>}
 
@@ -297,7 +326,7 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
         </Card>
       ) : null}
 
-      {state.phase === 'failed' && (state.error?.kind === 'not-confirmed' || subject === 'code' || subject === 'passkey') ? (
+      {state.phase === 'failed' && (state.error?.kind === 'not-confirmed' || subject === 'code' || subject === 'passkey' || subject === 'post-quantum') ? (
         <Card>
           {state.error?.kind === 'not-confirmed' ? (
             <>
@@ -307,6 +336,9 @@ export function Settings({ wallet, onClose }: { wallet: Wallet; onClose: () => v
           ) : null}
           {subject === 'code' ? (
             <Hint>The code you wrote down was not added to the wallet. It opens nothing: destroy that copy. Start again to get a new code.</Hint>
+          ) : null}
+          {subject === 'post-quantum' ? (
+            <Hint>The key that was made stays in this browser, unused. Press "Add it to the wallet" to go on with it, or drop it there.</Hint>
           ) : null}
           {subject === 'passkey' ? (
             <Hint>The passkey that was made is not a key of the wallet. Press "Add another passkey" again to go on with it. If you leave it, it stays on its device, unused.</Hint>

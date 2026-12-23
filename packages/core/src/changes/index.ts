@@ -14,8 +14,8 @@ import type { Flow, FlowState } from '../pipeline/flow.ts';
 import { assessCall } from '../risk/index.ts';
 import type { Risk } from '../risk/index.ts';
 import {
-  LATER_PASSKEY_RULE_NAME, RECOVERY_CODE_RULE_NAME, checkRuleChange, chooseRule, compareRules, describeWaysIn, holds, isWayIn, limitRuleFor, newLimitRule,
-  newWayInRule, periodWords, signerKind, waysIn,
+  LATER_PASSKEY_RULE_NAME, RECOVERY_CODE_RULE_NAME, checkRuleChange, chooseRule, compareRules, describeWaysIn, holds, isPairRule, isWayIn, limitRuleFor,
+  newLimitRule, newPairRule, newWayInRule, periodWords, signerKind, waysIn,
 } from '../rules/index.ts';
 import type { ChangeOutcome, KeyKinds, LimitSetting, RuleChange, RuleSigner, RulesPort, WalletRule } from '../rules/index.ts';
 
@@ -30,6 +30,11 @@ export type RuleRequest =
   | { type: 'add-code'; key: RuleSigner }
   /** Another passkey becomes one more way in. `key` is the new passkey as the wallet's rules will list it. */
   | { type: 'add-passkey'; key: RuleSigner }
+  /**
+   * A post-quantum key joins the passkey that is signed in, under a rule that needs both. `key` is
+   * the new key as the wallet's rules will list it. The passkey keeps its own way in.
+   */
+  | { type: 'add-post-quantum'; key: RuleSigner }
   /** One rule goes. Taking a key off the wallet is this, once for every rule the key is on. */
   | { type: 'remove-rule'; ruleId: number };
 
@@ -112,6 +117,9 @@ const FUNCTION: Record<RuleChange['type'], string> = {
 export function describeRequest(request: RuleRequest): string {
   if (request.type === 'add-code') return 'Adds a recovery code: a second key that can open this wallet by itself.';
   if (request.type === 'add-passkey') return 'Adds a passkey: one more key that can open this wallet by itself.';
+  if (request.type === 'add-post-quantum') {
+    return 'Adds a post-quantum key to this wallet, under a rule that needs this passkey and that key together. Payments from this browser can then carry both signatures.';
+  }
   if (request.type === 'remove-rule') return `Removes rule ${request.ruleId} from this wallet.`;
   const symbol = request.token.symbol;
   if (request.type === 'set-limit') {
@@ -131,6 +139,10 @@ function ownerWords(rule: WalletRule, signer: RuleSigner, kinds: KeyKinds): stri
 
 /** What removing one rule means, in one sentence. */
 function describeRemoval(rule: WalletRule, signer: RuleSigner, context: { kinds: KeyKinds; tokens: TokenInfo[]; limitPolicy: string }): string {
+  if (isPairRule(rule, context.kinds)) {
+    const whose = holds(rule, signer) ? 'this passkey' : 'another passkey';
+    return `Removes the rule under which ${whose} and a post-quantum key sign together (rule ${rule.id}). That post-quantum key can no longer sign for this wallet. The passkey stays as it is.`;
+  }
   const owner = ownerWords(rule, signer, context.kinds);
   if (isWayIn(rule)) {
     return owner === 'the recovery code'
@@ -193,6 +205,21 @@ export function createRuleChanges(options: RuleChangesOptions): RuleChanges {
           title: 'The new passkey can do everything with this wallet.',
           detail: 'It is as strong as the passkey you use now. It can pay, change limits and remove other keys, this one included. It starts with no spending limits.',
         });
+      } else if (intent.type === 'add-post-quantum') {
+        const key = intent.key;
+        if (key.type !== 'key' || signerKind(key, options.kinds) !== 'post-quantum') throw named('ChangeNotPossible', 'This is not a post-quantum key this wallet can use.');
+        if (signerKind(signer, options.kinds) !== 'passkey') throw named('ChangeNotPossible', 'A post-quantum key is added beside a passkey. Sign in with a passkey first.');
+        if (read.rules.some((rule) => holds(rule, key))) throw named('ChangeNotPossible', 'This post-quantum key is already a key of this wallet.');
+        // The passkey must keep a way in of its own. The new rule is an addition, never the only rule the passkey has.
+        if (!waysIn(read.rules).some((rule) => holds(rule, signer))) {
+          throw named('ChangeNotPossible', 'The passkey that is signed in cannot open this wallet by itself, so nothing is added beside it.');
+        }
+        change = { type: 'add-rule', rule: newPairRule(signer, key) };
+        cautions.push({
+          code: 'adds-pair-rule', level: 'info',
+          title: 'Your passkey keeps working by itself.',
+          detail: 'This adds a second signature to payments from this browser. It does not yet protect the wallet from a quantum computer: for that the wallet would have to refuse the passkey alone, and this build does not offer that.',
+        });
       } else if (intent.type === 'remove-rule') {
         const rule = read.rules.find((candidate) => candidate.id === intent.ruleId);
         if (!rule) throw named('ChangeNotPossible', `The wallet has no rule ${intent.ruleId} any more. Read the keys again.`);
@@ -223,7 +250,8 @@ export function createRuleChanges(options: RuleChangesOptions): RuleChanges {
       }
 
       // The guard, before anything is built.
-      const guard = checkRuleChange(read.rules, change, [signer]);
+      // A rule that needs two keys passes it only for the one request that means to build such a rule.
+      const guard = checkRuleChange(read.rules, change, [signer], intent.type === 'add-post-quantum' ? { pairs: options.kinds } : undefined);
       if (!guard.ok) throw named(LOCK_OUT.includes(guard.problem) ? 'WouldLockWallet' : 'ChangeNotPossible', guard.message);
 
       // A change to the wallet is a call to the wallet itself, signed under this key's own way in.

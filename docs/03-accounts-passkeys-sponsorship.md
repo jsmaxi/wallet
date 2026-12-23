@@ -152,6 +152,7 @@ Owner's direction (2026-12-20): **smart account is the default; classic is the f
 - **Caveats:** P-256 public keys are already on-chain; the upgrade path is guarded by P-256 until rotated; ML-DSA context-string convention unsettled (#2091)
 - **Our stance:** crypto-agile signer abstraction now; ML-DSA signer as an opt-in "advanced" feature on testnet; mainnet only with an audited verifier; publish a plain-language PQ plan; follow Manatee and SDF's quantum-readiness docs
 - **Proof and plan (2026-12-23): `docs/21-post-quantum.md`.** A rule needing passkey and ML-DSA together works on the deployed account with a verifier already on the test network, for 44, 65 and 87. Costs, what our own code lacks, and the recommended stages are there
+- **In the app since 2026-12-23: an opt-in ML-DSA-65 key beside the passkey** (panel line "Post-quantum"). The browser makes and keeps the key, payments carry both signatures, the passkey's own rule stays. Post-quantum ready, not yet protection. Details in `docs/21`, "Built: the opt-in key"
 
 ## Classic vs smart account (reference table)
 

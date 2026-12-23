@@ -374,6 +374,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
               <Row label="WHAT IT DOES">The wallet cannot explain this transaction.</Row>
             )}
             <Row label="RECIPIENT IS">{RECIPIENT[prepared.recipient]}</Row>
+            {prepared.rule?.together ? <Row label="SIGNED BY">Your passkey and this browser's post-quantum key, together</Row> : null}
             <Row label="NETWORK FEE">Free for you</Row>
             <Hint>These figures come from the network's own preview of the transaction, not from what was typed.</Hint>
             <TextButton label={details ? 'Hide details' : 'Details'} onPress={() => setDetails(!details)} />
@@ -386,7 +387,9 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
                 <Row label="SIGNATURE VALID UNTIL">Ledger {prepared.expiresAtLedger}, about five minutes after the review was made</Row>
                 {prepared.rule ? (
                   <Row label="SIGNED UNDER">
-                    {prepared.rule.limit
+                    {prepared.rule.together
+                      ? `Rule ${prepared.rule.id} of the wallet, which needs the passkey and the post-quantum key together. The fee shown is the preview's, made before the second signature was there, so the real one is a little higher`
+                      : prepared.rule.limit
                       ? `Rule ${prepared.rule.id} of the wallet, which carries the spending limit: ${formatUnits(prepared.rule.limit.left, prepared.intent.token.decimals)} of ${formatUnits(prepared.rule.limit.limit, prepared.intent.token.decimals)} ${prepared.intent.token.symbol} left`
                       : `Rule ${prepared.rule.id} of the wallet, which has no spending limit`}
                   </Row>

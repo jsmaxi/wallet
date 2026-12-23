@@ -1052,6 +1052,80 @@ export function signWithCode(transaction: BuiltTransfer['transaction'], wallet: 
   return { func: operation.func.toXdr('base64'), auth: [approval.toXdr('base64')] };
 }
 
+/** A contract value read without leaning on the SDK's typings for it: a map is a list of entries. */
+type LooseMap = { type: string; map?: xdr.ScMapEntry[] | null };
+
+/**
+ * A second key that signs beside the passkey: the key as the wallet's rules list it, and a
+ * routine that signs 32 bytes and answers in the form that key's verifier takes.
+ */
+export type SecondKey = { signer: RuleSigner; sign(digest: Uint8Array): Promise<Uint8Array> };
+
+/**
+ * The call and its approval after the passkey has signed, with a second key's signature added,
+ * for a rule that needs both keys. Both keys sign the same thing: the wallet, the rule, the
+ * network, the call and the ledger after which the approval is no longer accepted.
+ * The approval must be exactly what the passkey just signed under rule `ruleId`: one approval by
+ * this wallet, naming that rule and no other, with one signature in it. Anything else is refused,
+ * so a second signature is never put on something the person did not review.
+ */
+export async function signedCallWithSecondKey(
+  transaction: BuiltTransfer['transaction'], wallet: string, ruleId: number, expiresAtLedger: number, second: SecondKey,
+): Promise<HostCall> {
+  const operation = transaction.built?.operations[0];
+  if (!operation || operation.type !== 'invokeHostFunction') throw new Error('The signed transaction has no contract call in it.');
+  const entries = operation.auth ?? [];
+  const entry = entries[0];
+  if (entries.length !== 1 || !entry) throw new Error('The signed call does not carry exactly one approval.');
+  const credentials = entry.credentials;
+  if (credentials.type !== 'sorobanCredentialsAddressV2' && credentials.type !== 'sorobanCredentialsAddress') {
+    throw new Error('The signed call carries an approval of a kind this build does not add a second signature to.');
+  }
+  const asked = credentials.type === 'sorobanCredentialsAddressV2' ? credentials.addressV2 : credentials.address;
+  if (Address.fromScAddress(asked.address).toString() !== wallet) throw new Error('The signed call carries the approval of another address.');
+  if (Number(asked.signatureExpirationLedger) !== expiresAtLedger) throw new Error('The passkey\'s signature ends at another ledger than the review said.');
+
+  // What the passkey signed: the rule it named and its own signature.
+  const had = asked.signature as unknown as LooseMap;
+  let named: unknown = null;
+  let signers: xdr.ScMapEntry[] | null = null;
+  for (const part of (had.type === 'scvMap' ? had.map ?? [] : [])) {
+    const name = String(scValToNative(part.key));
+    if (name === 'context_rule_ids') named = scValToNative(part.val);
+    if (name === 'signers') signers = [...((part.val as unknown as LooseMap).map ?? [])];
+  }
+  if (!Array.isArray(named) || named.length !== 1 || Number(named[0]) !== ruleId) throw new Error('The passkey signed under another rule than the review said.');
+  if (!signers || signers.length !== 1) throw new Error('The signed call does not carry exactly the passkey\'s signature.');
+
+  const ruleIds = xdr.ScVal.scvVec([xdr.ScVal.scvU32(ruleId)]);
+  const payload = hash(buildAuthorizationEntryPreimage(entry, expiresAtLedger, TESTNET.passphrase).toXdr());
+  const digest = hash(xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('account'), val: Address.fromString(wallet).toScVal() }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('context_rule_ids'), val: ruleIds }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('signature_payload'), val: xdr.ScVal.scvBytes(payload) }),
+  ]).toXdr());
+  const answer = await second.sign(new Uint8Array(digest));
+  signers.push(new xdr.ScMapEntry({ key: signerValue(second.signer), val: xdr.ScVal.scvBytes(answer) }));
+  // The contract reads a map in the order of its keys.
+  const order = (item: xdr.ScMapEntry): string => toHex(new Uint8Array(item.key.toXdr()));
+  signers.sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
+
+  const signature = xdr.ScVal.scvMap([
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('context_rule_ids'), val: ruleIds }),
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('signers'), val: xdr.ScVal.scvMap(signers) }),
+  ]);
+  const signed = new xdr.SorobanAddressCredentials({
+    address: asked.address, nonce: asked.nonce, signatureExpirationLedger: expiresAtLedger, signature,
+  });
+  const approval = new xdr.SorobanAuthorizationEntry({
+    credentials: credentials.type === 'sorobanCredentialsAddressV2'
+      ? xdr.SorobanCredentials.sorobanCredentialsAddressV2(signed)
+      : xdr.SorobanCredentials.sorobanCredentialsAddress(signed),
+    rootInvocation: entry.rootInvocation,
+  });
+  return { func: operation.func.toXdr('base64'), auth: [approval.toXdr('base64')] };
+}
+
 // ---------------------------------------------------------------------------------------------
 // The wallet's rules and spending limits, read from the network itself.
 // ---------------------------------------------------------------------------------------------

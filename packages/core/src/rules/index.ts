@@ -85,6 +85,8 @@ export type RuleChoice = {
   rule: WalletRule;
   /** True when the rule carries a spending limit. */
   limited: boolean;
+  /** Set when the rule needs a second signature as well: the post-quantum key that was offered. */
+  together?: true;
 };
 
 export type RuleQuestion = {
@@ -96,12 +98,21 @@ export type RuleQuestion = {
   /** The spending-limit policy contract. */
   limitPolicy: string;
   latestLedger: number;
+  /**
+   * A post-quantum key that can sign beside `signer` right now. With it (and `kinds`), a rule that
+   * needs both keys is preferred to the key's own way in. Left out: such rules are never chosen.
+   */
+  partner?: RuleSigner | null;
+  kinds?: KeyKinds;
 };
 
 /**
  * Which rule the signature names. The wallet decides this itself, every time:
  * - a `transfer` of a token that has a limit rule for this key goes under that rule,
+ * - with a post-quantum key at hand, everything else goes under the rule that needs both keys,
  * - everything else goes under the key's way in.
+ * A limit comes first: a rule for both keys covers every call and counts nothing, so a payment
+ * under it would pass the limit by.
  * Null: this key cannot approve the call by itself.
  */
 export function chooseRule(rules: WalletRule[], question: RuleQuestion): RuleChoice | null {
@@ -114,6 +125,11 @@ export function chooseRule(rules: WalletRule[], question: RuleQuestion): RuleCho
         && rule.policies.includes(limitPolicy) && holds(rule, signer))
       .sort(byId)[0];
     if (limited) return { rule: limited, limited: true };
+  }
+  const { partner, kinds } = question;
+  if (partner && kinds) {
+    const pair = rules.filter((rule) => isPairRule(rule, kinds) && holds(rule, signer) && holds(rule, partner)).sort(byId)[0];
+    if (pair) return { rule: pair, limited: false, together: true };
   }
   const open = rules.filter((rule) => isWayIn(rule) && holds(rule, signer)).sort(byId)[0];
   return open ? { rule: open, limited: false } : null;
@@ -236,7 +252,7 @@ function utf8Length(text: string): number {
 }
 
 /** Problems of one rule taken by itself, as it would be after the change. */
-function ruleProblem(rule: Omit<WalletRule, 'id'>): GuardProblem | null {
+function ruleProblem(rule: Omit<WalletRule, 'id'>, kinds: KeyKinds | null): GuardProblem | null {
   if (rule.scope.type === 'other') return 'scope-not-supported';
   if (utf8Length(rule.name) > MAX_RULE_NAME_BYTES) return 'name-too-long';
   if (rule.signers.length === 0) return 'no-key';
@@ -245,15 +261,19 @@ function ruleProblem(rule: Omit<WalletRule, 'id'>): GuardProblem | null {
   if (rule.policies.length > MAX_RULE_POLICIES) return 'too-many-policies';
   if (rule.scope.type === 'any' && rule.policies.length > 0) return 'policy-on-open-rule';
   if (rule.scope.type === 'any' && rule.validUntil !== null) return 'end-on-open-rule';
-  if (rule.policies.length === 0 && rule.signers.length > 1) return 'several-keys-without-policy';
+  // One rule is meant to need two keys: a passkey together with a post-quantum key. It is no way
+  // in and takes none away, so the lock-out check below is the same with or without it.
+  if (rule.policies.length === 0 && rule.signers.length > 1 && !(kinds && isPairRule(rule, kinds))) return 'several-keys-without-policy';
   return null;
 }
 
 /**
  * Checks a change before it is built. `held` are the keys the person has at hand right now:
  * the passkey that is signed in, or during recovery the code and the new passkey.
+ * `allow.pairs` names the verifiers when the caller means to build a rule for a passkey and a
+ * post-quantum key together. Without it every rule that needs several keys is refused.
  */
-export function checkRuleChange(rules: WalletRule[], change: RuleChange, held: RuleSigner[]): GuardResult {
+export function checkRuleChange(rules: WalletRule[], change: RuleChange, held: RuleSigner[], allow?: { pairs: KeyKinds }): GuardResult {
   const refuse = (problem: GuardProblem): GuardResult => ({ ok: false, problem, message: MESSAGE[problem] });
   let after: WalletRule[];
   let touched: Omit<WalletRule, 'id'> | null = null;
@@ -278,7 +298,7 @@ export function checkRuleChange(rules: WalletRule[], change: RuleChange, held: R
     after = rules.map((candidate) => (candidate.id === rule.id ? changed : candidate));
   }
 
-  const problem = touched ? ruleProblem(touched) : null;
+  const problem = touched ? ruleProblem(touched, allow ? allow.pairs : null) : null;
   if (problem) return refuse(problem);
 
   const open = waysIn(after);
@@ -328,13 +348,68 @@ export function compareRules(promised: WalletRule[], actual: WalletRule[]): Chan
 }
 
 /** The verifier contracts, which tell what kind of key a signer is. */
-export type KeyKinds = { webauthnVerifier: string; ed25519Verifier: string };
+export type KeyKinds = {
+  webauthnVerifier: string;
+  ed25519Verifier: string;
+  /** The verifier of post-quantum (ML-DSA) signatures. Left out: such keys count as unknown. */
+  postQuantumVerifier?: string;
+};
 
-export function signerKind(signer: RuleSigner, kinds: KeyKinds): 'passkey' | 'code' | 'other' {
+export type KeyKind = 'passkey' | 'code' | 'post-quantum' | 'other';
+
+export function signerKind(signer: RuleSigner, kinds: KeyKinds): KeyKind {
   if (signer.type !== 'key') return 'other';
   if (signer.verifier === kinds.webauthnVerifier) return 'passkey';
   if (signer.verifier === kinds.ed25519Verifier) return 'code';
+  if (kinds.postQuantumVerifier !== undefined && signer.verifier === kinds.postQuantumVerifier) return 'post-quantum';
   return 'other';
+}
+
+// ---------------------------------------------------------------------------------------------
+// A passkey and a post-quantum key together. The one rule in this wallet that is meant to need
+// two keys: every call, no policy, no end, exactly one passkey and one post-quantum key. The
+// passkey keeps its own way in beside it, so this rule adds a second signature where the wallet
+// chooses to use it and can never lock anything.
+// ---------------------------------------------------------------------------------------------
+
+/** The name such a rule gets. The contract does not read names. */
+export const POST_QUANTUM_RULE_NAME = 'post-quantum';
+
+export function isPairRule(rule: Omit<WalletRule, 'id'>, kinds: KeyKinds): boolean {
+  if (rule.scope.type !== 'any' || rule.policies.length !== 0 || rule.validUntil !== null || rule.signers.length !== 2) return false;
+  const found = rule.signers.map((signer) => signerKind(signer, kinds));
+  return found.includes('passkey') && found.includes('post-quantum');
+}
+
+/** A new rule for a passkey and a post-quantum key together. */
+export function newPairRule(passkey: RuleSigner, postQuantum: RuleSigner): Omit<WalletRule, 'id'> {
+  return { scope: { type: 'any' }, name: POST_QUANTUM_RULE_NAME, signers: [passkey, postQuantum], policies: [], validUntil: null };
+}
+
+export type PairRule = {
+  rule: WalletRule;
+  passkey: RuleSigner;
+  postQuantum: RuleSigner;
+  /** True when the passkey of the rule is the one in use. */
+  mine: boolean;
+  /** True when the rule's post-quantum key is the one this browser holds. */
+  here: boolean;
+};
+
+/**
+ * Every rule of the wallet that needs a passkey and a post-quantum key together, lowest number
+ * first. `signer` is the passkey in use, `held` the post-quantum key this browser has for it.
+ */
+export function pairRulesOf(rules: WalletRule[], signer: RuleSigner | null, held: RuleSigner | null, kinds: KeyKinds): PairRule[] {
+  return rules.filter((rule) => isPairRule(rule, kinds)).sort(byId).map((rule) => {
+    const passkey = rule.signers.find((key) => signerKind(key, kinds) === 'passkey') as RuleSigner;
+    const postQuantum = rule.signers.find((key) => signerKind(key, kinds) === 'post-quantum') as RuleSigner;
+    return {
+      rule, passkey, postQuantum,
+      mine: signer !== null && sameSigner(passkey, signer),
+      here: held !== null && sameSigner(postQuantum, held),
+    };
+  });
 }
 
 /**
@@ -350,6 +425,7 @@ export function describeWaysIn(rules: WalletRule[], held: RuleSigner[], kinds: K
     switch (signerKind(signer, kinds)) {
       case 'passkey': return mine ? 'The passkey you are using now' : 'Another passkey';
       case 'code': return mine ? 'The recovery code you entered' : 'A recovery code';
+      case 'post-quantum': return 'A post-quantum key, by itself';
       case 'other': return signer.type === 'address'
         ? `The account or contract ${truncateMiddle(signer.address)}`
         : `A key of a kind this wallet does not know (checked by ${truncateMiddle(signer.verifier)})`;
@@ -380,7 +456,7 @@ export const rulesOfKey = (rules: WalletRule[], signer: RuleSigner): WalletRule[
 
 export type WalletKey = {
   signer: RuleSigner;
-  kind: 'passkey' | 'code' | 'other';
+  kind: KeyKind;
   /** True when this is a key the person is using right now. */
   mine: boolean;
   /** "This passkey", "A recovery code", "Another passkey". */
@@ -393,8 +469,8 @@ export type WalletKey = {
   can: string[];
   /**
    * The rules to remove so that the key can do nothing any more, in the order to remove them:
-   * limits first, the way in last. Null when the key shares a rule with another key. This app
-   * does not take such a rule apart.
+   * a rule shared with a post-quantum key first, then limits, the way in last. Null when the key
+   * shares a rule of any other kind with another key. This app does not take such a rule apart.
    */
   removal: number[] | null;
 };
@@ -416,9 +492,13 @@ export function keysOf(
     const mine = held.some((key) => sameSigner(key, signer));
     const label = kind === 'passkey' ? (mine ? 'This passkey' : 'Another passkey')
       : kind === 'code' ? (mine ? 'The recovery code you entered' : 'A recovery code')
-        : signer.type === 'address' ? `The account or contract ${truncateMiddle(signer.address)}`
-          : `A key of a kind this wallet does not know (checked by ${truncateMiddle(signer.verifier)})`;
+        : kind === 'post-quantum' ? (mine ? 'This browser\'s post-quantum key' : 'A post-quantum key')
+          : signer.type === 'address' ? `The account or contract ${truncateMiddle(signer.address)}`
+            : `A key of a kind this wallet does not know (checked by ${truncateMiddle(signer.verifier)})`;
     const say = (rule: WalletRule): string => {
+      if (isPairRule(rule, kinds)) {
+        return kind === 'post-quantum' ? `signs together with a passkey, never by itself (rule ${rule.id})` : `signs together with a post-quantum key (rule ${rule.id})`;
+      }
       if (rule.signers.length > 1) return `signs under rule ${rule.id} together with ${rule.signers.length - 1} other ${rule.signers.length === 2 ? 'key' : 'keys'}`;
       if (isWayIn(rule)) return `can open the wallet (rule ${rule.id})`;
       const scope = rule.scope;
@@ -429,11 +509,16 @@ export function keysOf(
       return `signs under rule ${rule.id} ("${rule.name}")`;
     };
     const first = [...own.filter(isWayIn), ...own.filter((rule) => !isWayIn(rule))];
+    // A rule for a passkey and a post-quantum key goes as a whole: the post-quantum key is on no other rule.
+    const pairs = own.filter((rule) => isPairRule(rule, kinds));
+    const apart = own.filter((rule) => !isPairRule(rule, kinds));
     return {
       signer, kind, mine, label, rules: own,
       opens: own.some(isWayIn),
       can: first.map(say),
-      removal: own.some((rule) => rule.signers.length > 1) ? null : [...own.filter((rule) => !isWayIn(rule)), ...own.filter(isWayIn)].map((rule) => rule.id),
+      removal: apart.some((rule) => rule.signers.length > 1)
+        ? null
+        : [...pairs, ...apart.filter((rule) => !isWayIn(rule)), ...apart.filter(isWayIn)].map((rule) => rule.id),
     };
   });
   // The person's own keys first, then in the order of their first rule.

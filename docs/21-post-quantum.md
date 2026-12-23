@@ -1,6 +1,6 @@
 # 21 — Post-quantum signing (ML-DSA): what is possible, a proof and a recommendation
 
-Research and proof of 2026-12-23. No app code and no contract was changed or deployed. One number in the fee sponsor was raised afterwards (see "What the proof showed about our own code"). The question: is post-quantum signing with ML-DSA (44, 65 or 87; CAP-0087) viable for this wallet, and how should it be added?
+Research and proof of 2026-12-23. The research and the proof changed no app code and no contract. One number in the fee sponsor was raised afterwards (see "What the proof showed about our own code"). The same day the owner asked for it in the app: stage 3 of the recommendation is built, see "Built: the opt-in key". No contract was written, changed or deployed for it. The question: is post-quantum signing with ML-DSA (44, 65 or 87; CAP-0087) viable for this wallet, and how should it be added?
 
 ## Short answer
 
@@ -9,6 +9,7 @@ Research and proof of 2026-12-23. No app code and no contract was changed or dep
 - **The cost is small.** A later payment reserves about 0.003 XLM instead of 0.002. The transaction grows from 1.7 KB to between 5.7 and 9.2 KB
 - **Adding a key is the easy part.** The wallet is only protected once *every* way in needs the ML-DSA signature, the recovery code included. The hard questions are where the ML-DSA key lives and how the wallet avoids locking itself out
 - **Recommendation: after the hackathon deadline, in stages.** Passkey and ML-DSA together (hybrid), ML-DSA-65 by default, opt-in on the test network first. Mainnet only with an audited verifier
+- **Built since, at the owner's word: the opt-in stage.** A post-quantum key beside the passkey, with its own line in the wallet panel. The passkey's own rule stays, so the wallet is post-quantum ready and not yet protected. See "Built: the opt-in key"
 
 ## What CAP-0087 is
 
@@ -156,21 +157,79 @@ Only the sponsor's size limit was changed. Every other point is work for the sta
 4. **Then "require it".** Remove the passkey-only rule, move the spending-limit rules to both keys, replace the recovery code with a post-quantum one. Only now may the app say the wallet needs a post-quantum signature
 5. **Later.** An audited verifier before mainnet. Native ML-DSA passkeys when the big platforms have them. The classic rail follows the Foundation's stage 2
 
+## Built: the opt-in key
+
+Owner, 2026-12-23: implement it now, with a place in the wallet panel. Built the same day as stage 3 above, with the recommended choices where the owner named none. Not type-checked yet. Checks 256 to 268 in `apps/mobile/README.md`.
+
+**What it is**
+
+- A line **Post-quantum** in the wallet panel opens a screen of its own. One button makes an ML-DSA-65 key in the browser and adds one rule to the wallet: this passkey and that key together, no policy, no end, named `post-quantum`
+- The rule is added by the passkey alone, under its own rule, through the same review as every other change to the wallet's rules. The review carries a note, not a caution: the ways into the wallet do not change
+- Payments from that browser are then signed under the new rule and carry both signatures. A choice on the screen switches back to the passkey alone, per wallet and browser
+- Removing is one press and one review. The key can also be dropped from the browser
+- Security lists the key under "Ways into this wallet" as a key that never signs by itself. The lock-out guard does not count it as a way in, and it refuses to remove the passkey's own rule while only such a rule would be left
+
+**Choices taken**
+
+| | Choice | Taken |
+|---|---|---|
+| Parameter set | 44, 65, 87 | 65 |
+| Verifier | the deployed one, or our own | The deployed one. Third party, MIT, stateless, no upgrade, not audited. About lists it |
+| Key place | A derived from the passkey, B kept by the browser | B. A cannot be proven without a real passkey and a device |
+| Passkey's own rule | kept, or removed ("require it") | Kept. Nothing can lock |
+| What is signed with both | payments, or every call | Payments only |
+
+**How it works**
+
+- Key: the browser's own cryptography makes it, not extractable, and it is kept in the browser's database, one per wallet and passkey. No library is loaded. A browser without ML-DSA gets a plain message and nothing else changes
+- On the wallet: the signer is the verifier contract plus 32 bytes, the SHA-256 of the public key. The public key itself travels with every signature (1,952 + 3,309 bytes)
+- Signing: the passkey signs first, as always, naming the pair rule. The browser then signs the same digest with the ML-DSA key and the second signature is merged into the approval before it goes to the fee payer. One device prompt, no second question
+- Engine (`packages/core`): `network` `postQuantum`, `rules` (`isPairRule`, `newPairRule`, `pairRulesOf`, `chooseRule` with a partner), `changes` request `add-post-quantum`, the payment pipeline's `partner`
+- App: `adapters/postQuantum.ts` (the key), `adapters/stellar.ts` `signedCallWithSecondKey` (the merge), `screens/PostQuantum.tsx`
+- The sponsor needed no change. It already pays for adding a rule without a policy, and takes the larger approval since the size limit was raised
+
+**A spending limit comes first**
+
+- A token with a spending limit is paid under its limit rule, by the passkey alone
+- Reason: the pair rule covers every call and counts nothing. A payment under it would pass the limit by. Until a limit rule can need both keys (stage 4), the limit wins
+
+**Tried on the test network (test page, simulated passkey, the sponsor's code in the page)**
+
+| Step | Result |
+|---|---|
+| Add the key from the screen | Confirmed. Rules read back equal to the review, with the 32-byte key |
+| Payment, both keys | Confirmed under the pair rule. Two signers in the approval: 5,261 and 344 bytes. Approval 8,280 characters. Fee charged 287,829 stroops for the first payment under the new rule, the preview had reserved 167,028 |
+| Choice set to passkey alone | Confirmed under the passkey's rule, one signer, 12,738 stroops charged |
+| Page reloaded, then a payment | Both keys again. The key survives a reload |
+| Limit set on XLM, then a payment | Under the limit rule, one signer |
+| Remove the rule, then drop the key | Confirmed, then "Not set up". Payments by the passkey alone |
+| Older pair rules whose key is gone | Listed as "not in this browser", each with Remove. One was removed that way |
+| ML-DSA switched off in the page | The screen says the browser cannot make the key. Payments unchanged |
+
+**Open**
+
+- The review's fee is the preview's, made before the second signature exists. The real fee is higher. A second preview with both signatures would fix the number
+- A real passkey, a phone, other browsers
+- The key is one browser's. Another device makes its own key and rule
+- Wallet changes, pasted calls and site requests are passkey-only
+- Stage 4 is not built: requiring the key, limit rules with both keys, a post-quantum recovery code, a key derived from the passkey
+- Not type-checked
+
 ## Decisions for the owner
 
 | | Choice | Recommended |
 |---|---|---|
-| 1 | When: after the deadline, or a visible slice before it | After |
-| 2 | Verifier for the prototype: the deployed one, or an own copy now (a cloud Rust step) | The deployed one |
-| 3 | Parameter set by default: 65, 44 or 87 | 65 |
-| 4 | Key place: A derived from the passkey with B as the fallback, B only, or C only | A with B as fallback |
+| 1 | When: after the deadline, or a visible slice before it | After. Owner: now, for the opt-in stage |
+| 2 | Verifier for the prototype: the deployed one, or an own copy now (a cloud Rust step) | The deployed one. Taken |
+| 3 | Parameter set by default: 65, 44 or 87 | 65. Taken |
+| 4 | Key place: A derived from the passkey with B as the fallback, B only, or C only | A with B as fallback. Built: B only, A still open |
 | 5 | A line in the README now about the proof: yes or no | Yes, one line |
 | 6 | Raise the sponsor's size limit now (one number and a test) | Done 2026-12-23 at the owner's word |
 
 ## Wording
 
-- Say "post-quantum ready" and "proven on the test network outside the app". Never "quantum-safe" or "quantum-proof"
-- The app has no post-quantum feature today. A wallet made with it is protected by a P-256 passkey
+- Say "post-quantum ready". Never "quantum-safe" or "quantum-proof"
+- The app can add a post-quantum key beside the passkey. The passkey still works by itself, so a wallet made with the app is protected by a P-256 passkey, with or without that key. The app says so on the screen and on the review
 - Never ask anyone to move funds for post-quantum reasons. Such requests are a known scam pattern
 
 ## Not shown

@@ -31,9 +31,12 @@ function setup(options: Setup = {}) {
   let handles = 0;
   /** The rule each preparation was told to name. */
   const ruleIds: (number | null | undefined)[] = [];
+  /** Whether each preparation was told to add the second key's signature. */
+  const togethers: boolean[] = [];
   const transfers: TransferPort = {
     prepare: async (from, intent, named) => {
       ruleIds.push(named?.ruleId);
+      togethers.push(named?.together === true);
       log.push(`prepare ${intent.to === ACCOUNT ? 'account' : 'other'} ${intent.units}`);
       assert.equal(from, WALLET);
       if (options.prepare) return options.prepare(intent);
@@ -70,7 +73,7 @@ function setup(options: Setup = {}) {
   });
   const phases: PipelinePhase[] = [];
   pipeline.subscribe(() => { const phase = pipeline.getState().phase; if (phases[phases.length - 1] !== phase) phases.push(phase); });
-  return { pipeline, log, phases, paid, ruleIds, advance: (ms: number) => { clock += ms; } };
+  return { pipeline, log, phases, paid, ruleIds, togethers, advance: (ms: number) => { clock += ms; } };
 }
 
 test('prepare produces a review from the preview and opens no prompt', async () => {
@@ -450,4 +453,50 @@ test('rules: a payment over the limit can be sent on purpose, to let the contrac
   assert.equal(pipeline.getState().phase, 'failed');
   assert.equal(pipeline.getState().error?.kind, 'over-limit');
   assert.ok(log.some((line) => line.startsWith('sign')));
+});
+
+// --- a post-quantum key beside the passkey ---
+
+const PQ_VERIFIER = (TESTNET.postQuantum as { verifier: string }).verifier;
+const PQ_KINDS = { webauthnVerifier: TESTNET.webauthnVerifier, ed25519Verifier: TESTNET.ed25519Verifier, postQuantumVerifier: PQ_VERIFIER };
+const PQ_KEY: RuleSigner = { type: 'key', verifier: PQ_VERIFIER, keyHex: '07'.repeat(32) };
+const PAIR: WalletRule = { id: 6, scope: { type: 'any' }, name: 'post-quantum', signers: [PASSKEY, PQ_KEY], policies: [], validUntil: null };
+
+test('rules: with this browser\'s post-quantum key, a payment is signed under the rule that needs both keys', async () => {
+  const { option, reads } = withRules([MAIN, PAIR]);
+  const { pipeline, ruleIds, togethers } = setup({ rules: { ...option, partner: async () => PQ_KEY, kinds: PQ_KINDS } });
+  await pipeline.prepare(INTENT);
+  assert.deepEqual(ruleIds, [6]);
+  assert.deepEqual(togethers, [true]);
+  assert.deepEqual(reads, ['list wallet']);
+  assert.deepEqual(pipeline.getState().prepared?.rule, { id: 6, limit: null, together: true });
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().phase, 'done');
+});
+
+test('rules: without the key, with the key switched off or unreadable, the passkey signs alone as before', async () => {
+  for (const partner of [undefined, () => null, async () => null, async () => { throw new Error('storage is broken'); }]) {
+    const { option } = withRules([MAIN, PAIR]);
+    const { pipeline, ruleIds, togethers } = setup({ rules: { ...option, partner, kinds: PQ_KINDS } });
+    await pipeline.prepare(INTENT);
+    assert.deepEqual(ruleIds, [0]);
+    assert.deepEqual(togethers, [false]);
+    assert.deepEqual(pipeline.getState().prepared?.rule, { id: 0, limit: null });
+  }
+  // The key is here but the wallet has no rule for it (removed, or never confirmed).
+  const { option } = withRules([MAIN]);
+  const bare = setup({ rules: { ...option, partner: () => PQ_KEY, kinds: PQ_KINDS } });
+  await bare.pipeline.prepare(INTENT);
+  assert.deepEqual(bare.ruleIds, [0]);
+  assert.deepEqual(bare.togethers, [false]);
+});
+
+test('rules: a token with a spending limit is paid under the limit, by the passkey alone', async () => {
+  const { option, reads } = withRules([MAIN, LIMIT, PAIR], [20_000_000n]);
+  const { pipeline, ruleIds, togethers } = setup({ rules: { ...option, partner: () => PQ_KEY, kinds: PQ_KINDS } });
+  await pipeline.prepare({ ...INTENT, units: 30_000_000n });
+  assert.deepEqual(ruleIds, [4]);
+  assert.deepEqual(togethers, [false]);
+  assert.deepEqual(reads, ['list wallet', 'limit 4']);
+  assert.equal(pipeline.getState().prepared?.rule?.together, undefined);
 });

@@ -60,9 +60,9 @@ const unpricedWords = (symbols: string[]): string => (symbols.length > 3
 const worthText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 2 });
 const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 4 });
 
-export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onFunds, onContacts, onTokens, onSettings, onAbout, onTerms, onPrivacy }: {
+export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onFunds, onContacts, onTokens, onSettings, onPostQuantum, onAbout, onTerms, onPrivacy }: {
   state: SessionState; wallet: Wallet;
-  onWallets: () => void; onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onTokens: () => void; onSettings: () => void; onAbout: () => void; onTerms: () => void; onPrivacy: () => void;
+  onWallets: () => void; onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onTokens: () => void; onSettings: () => void; onPostQuantum: () => void; onAbout: () => void; onTerms: () => void; onPrivacy: () => void;
 }) {
   // The wallet's own token list. Hidden tokens are read like the others and left off this screen.
   const tokenList = useTokens(wallet.address);
@@ -390,6 +390,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
           { label: 'Contacts', icon: 'book', onPress: onContacts },
           // The wallet's keys and limits. "Settings" would say too little, and the panel's own display settings sit right below.
           { label: 'Security', icon: 'shield', onPress: onSettings },
+          // A second key of a newer kind that signs beside the passkey. There only when the build names a verifier for it.
+          ...(TESTNET.postQuantum ? [{ label: 'Post-quantum', icon: 'atom' as const, onPress: onPostQuantum }] : []),
           { label: 'About', icon: 'info', onPress: onAbout },
           { label: 'Terms', icon: 'document', onPress: onTerms },
           { label: 'Privacy Policy', icon: 'lock', onPress: onPrivacy },

@@ -39,6 +39,7 @@ export default function App() {
   const [showSend, setShowSend] = useState(false);
   const [showReceive, setShowReceive] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showPostQuantum, setShowPostQuantum] = useState(false);
   const [showFunds, setShowFunds] = useState(false);
   const [showContacts, setShowContacts] = useState(false);
   const [showTokens, setShowTokens] = useState(false);
@@ -54,7 +55,7 @@ export default function App() {
   const openWallet = state.status === 'signed-in' && state.wallet ? state.wallet.address : null;
   useEffect(() => {
     setShowWallets(false);
-    setShowSend(false); setShowReceive(false); setShowSettings(false); setShowFunds(false); setShowContacts(false); setShowTokens(false); setShowPaste(false); setPastedPayment(null);
+    setShowSend(false); setShowReceive(false); setShowSettings(false); setShowPostQuantum(false); setShowFunds(false); setShowContacts(false); setShowTokens(false); setShowPaste(false); setPastedPayment(null);
   }, [openWallet]);
 
   // Each full screen is one step for the browser's Back button, which closes the top one.
@@ -66,6 +67,7 @@ export default function App() {
   useBackCloses(showSend, () => setShowSend(false));
   useBackCloses(showReceive, () => setShowReceive(false));
   useBackCloses(showSettings, () => setShowSettings(false));
+  useBackCloses(showPostQuantum, () => setShowPostQuantum(false));
   useBackCloses(showFunds, () => setShowFunds(false));
   useBackCloses(showContacts, () => setShowContacts(false));
   useBackCloses(showTokens, () => setShowTokens(false));
@@ -124,6 +126,8 @@ export default function App() {
     if (showSend) return <Send wallet={state.wallet} onClose={() => setShowSend(false)} />;
     if (showReceive) return <Receive wallet={state.wallet} onClose={() => setShowReceive(false)} />;
     if (showSettings) return <Settings wallet={state.wallet} onClose={() => setShowSettings(false)} />;
+    // The post-quantum key is a part of Security that the wallet panel opens by itself.
+    if (showPostQuantum) return <Settings wallet={state.wallet} only="post-quantum" onClose={() => setShowPostQuantum(false)} />;
     if (showFunds) return <TestFunds wallet={state.wallet} onClose={() => setShowFunds(false)} />;
     if (showContacts) return <Contacts onClose={() => setShowContacts(false)} />;
     if (showTokens) return <Tokens wallet={state.wallet} onClose={() => setShowTokens(false)} />;
@@ -133,7 +137,7 @@ export default function App() {
         key={state.wallet.address}
         state={state} wallet={state.wallet} onWallets={() => setShowWallets(true)}
         onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onPaste={() => setShowPaste(true)}
-        onFunds={() => setShowFunds(true)} onContacts={() => setShowContacts(true)} onTokens={() => setShowTokens(true)} onSettings={() => setShowSettings(true)} onAbout={() => setShowAbout(true)}
+        onFunds={() => setShowFunds(true)} onContacts={() => setShowContacts(true)} onTokens={() => setShowTokens(true)} onSettings={() => setShowSettings(true)} onPostQuantum={() => setShowPostQuantum(true)} onAbout={() => setShowAbout(true)}
         onTerms={() => setShowTerms(true)} onPrivacy={() => setShowPrivacy(true)}
       />
     );

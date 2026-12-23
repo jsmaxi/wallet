@@ -24,7 +24,7 @@ export type Risk = {
     | 'cannot-explain' | 'approves-other' | 'further-calls' | 'funds-leave'
     | 'not-paid-for' | 'approval-outside-limit' | 'token-not-listed' | 'token-added' | 'asked-by-site'
     // For changes to the wallet's own keys, made in the wallet:
-    | 'adds-way-in' | 'removes-way-in' | 'one-way-in-left';
+    | 'adds-way-in' | 'removes-way-in' | 'one-way-in-left' | 'adds-pair-rule';
   level: RiskLevel;
   title: string;
   detail: string;

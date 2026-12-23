@@ -42,7 +42,7 @@ The tests and the type check also run on GitHub for every push and pull request 
 
 ## What to check
 
-Where things are: the first screen shows the wallet's picture and its full address with its name in brackets (press the picture for **Wallets**, the list of wallets on this browser), then the balances with the link **Tokens** (the wallet's own token list) under them, and then the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It holds no balances, since the first screen shows them. It lists, one line each with a sign in front: **Wallets**, **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **About**, **Terms**, **Privacy Policy**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name and picture**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
+Where things are: the first screen shows the wallet's picture and its full address with its name in brackets (press the picture for **Wallets**, the list of wallets on this browser), then the balances with the link **Tokens** (the wallet's own token list) under them, and then the buttons **Send**, **Receive** and **Paste** (a transaction). Everything else is in the **wallet panel**, the bar at the bottom of the screen with the address on it, under the wallet's name or the word "WALLET". Press the bar to open it. It holds no balances, since the first screen shows them. It lists, one line each with a sign in front: **Wallets**, **Test funds**, **Contacts**, **Security** (the wallet's keys and spending limits), **Post-quantum** (a second key that signs beside the passkey), **About**, **Terms**, **Privacy Policy**, **Support** (only where the build names a support address) and **View on the explorer**. Below that come **Name and picture**, **Display settings** and, last, **Sign out**. On a wide window the panel stands open at the right instead. Where a check below says to press one of the panel's lines, open the panel first. Older checks that say "in the panel press Funds" mean the line **Test funds**.
 
 1. **Create wallet.** The device prompt should open at once. After about ten seconds the wallet opens with balances of 0.00 XLM, 0.00 JTEST and 0.00 USDC, and 0.00 EURC one line further down the list
 2. **Reload the page.** The same wallet opens again without a prompt
@@ -660,6 +660,37 @@ What this is and is not:
 - Creating a wallet costs the fee sponsor a fee each time. At the fees of the test network in late December 2026 that was far more than usual
 - Not there: one sum over all wallets, moving funds between two of your wallets in one step, the same list on another device, several wallets under one passkey, classic accounts
 - Not seen: a real passkey and a phone. The run so far used a simulated passkey, which showed that the request names the right passkey, not how a device words its prompt
+
+### A post-quantum key beside the passkey
+
+The wallet panel has a line **Post-quantum**. It adds a second key of a newer kind, ML-DSA-65, which the network has been able to check since Protocol 30. The browser makes the key and keeps it. The wallet gets one more rule, which needs the passkey and that key together, and payments from this browser are then signed under that rule. The passkey keeps its own rule, so nothing here can lock the wallet.
+
+256. **Tests.** `pnpm install`, then `pnpm test` reports 461 tests and `pnpm typecheck` is clean
+257. **The line and the screen.** Open the panel. The line **Post-quantum** stands under Security, with its own sign. Press it. The screen "Post-quantum key" says what the key is, says that the passkey keeps working by itself, and shows STATUS "Not set up"
+258. **Add.** Press **Add a post-quantum key**. No device prompt opens yet. A review follows. It says that a rule for this passkey and that key together is added, it lists the same ways into the wallet as before, and it carries a note, not a caution, so there is nothing to tick. Press **Confirm with passkey**: the device asks for the passkey once. The next screen says "Changed" and that the wallet's rules are as the review said
+259. **In place.** Press Done. STATUS now names the rule's number. Under it is the choice "Payments from this browser are signed by", with **Both keys** chosen
+260. **A payment with both.** Send 1 XLM to any address. The review has a line SIGNED BY that names the passkey and the post-quantum key. Under Details, SIGNED UNDER names the same rule number. Confirm: the device asks for the passkey once, and for nothing else. The payment is confirmed
+261. **On the explorer.** Open that payment on the explorer. Its approval names that rule and holds two signatures, one of them several thousand bytes long
+262. **Passkey alone.** On the Post-quantum screen choose **Passkey alone**, then send again. The review has no SIGNED BY line and the payment goes through as it always did. Choose **Both keys** again
+263. **Reload.** Reload the page and send again. The review has the SIGNED BY line again: the key was kept by the browser
+264. **A limit comes first.** In Security set a spending limit for XLM, then send XLM. The review has no SIGNED BY line, and SIGNED UNDER names the limit's rule. Remove the limit again
+265. **Security shows it.** Open Security. Under "Ways into this wallet" the passkey has a line "Signs together with a post-quantum key", and there is an entry A POST-QUANTUM KEY that reads "Signs together with a passkey, never by itself"
+266. **Remove.** On the Post-quantum screen press **Remove the post-quantum key**, check the review and confirm. STATUS then says that this browser holds a key which no rule of the wallet names. A payment is signed by the passkey alone again
+267. **Drop.** Press **Drop the key from this browser**. STATUS reads "Not set up"
+268. **A browser without it.** Open the wallet in a browser that cannot make such a key. The Post-quantum screen says so, and everything else works as before
+
+What this is and is not:
+
+- It is post-quantum ready, not quantum-safe. The passkey can still do everything by itself, so someone who could forge the passkey's signature would not need the second key. The step that closes that gap is to remove the passkey's own rule, and this build does not offer it
+- The payments that carry both signatures are checked for both by the wallet's own contract on the network. A payment under that rule with one of the two missing is refused there
+- The key is made by the browser's own cryptography. No library is loaded for it. Its private half cannot be read out, not by the app either, and it never leaves the browser
+- So the key lives in one browser. Clearing the site's data removes it, and it cannot be moved to another device. Each browser, and each passkey in it, gets a key and a rule of its own
+- The transaction itself is still signed with a classic key by whoever pays the fee, and the network's own accounts are classic too. Those parts are the network's to change
+- A token with a spending limit is paid by the passkey alone, under the limit. The rule for both keys covers every call and counts nothing, so a payment under it would pass the limit by
+- Changes to the wallet, pasted transactions and requests from sites are signed by the passkey alone
+- The fee on the review is the network's preview, made before the second signature exists. The real fee is higher, by about 0.002 XLM at usual fees, and the first payment under a new rule costs more. The fee payer pays it either way
+- The contract that checks the signature was published by another wallet project and is on the test network already. It keeps no state and cannot be changed. It is not audited. About lists it
+- Not seen: a real passkey and a phone. The run so far used a simulated passkey and one test browser, on the real test network with the fee sponsor's code
 
 Good to know:
 

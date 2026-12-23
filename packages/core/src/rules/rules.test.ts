@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MAX_LIMIT_ENTRIES, MAX_RULE_NAME_BYTES, NEW_RULE_ID, checkRuleChange, chooseRule, compareRules, describeWaysIn, isWayIn, limitRuleFor, limitStatus,
-  LATER_PASSKEY_RULE_NAME, RECOVERY_CODE_RULE_NAME, keysOf, newLimitRule, newWayInRule, periodWords, rulesOfKey, sameSigner, signerKind, waysIn,
+  LATER_PASSKEY_RULE_NAME, POST_QUANTUM_RULE_NAME, RECOVERY_CODE_RULE_NAME, isPairRule, keysOf, newLimitRule, newPairRule, newWayInRule, pairRulesOf, periodWords,
+  rulesOfKey, sameSigner, signerKind, waysIn,
 } from './index.ts';
 import type { GuardProblem, RuleChange, RuleSigner, WalletRule } from './index.ts';
 import { TESTNET } from '../network/index.ts';
@@ -337,4 +338,108 @@ test('the key in use cannot lose its way in, whatever other keys exist', () => {
   assert.equal(problem(rules, { type: 'remove-rule', id: 6 }, [NEW_PASSKEY]), 'no-way-in-at-hand');
   assert.equal(problem(rules, { type: 'remove-rule', id: 0 }, [NEW_PASSKEY]), 'ok');
   assert.equal(problem(rules, { type: 'remove-rule', id: 5 }, [NEW_PASSKEY]), 'ok');
+});
+
+// --- a passkey and a post-quantum key together ---
+
+const PQ_VERIFIER = (TESTNET.postQuantum as { verifier: string }).verifier;
+const PQ_KINDS = { ...KINDS, postQuantumVerifier: PQ_VERIFIER };
+const pq = (n: number): RuleSigner => ({ type: 'key', verifier: PQ_VERIFIER, keyHex: n.toString(16).padStart(2, '0').repeat(32) });
+const PQ = pq(7);
+const pair = (id: number, first: RuleSigner = PASSKEY, second: RuleSigner = PQ): WalletRule => ({ ...newPairRule(first, second), id });
+
+test('a post-quantum key is told by its verifier, and only when that verifier is named', () => {
+  assert.equal(signerKind(PQ, PQ_KINDS), 'post-quantum');
+  assert.equal(signerKind(PQ, KINDS), 'other');
+  assert.equal(signerKind(PASSKEY, PQ_KINDS), 'passkey');
+});
+
+test('a pair rule is a rule for every call with exactly one passkey and one post-quantum key', () => {
+  assert.equal(POST_QUANTUM_RULE_NAME, 'post-quantum');
+  assert.ok(isPairRule(pair(3), PQ_KINDS));
+  assert.ok(isPairRule({ ...pair(3), signers: [PQ, PASSKEY] }, PQ_KINDS), 'the order of the keys does not matter');
+  assert.ok(!isPairRule(pair(3), KINDS), 'without the verifier named, it is two keys of which one is unknown');
+  assert.ok(!isPairRule({ ...pair(3), signers: [PASSKEY, NEW_PASSKEY] }, PQ_KINDS));
+  assert.ok(!isPairRule({ ...pair(3), signers: [PASSKEY, CODE] }, PQ_KINDS));
+  assert.ok(!isPairRule({ ...pair(3), signers: [PASSKEY, PQ, pq(8)] }, PQ_KINDS));
+  assert.ok(!isPairRule({ ...pair(3), policies: [POLICY] }, PQ_KINDS));
+  assert.ok(!isPairRule({ ...pair(3), validUntil: 2_000_000 }, PQ_KINDS));
+  assert.ok(!isPairRule({ ...pair(3), scope: { type: 'contract', contract: XLM.contract } }, PQ_KINDS));
+  assert.ok(!isPairRule(open(0, PASSKEY), PQ_KINDS));
+  // It is never a way in: neither key can use it alone.
+  assert.ok(!isWayIn(pair(3)));
+});
+
+test('the guard lets a pair rule through only when the caller asks for one', () => {
+  const add: RuleChange = { type: 'add-rule', rule: newPairRule(PASSKEY, PQ) };
+  assert.equal(problem(FRESH, add), 'several-keys-without-policy');
+  const allowed = checkRuleChange(FRESH, add, [PASSKEY], { pairs: PQ_KINDS });
+  assert.ok(allowed.ok);
+  assert.deepEqual(allowed.ok ? allowed.after.map((rule) => [rule.id, rule.signers.length]) : null, [[0, 1], [NEW_RULE_ID, 2]]);
+  // Naming the verifiers opens the door for that one shape and for nothing else.
+  const two: RuleChange = { type: 'add-rule', rule: { ...newPairRule(PASSKEY, PQ), signers: [PASSKEY, NEW_PASSKEY] } };
+  assert.equal(checkRuleChange(FRESH, two, [PASSKEY], { pairs: PQ_KINDS }).ok, false);
+  const three: RuleChange = { type: 'add-rule', rule: { ...newPairRule(PASSKEY, PQ), signers: [PASSKEY, PQ, CODE] } };
+  assert.equal(checkRuleChange(FRESH, three, [PASSKEY], { pairs: PQ_KINDS }).ok, false);
+  assert.equal(checkRuleChange(FRESH, { type: 'add-signer', ruleId: 0, signer: PQ }, [PASSKEY]).ok, false, 'a second key on the way in is still refused');
+});
+
+test('a pair rule never stands in for a way in: the lock-out guard counts as before', () => {
+  const rules = [open(0, PASSKEY, 'multisig'), pair(3)];
+  const gone = checkRuleChange(rules, { type: 'remove-rule', id: 0 }, [PASSKEY], { pairs: PQ_KINDS });
+  assert.equal(gone.ok ? 'ok' : gone.problem, 'last-way-in');
+  assert.equal(problem(rules, { type: 'remove-rule', id: 3 }), 'ok');
+  // With a second way in, the first passkey's way in could go, but not by that passkey itself.
+  const more = [...rules, open(5, CODE, 'recovery code')];
+  assert.equal(problem(more, { type: 'remove-rule', id: 0 }), 'no-way-in-at-hand');
+});
+
+test('with a post-quantum key at hand, a call goes under the rule that needs both keys', () => {
+  const rules = [open(0, PASSKEY, 'multisig'), pair(3)];
+  const both = { ...ask('transfer', XLM.contract), partner: PQ, kinds: PQ_KINDS };
+  assert.deepEqual(chooseRule(rules, both), { rule: rules[1], limited: false, together: true });
+  // Not offered, another key offered, or the verifiers not named: the passkey's own way in, as always.
+  assert.deepEqual(chooseRule(rules, ask('transfer', XLM.contract)), { rule: rules[0], limited: false });
+  assert.deepEqual(chooseRule(rules, { ...both, partner: null }), { rule: rules[0], limited: false });
+  assert.deepEqual(chooseRule(rules, { ...both, partner: pq(8) }), { rule: rules[0], limited: false });
+  assert.deepEqual(chooseRule(rules, { ...ask('transfer', XLM.contract), partner: PQ }), { rule: rules[0], limited: false });
+  // The pair rule of another passkey is not this passkey's.
+  assert.equal(chooseRule([open(0, PASSKEY), open(2, NEW_PASSKEY), pair(3, NEW_PASSKEY)], both)?.rule.id, 0);
+  // Several: the lowest number.
+  assert.equal(chooseRule([open(0, PASSKEY), pair(6), pair(4)], both)?.rule.id, 4);
+});
+
+test('a spending limit comes before the pair rule, so that the limit keeps counting', () => {
+  const rules = [open(0, PASSKEY, 'multisig'), limit(1, XLM.contract), pair(3)];
+  const both = (fn: string, contract: string) => ({ ...ask(fn, contract), partner: PQ, kinds: PQ_KINDS });
+  assert.deepEqual(chooseRule(rules, both('transfer', XLM.contract)), { rule: rules[1], limited: true });
+  assert.equal(chooseRule(rules, both('transfer', JTEST))?.together, true);
+  assert.equal(chooseRule(rules, both('approve', XLM.contract))?.together, true);
+});
+
+test('pair rules are listed with whose passkey and whose post-quantum key they hold', () => {
+  const rules = [open(0, PASSKEY, 'multisig'), open(2, NEW_PASSKEY), pair(5, NEW_PASSKEY, pq(8)), pair(3)];
+  const found = pairRulesOf(rules, PASSKEY, PQ, PQ_KINDS);
+  assert.deepEqual(found.map((item) => [item.rule.id, item.mine, item.here]), [[3, true, true], [5, false, false]]);
+  assert.ok(sameSigner(found[0]?.postQuantum as RuleSigner, PQ));
+  assert.ok(sameSigner(found[1]?.passkey as RuleSigner, NEW_PASSKEY));
+  assert.deepEqual(pairRulesOf(rules, PASSKEY, null, PQ_KINDS).map((item) => item.here), [false, false]);
+  assert.deepEqual(pairRulesOf(rules, null, null, PQ_KINDS).map((item) => item.mine), [false, false]);
+  assert.deepEqual(pairRulesOf(rules, PASSKEY, PQ, KINDS), []);
+});
+
+test('keys: a post-quantum key is named, said to sign only together, and goes with its rule', () => {
+  const rules = [open(0, PASSKEY, 'multisig'), limit(1, XLM.contract), pair(3), open(6, NEW_PASSKEY), pair(7, NEW_PASSKEY, pq(8))];
+  const keys = keysOf(rules, [PASSKEY], PQ_KINDS, CONTEXT);
+  assert.deepEqual(keys.map((key) => [key.label, key.kind, key.opens, key.removal]), [
+    ['This passkey', 'passkey', true, [3, 1, 0]],
+    ['A post-quantum key', 'post-quantum', false, [3]],
+    ['Another passkey', 'passkey', true, [7, 6]],
+    ['A post-quantum key', 'post-quantum', false, [7]],
+  ]);
+  assert.deepEqual(keys[0]?.can, ['can open the wallet (rule 0)', 'spending limit on XLM (rule 1)', 'signs together with a post-quantum key (rule 3)']);
+  assert.deepEqual(keys[1]?.can, ['signs together with a passkey, never by itself (rule 3)']);
+  // A rule shared in any other way is still not taken apart.
+  const odd = keysOf([open(0, PASSKEY), { ...pair(3), signers: [PASSKEY, NEW_PASSKEY] }], [PASSKEY], PQ_KINDS, CONTEXT);
+  assert.equal(odd[0]?.removal, null);
 });

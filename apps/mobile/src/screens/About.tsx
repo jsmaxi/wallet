@@ -23,6 +23,11 @@ const RELIED_ON: Relied[] = [
   { name: 'Passkey check', does: 'Checks a passkey\'s signature on the network.', id: TESTNET.webauthnVerifier, contract: true },
   { name: 'Recovery code check', does: 'Checks the signature of a recovery code.', id: TESTNET.ed25519Verifier, contract: true },
   { name: 'Spending limit', does: 'Holds and enforces the spending limits of wallet rules.', id: TESTNET.spendingLimitPolicy, contract: true },
+  ...(TESTNET.postQuantum ? [{
+    name: 'Post-quantum check',
+    does: `Checks the signature of a post-quantum key (${TESTNET.postQuantum.algorithm}). Published by ${TESTNET.postQuantum.source}. Not audited.`,
+    id: TESTNET.postQuantum.verifier, contract: true,
+  }] : []),
   ...TESTNET.tokens.map((token) => ({
     name: `${token.symbol} token`,
     does: token.native

@@ -5,7 +5,7 @@ import type { RuleChangePort, RuleRequest } from './index.ts';
 import type { Invocation, SimulationRecord } from '../decode/index.ts';
 import type { FeePayer } from '../fees/index.ts';
 import { LEDGERS_PER_DAY, TESTNET } from '../network/index.ts';
-import type { RuleChange, RuleSigner, RulesPort, WalletRule } from '../rules/index.ts';
+import type { KeyKinds, RuleChange, RuleSigner, RulesPort, WalletRule } from '../rules/index.ts';
 import { ACCOUNT, WALLET, XLM, transferCall } from '../testing/fixtures.ts';
 
 const POLICY = TESTNET.spendingLimitPolicy;
@@ -30,7 +30,7 @@ function preview(call: Invocation, change: Partial<SimulationRecord> = {}): Simu
 const addCall = (): Invocation => ({ contract: WALLET, fn: 'add_context_rule', args: [{ type: 'other', label: 'vec' }, { type: 'text', value: 'limit XLM' }, { type: 'other', label: 'void' }, { type: 'other', label: 'vec' }, { type: 'other', label: 'map' }], sub: [] });
 const removeCall = (id: number): Invocation => ({ contract: WALLET, fn: 'remove_context_rule', args: [{ type: 'int', value: BigInt(id) }], sub: [] });
 
-function setup(options: { rules?: WalletRule[][]; simulation?: (change: RuleChange) => SimulationRecord; signer?: RuleSigner | null } = {}) {
+function setup(options: { rules?: WalletRule[][]; simulation?: (change: RuleChange) => SimulationRecord; signer?: RuleSigner | null; kinds?: KeyKinds } = {}) {
   const log: string[] = [];
   // Each read of the rules takes the next list. The last one is repeated.
   const reads = options.rules ?? [[WAY_IN]];
@@ -54,7 +54,7 @@ function setup(options: { rules?: WalletRule[][]; simulation?: (change: RuleChan
   const fees: FeePayer = { kind: 'sponsor', prepare: async () => {}, submit: async () => { log.push('submit'); return { hash: 'HASH', ledger: 1_000_002 }; } };
   let changed = 0;
   const flow = createRuleChanges({
-    wallet: WALLET, rules, changes, fees, limitPolicy: POLICY, kinds: KINDS, tokens: TESTNET.tokens,
+    wallet: WALLET, rules, changes, fees, limitPolicy: POLICY, kinds: options.kinds ?? KINDS, tokens: TESTNET.tokens,
     signer: () => (options.signer === undefined ? PASSKEY : options.signer),
     onChanged: () => { changed++; },
     now: () => 5000, staleAfterMs: 60_000, sleep: async () => { log.push('wait'); }, verifyAttempts: 3,
@@ -366,4 +366,71 @@ test('a passkey can be added however many keys the wallet has', async () => {
   await flow.prepare({ type: 'add-passkey', key: third });
   assert.equal(flow.getState().phase, 'ready');
   assert.deepEqual(flow.getState().prepared?.waysIn, ['The passkey you are using now', 'A recovery code', 'Another passkey', 'Another passkey']);
+});
+
+// --- a post-quantum key beside the passkey ---
+
+const PQ_VERIFIER = (TESTNET.postQuantum as { verifier: string }).verifier;
+const PQ_KINDS: KeyKinds = { ...KINDS, postQuantumVerifier: PQ_VERIFIER };
+const PQ_KEY: RuleSigner = { type: 'key', verifier: PQ_VERIFIER, keyHex: '07'.repeat(32) };
+const PAIR: WalletRule = { id: 8, scope: { type: 'any' }, name: 'post-quantum', signers: [PASSKEY, PQ_KEY], policies: [], validUntil: null };
+
+test('adding a post-quantum key: a rule for both keys beside the passkey\'s own, with a note and nothing to tick', async () => {
+  const { flow, log } = setup({ kinds: PQ_KINDS, rules: [[WAY_IN, CODE_RULE], [WAY_IN, CODE_RULE, PAIR]] });
+  await flow.prepare({ type: 'add-post-quantum', key: PQ_KEY });
+  const review = flow.getState().prepared;
+  assert.equal(flow.getState().phase, 'ready');
+  assert.equal(review?.blocked, false);
+  assert.deepEqual(review?.change, { type: 'add-rule', rule: { scope: { type: 'any' }, name: 'post-quantum', signers: [PASSKEY, PQ_KEY], policies: [], validUntil: null } });
+  // Who can open the wallet does not change: the new rule is no way in.
+  assert.deepEqual(review?.waysIn, ['The passkey you are using now', 'A recovery code']);
+  assert.deepEqual(review?.risks.map((risk) => [risk.code, risk.level]), [['adds-pair-rule', 'info']]);
+  assert.match(review?.risks[0]?.detail ?? '', /does not yet protect/);
+  assert.match(review?.effect ?? '', /^Adds a post-quantum key/);
+  // Signed by the passkey alone, under its own way in.
+  assert.deepEqual(log, ['read rules', 'build add-rule under rule 0']);
+  await flow.confirm();
+  for (let i = 0; i < 20 && flow.getState().verifying; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(flow.getState().phase, 'done');
+  assert.equal(flow.getState().finding?.ok, true);
+  assert.equal(flow.getState().finding?.newRuleId, 8);
+});
+
+test('a post-quantum key is added only once, only as such a key, and only beside a passkey that opens the wallet', async () => {
+  const cases: [WalletRule[], RuleSigner, RuleSigner | undefined, RegExp][] = [
+    [[WAY_IN, PAIR], PQ_KEY, undefined, /already a key of this wallet/],
+    [[WAY_IN], OTHER_KEY, undefined, /not a post-quantum key/],
+    [[WAY_IN], CODE_KEY, undefined, /not a post-quantum key/],
+    [[WAY_IN, CODE_RULE], PQ_KEY, CODE_KEY, /beside a passkey/],
+    [[WAY_IN, OTHER_LIMIT], PQ_KEY, OTHER_KEY, /cannot open this wallet by itself/],
+  ];
+  for (const [rules, key, signer, words] of cases) {
+    const made = setup({ kinds: PQ_KINDS, rules: [rules], signer });
+    await made.flow.prepare({ type: 'add-post-quantum', key });
+    assert.equal(made.flow.getState().error?.kind, 'change-not-possible');
+    assert.match(made.flow.getState().error?.detail ?? '', words);
+    assert.ok(!made.log.some((line) => line.startsWith('build')));
+  }
+  // Where the build does not name the verifier, such a key is of an unknown kind and nothing is built.
+  const plain = setup({ rules: [[WAY_IN]] });
+  await plain.flow.prepare({ type: 'add-post-quantum', key: PQ_KEY });
+  assert.equal(plain.flow.getState().error?.kind, 'change-not-possible');
+});
+
+test('removing the rule for both keys is said plainly and needs no tick', async () => {
+  const { flow } = setup({ kinds: PQ_KINDS, rules: [[WAY_IN, PAIR], [WAY_IN]], simulation: () => preview(removeCall(8)) });
+  await flow.prepare({ type: 'remove-rule', ruleId: 8 });
+  const review = flow.getState().prepared;
+  assert.equal(flow.getState().phase, 'ready');
+  assert.match(review?.effect ?? '', /this passkey and a post-quantum key sign together \(rule 8\)/);
+  assert.match(review?.effect ?? '', /The passkey stays as it is/);
+  assert.deepEqual(review?.risks, []);
+  assert.deepEqual(review?.waysIn, ['The passkey you are using now']);
+});
+
+test('with a rule for both keys on the wallet, the passkey\'s own way in still cannot be removed by it', async () => {
+  const { flow, log } = setup({ kinds: PQ_KINDS, rules: [[WAY_IN, PAIR]] });
+  await flow.prepare({ type: 'remove-rule', ruleId: 0 });
+  assert.equal(flow.getState().error?.kind, 'would-lock-wallet');
+  assert.ok(!log.some((line) => line.startsWith('build')));
 });

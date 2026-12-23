@@ -9,7 +9,7 @@ import type { TokenInfo } from '../network/index.ts';
 import { assessTransfer } from '../risk/index.ts';
 import type { Risk } from '../risk/index.ts';
 import { chooseRule, limitStatus } from '../rules/index.ts';
-import type { LimitStatus, RuleSigner, RulesPort } from '../rules/index.ts';
+import type { KeyKinds, LimitStatus, RuleSigner, RulesPort } from '../rules/index.ts';
 import { createFlow } from './flow.ts';
 import type { Flow, FlowPhase, FlowState, Stamp } from './flow.ts';
 
@@ -47,8 +47,10 @@ export interface TransferPort {
   /**
    * All network work for a payment. Opens no device prompt.
    * `ruleId` is the wallet rule the signature must name. Null: the signing library chooses.
+   * `together` is set when that rule also needs this browser's post-quantum key, whose signature
+   * is then added right after the passkey's.
    */
-  prepare(from: string, intent: TransferIntent, options?: { ruleId: number | null }): Promise<PreparedTransfer>;
+  prepare(from: string, intent: TransferIntent, options?: { ruleId: number | null; together?: boolean }): Promise<PreparedTransfer>;
   /** Opens the device prompt before doing anything else. A handle can be signed once. */
   sign(handle: string): Promise<HostCall>;
   /** Drops a prepared payment that will not be signed. */
@@ -60,6 +62,8 @@ export type PreparedRule = {
   id: number;
   /** What is left of the rule's spending limit. Null: the rule has no limit. */
   limit: LimitStatus | null;
+  /** True when the rule needs the passkey and this browser's post-quantum key together. */
+  together?: boolean;
 };
 
 /** A payment that is ready for review. Screens show this and nothing else. */
@@ -103,6 +107,13 @@ export type PipelineOptions = {
     signer: () => RuleSigner | null;
     /** The spending-limit policy contract. */
     limitPolicy: string;
+    /**
+     * The post-quantum key this browser can sign with beside the passkey, right now. Null: none,
+     * or the person chose not to use it. With `kinds`, a payment that no limit covers is then
+     * signed under the rule that needs both keys.
+     */
+    partner?: () => RuleSigner | null | Promise<RuleSigner | null>;
+    kinds?: KeyKinds;
   };
   /**
    * Does whoever pays the network fee pay to send this token? Knowing it here stops a payment the
@@ -128,10 +139,18 @@ export function createPipeline(options: PipelineOptions): Pipeline {
     const source = options.rules;
     const signer = source ? source.signer() : null;
     if (!source || !signer) return null;
+    // A second key that cannot be read is a second key that is not there: the passkey then signs alone, as it always could.
+    let partner: RuleSigner | null = null;
+    if (source.partner && source.kinds) {
+      try { partner = await source.partner(); } catch { partner = null; }
+    }
     const { rules, latestLedger } = await source.port.list(wallet);
-    const choice = chooseRule(rules, { signer, contract: intent.token.contract, fn: 'transfer', limitPolicy: source.limitPolicy, latestLedger });
+    const choice = chooseRule(rules, {
+      signer, contract: intent.token.contract, fn: 'transfer', limitPolicy: source.limitPolicy, latestLedger, partner, kinds: source.kinds,
+    });
     // No rule this key can use by itself: nothing to name. The signing step will say what is wrong.
     if (!choice) return null;
+    if (choice.together) return { id: choice.rule.id, limit: null, together: true };
     if (!choice.limited) return { id: choice.rule.id, limit: null };
     const read = await source.port.limit(wallet, choice.rule.id);
     return { id: choice.rule.id, limit: limitStatus(read.data, read.latestLedger) };
@@ -148,7 +167,7 @@ export function createPipeline(options: PipelineOptions): Pipeline {
       if (intent.units > balance) throw named('NotEnoughFunds', `The payment needs ${intent.units} units and the wallet holds ${balance}.`);
 
       const checked: TransferIntent = { ...intent, to: to.text };
-      const prepared = await transfers.prepare(wallet, checked, { ruleId: rule ? rule.id : null });
+      const prepared = await transfers.prepare(wallet, checked, rule && rule.together ? { ruleId: rule.id, together: true } : { ruleId: rule ? rule.id : null });
       try {
         const summary = decodeSimulation(prepared.simulation, { wallet, tokens: [intent.token] });
         const risks = assessTransfer({

@@ -62,6 +62,24 @@ export const ACCOUNT_OPENING_UNITS = 10_000_000n;
 /** Ledgers in one day, at about five seconds each. Limits and end dates on the network are counted in ledgers. */
 export const LEDGERS_PER_DAY = 17_280;
 
+/**
+ * The post-quantum signature a wallet can ask for beside its passkey: ML-DSA (FIPS 204), which the
+ * network checks itself since Protocol 30 (CAP-0087). A verifier contract hands the check to the network.
+ */
+export type PostQuantumConfig = {
+  /** Contract that checks ML-DSA signatures for the wallet's rules. */
+  verifier: string;
+  /** The parameter set this wallet makes keys for. */
+  algorithm: 'ML-DSA-65';
+  /** Sizes of that parameter set, in bytes. */
+  publicKeyBytes: number;
+  signatureBytes: number;
+  /** The text the verifier binds every signature to. A signature made for anything else is refused. */
+  context: string;
+  /** Whose verifier this is, for the About screen. */
+  source: string;
+};
+
 export type NetworkConfig = {
   id: 'testnet';
   label: string;
@@ -76,6 +94,8 @@ export type NetworkConfig = {
   webauthnVerifier: string;
   /** Contract that checks the signatures of a plain key, as used for a recovery code. */
   ed25519Verifier: string;
+  /** Where post-quantum signatures are checked. Null: the wallet offers no post-quantum key. */
+  postQuantum: PostQuantumConfig | null;
   /** Contract that holds and enforces spending limits for wallet rules. */
   spendingLimitPolicy: string;
   /** Public lookup service that maps a passkey to wallets. Its answers are hints and are always checked against the network. */
@@ -99,6 +119,16 @@ export const TESTNET: NetworkConfig = {
   accountWasmHash: 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1',
   webauthnVerifier: 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
   ed25519Verifier: 'CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4',
+  // An ML-DSA verifier that is already on the test network: stateless, cannot be upgraded, not audited.
+  // A signer's key is the hash of the public key. The public key itself travels with each signature.
+  postQuantum: {
+    verifier: 'CANJ3PIMAOBUEIJRQN7FZ2MHUISKQH7PDXHU4L5HLRMK6HSUSFTB6J43',
+    algorithm: 'ML-DSA-65',
+    publicKeyBytes: 1952,
+    signatureBytes: 3309,
+    context: 'manatee-wallet/v1',
+    source: 'Manatee Wallet',
+  },
   spendingLimitPolicy: 'CC3CEYQAP6NPNFIYSWL5MVZRCPJZGWX4XO7WDEJOUVGO2FZX5OONYPA5',
   walletIndexUrl: 'https://testnet.mercurydata.app/rest/smart-account-indexer',
   // Reflector's free feed of exchange prices on the test network, as listed in Reflector's own public

@@ -1,14 +1,15 @@
 // Wires the engine to the outside world. Screens import from here.
 import {
   TESTNET, createActivity, createBalances, createKeys, createLimits, createOutsideCalls, createPipeline, createPrices, createRecovery, createRuleChanges, createSession,
-  sponsorPaysFor, sponsorPaysToken,
+  pairRulesOf, sponsorPaysFor, sponsorPaysToken,
 } from '@jayx/core';
 import type {
-  Activity, Balances, FaucetPort, Keys, LedgerPort, Limits, OutsideCalls, Pipeline, Prices, Recovery, RuleChanges, RulesPort, Wallet,
+  Activity, Balances, FaucetPort, KeyKinds, Keys, LedgerPort, Limits, OutsideCalls, PairRule, Pipeline, Prices, Recovery, RuleChanges, RuleSigner, RulesPort, Wallet,
 } from '@jayx/core';
 import { createDevFeePayer } from './adapters/devFeePayer';
 import { createSponsorFeePayer } from './adapters/sponsorFeePayer';
 import { createKitWallet } from './adapters/kitAccount';
+import { forgetKey, heldKey, makeKey, postQuantumProblem, signWithKey, usesPostQuantum } from './adapters/postQuantum';
 import { EVENT_SPAN, claimCall, lastPrice, readEventRange, readLimit, readRules, readTokenEvents, sendTestFunds, tokenBalance } from './adapters/stellar';
 import { createOutsideCallPort } from './adapters/outsideCalls';
 import { createRecoveryPort } from './adapters/recovery';
@@ -27,11 +28,24 @@ export const feePayer = SPONSOR_URL ? createSponsorFeePayer(SPONSOR_URL) : creat
 export const feesPaidBy: 'sponsor' | 'test-account' = SPONSOR_URL ? 'sponsor' : 'test-account';
 const kitWallet = createKitWallet(feePayer);
 export const session = createSession(kitWallet.account);
-const transfers = createTransfers(kitWallet.signer);
+// This browser's post-quantum key for the passkey that is signed in, as a rule of the wallet lists it.
+async function postQuantumKeyOf(wallet: string): Promise<RuleSigner | null> {
+  const passkey = kitWallet.signer.identity();
+  if (!passkey || !TESTNET.postQuantum) return null;
+  const held = await heldKey(wallet, passkey);
+  return held ? held.signer : null;
+}
+const transfers = createTransfers(kitWallet.signer, {
+  forWallet: async (wallet) => {
+    const passkey = kitWallet.signer.identity();
+    const signer = await postQuantumKeyOf(wallet);
+    return passkey && signer ? { signer, sign: (digest) => signWithKey(wallet, passkey, signer, digest) } : null;
+  },
+});
 const ruleChanges = createRuleChangePort(kitWallet.signer, kitWallet.rules);
 const outsideCalls = createOutsideCallPort(kitWallet.signer);
 const recoveryPort = createRecoveryPort(kitWallet.laterPasskeys);
-const KINDS = { webauthnVerifier: TESTNET.webauthnVerifier, ed25519Verifier: TESTNET.ed25519Verifier };
+const KINDS: KeyKinds = { webauthnVerifier: TESTNET.webauthnVerifier, ed25519Verifier: TESTNET.ed25519Verifier, postQuantumVerifier: TESTNET.postQuantum?.verifier };
 
 const ledger: LedgerPort = { balance: (token, owner) => tokenBalance(token.contract, owner) };
 // The wallet's rules are read from the network for every payment, so that the wallet names the
@@ -112,7 +126,13 @@ export function pipelineOf(address: string): Pipeline {
     transfers,
     fees: feePayer,
     ledger,
-    rules: { port: rules, signer: () => kitWallet.signer.identity(), limitPolicy: TESTNET.spendingLimitPolicy },
+    rules: {
+      port: rules, signer: () => kitWallet.signer.identity(), limitPolicy: TESTNET.spendingLimitPolicy,
+      // A payment that no spending limit covers carries a second signature when this browser holds
+      // a post-quantum key for the passkey and the person has not switched it off.
+      partner: () => (usesPostQuantum(address) ? postQuantumKeyOf(address) : null),
+      kinds: KINDS,
+    },
     // The sponsor pays for a short list of tokens. Knowing that here saves a device prompt for a payment it would refuse.
     paysFor: feePayer.kind === 'sponsor' ? (token) => sponsorPaysToken(token, 'transfer') : undefined,
     paidBefore: (to) => paidList(address).includes(to),
@@ -153,6 +173,53 @@ export function keysOf(address: string): Keys {
     rules, wallet: address, tokens: listedTokens(address),
     signer: () => kitWallet.signer.identity(), limitPolicy: TESTNET.spendingLimitPolicy, kinds: KINDS,
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// The post-quantum key: an ML-DSA key of this browser that signs beside the passkey.
+// ---------------------------------------------------------------------------------------------
+
+export { setUsesPostQuantum, usesPostQuantum } from './adapters/postQuantum';
+export type { PostQuantumProblem } from './adapters/postQuantum';
+
+/** How things stand between this browser, the passkey that is signed in and the wallet's rules. */
+export type PostQuantumState = {
+  /** Why this browser cannot make or use such a key. Null: it can. */
+  problem: PostQuantumProblem | 'no-passkey' | null;
+  /** The key this browser holds for the passkey, as a rule would list it. Null: none. */
+  held: RuleSigner | null;
+  /** Every rule of the wallet that needs a passkey and a post-quantum key together. */
+  rules: PairRule[];
+  /** The rule that this passkey and this browser's key can sign under. Null: none. */
+  ready: PairRule | null;
+};
+
+/** Reads it all afresh: the browser's key from its database, the rules from the network. */
+export async function postQuantumOf(address: string): Promise<PostQuantumState> {
+  const problem = await postQuantumProblem();
+  const passkey = kitWallet.signer.identity();
+  const listed = await rules.list(address);
+  const held = passkey && !problem ? await postQuantumKeyOf(address) : null;
+  const found = pairRulesOf(listed.rules, passkey, held, KINDS);
+  return {
+    problem: problem ?? (passkey ? null : 'no-passkey'),
+    held,
+    rules: found,
+    ready: found.find((item) => item.mine && item.here) ?? null,
+  };
+}
+
+/** The key for the passkey that is signed in: the one this browser holds, or a new one. Kept before it is handed back. */
+export async function makePostQuantumKey(address: string): Promise<RuleSigner> {
+  const passkey = kitWallet.signer.identity();
+  if (!passkey) throw new Error('The passkey that is signed in could not be told. Sign out and in again.');
+  return (await makeKey(address, passkey)).signer;
+}
+
+/** Drops this browser's key for the passkey that is signed in. For a key no rule of the wallet names. */
+export async function forgetPostQuantumKey(address: string): Promise<void> {
+  const passkey = kitWallet.signer.identity();
+  if (passkey) await forgetKey(address, passkey);
 }
 
 /**

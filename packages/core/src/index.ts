@@ -23,7 +23,7 @@ export { parseAmount, formatUnits, maxSendable, shareBps, pressAmountKey, MAX_UN
 export type { AmountProblem, ParsedAmount, FormatOptions, AmountKey } from './amount/index.ts';
 
 export { TESTNET, ACCOUNT_OPENING_UNITS, LEDGERS_PER_DAY, explorerLink, nativeToken } from './network/index.ts';
-export type { NetworkConfig, TokenInfo, TokenListSource, PriceFeed, ExplorerTarget } from './network/index.ts';
+export type { NetworkConfig, TokenInfo, TokenListSource, PriceFeed, PostQuantumConfig, ExplorerTarget } from './network/index.ts';
 
 export { KNOWN_WALLETS_MAX, readKnownWallets, createKnownWallets } from './wallets/index.ts';
 export type { KnownWallet, KnownWallets, KnownWalletsOptions } from './wallets/index.ts';
@@ -51,12 +51,12 @@ export type { Risk, RiskLevel, RiskInput, CallRiskInput } from './risk/index.ts'
 
 export {
   chooseRule, limitStatus, limitRuleFor, newLimitRule, periodWords, checkRuleChange, compareRules, describeWaysIn, isWayIn, waysIn, holds,
-  sameSigner, signerKey, signerKind, keysOf, rulesOfKey, newWayInRule,
-  NEW_RULE_ID, RECOVERY_CODE_RULE_NAME, LATER_PASSKEY_RULE_NAME, MAX_RULE_SIGNERS, MAX_RULE_POLICIES, MAX_RULE_NAME_BYTES, MAX_LIMIT_ENTRIES,
+  sameSigner, signerKey, signerKind, keysOf, rulesOfKey, newWayInRule, isPairRule, newPairRule, pairRulesOf,
+  NEW_RULE_ID, RECOVERY_CODE_RULE_NAME, LATER_PASSKEY_RULE_NAME, POST_QUANTUM_RULE_NAME, MAX_RULE_SIGNERS, MAX_RULE_POLICIES, MAX_RULE_NAME_BYTES, MAX_LIMIT_ENTRIES,
 } from './rules/index.ts';
 export type {
   RuleScope, RuleSigner, WalletRule, LimitData, LimitStatus, RulesPort, RuleChoice, RuleQuestion, RuleChange, GuardProblem, GuardResult,
-  ChangeOutcome, KeyKinds, LimitSetting, WalletKey,
+  ChangeOutcome, KeyKinds, KeyKind, PairRule, LimitSetting, WalletKey,
 } from './rules/index.ts';
 
 export { createRuleChanges, describeRequest } from './changes/index.ts';
