@@ -12,6 +12,8 @@ import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../walle
 import { useBackCloses } from '../back';
 import { CoinIcon, Icon, IconButton, useTurn } from '../icons';
 import type { IconName } from '../icons';
+import { HUB_GROUPS } from '../hubList';
+import type { HubGroup, HubGroupId } from '../hubList';
 import { ALWAYS_SCROLLBAR } from '../pageHead';
 import { dockFor, prefs, usePrefs } from '../prefs';
 import { LIFT, colors, figures, fonts, radius, raised, sizes, space, weights } from '../theme';
@@ -38,20 +40,9 @@ const QUOTE = TESTNET.priceFeed;
 // What a token is on the network, in one word under its code, and in full for a screen reader.
 const KIND_WORDS = { native: 'Native', asset: 'Classic', contract: 'Contract' } as const;
 const KIND_SPOKEN = { native: 'the network\'s own token', asset: 'a classic asset', contract: 'a token that is its own contract' } as const;
-// What a wallet like this is expected to do one day. None of it is built: each needs a protocol on the test network first.
-// Two rows of five. `many` is for the sentence a tile says when pressed. The last place of the second
-// row is an empty slot: a place kept for one more, with a faint hourglass in it and nothing to press.
-type LaterTile = { icon: IconName; label: string; many?: boolean };
-const LATER: (LaterTile | null)[][] = [
-  [
-    { icon: 'swap', label: 'Swap' }, { icon: 'bridge', label: 'Bridge' }, { icon: 'chart', label: 'Perps', many: true },
-    { icon: 'bars', label: 'Stocks', many: true }, { icon: 'image', label: 'NFTs', many: true },
-  ],
-  [
-    { icon: 'building', label: 'RWAs', many: true }, { icon: 'percent', label: 'Loans', many: true }, { icon: 'vault', label: 'Vaults', many: true },
-    { icon: 'gamepad', label: 'Games', many: true }, null,
-  ],
-];
+// The DeFi Hub's tiles: two rows of five places. The last place of the second row is an empty slot,
+// kept for one more, with a faint hourglass in it and nothing to press.
+const HUB_ROWS: (HubGroup | null)[][] = [HUB_GROUPS.slice(0, 5), [...HUB_GROUPS.slice(5), null]];
 // The balance list: every line is this high, this many lines are in view, and this many are put on the
 // page at a time. More tokens than fit are reached by scrolling inside the list, which keeps its height.
 const BALANCE_LINE = 64;
@@ -73,9 +64,9 @@ const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFra
 // The large figure is set smaller the longer it is, so that it stays on one line on a narrow phone.
 const heroSize = (text: string): number => (text.length <= 8 ? sizes.hero : text.length <= 11 ? sizes.heroLong : sizes.heroLonger);
 
-export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onFunds, onContacts, onTokens, onSettings, onPostQuantum, onAbout, onTerms, onPrivacy }: {
+export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onFunds, onContacts, onTokens, onHub, onSettings, onPostQuantum, onAbout, onTerms, onPrivacy }: {
   state: SessionState; wallet: Wallet;
-  onWallets: () => void; onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onTokens: () => void; onSettings: () => void; onPostQuantum: () => void; onAbout: () => void; onTerms: () => void; onPrivacy: () => void;
+  onWallets: () => void; onSend: () => void; onReceive: () => void; onPaste: () => void; onFunds: () => void; onContacts: () => void; onTokens: () => void; onHub: (group: HubGroupId) => void; onSettings: () => void; onPostQuantum: () => void; onAbout: () => void; onTerms: () => void; onPrivacy: () => void;
 }) {
   // The wallet's own token list. Hidden tokens are read like the others and left off this screen.
   const tokenList = useTokens(wallet.address);
@@ -98,7 +89,6 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
   // A panel that stands beside the page is kept with the other preferences instead, so it comes back as it was left.
   const [over, setOver] = useState(false);
   // Which of the things that are not built yet was pressed last, to say so right under it.
-  const [later, setLater] = useState<LaterTile | null>(null);
   // How many balance lines are on the page. More are added at the end of the list, on request.
   const [lines, setLines] = useState(LINES_AT_A_TIME);
   // What the last press on the copy button came to. It goes back to 'no' by itself.
@@ -312,13 +302,12 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
             </ScrollView>
           );
         })()}
-        {/* The place for what other protocols will offer. Nothing in it is built yet: the mark beside the
-            title says so, and each tile says so when pressed and does nothing else. */}
+        {/* The way to other projects on Stellar, by kind. A tile opens that kind's list inside the wallet.
+            The sites themselves open from there, in a new tab. */}
         <View style={styles.laterHead}>
           <Text style={styles.laterTitle}>DEFI HUB</Text>
-          <Text style={styles.laterMark}>COMING LATER</Text>
         </View>
-        {LATER.map((row, at) => (
+        {HUB_ROWS.map((row, at) => (
           <View key={at} style={styles.laterRow}>
             {row.map((item) => (item === null ? (
               // The empty slot. A faint hourglass says that more is to come. It takes no press.
@@ -327,9 +316,9 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
               </View>
             ) : (
               <Pressable
-                key={item.label} accessibilityRole="button" accessibilityLabel={`${item.label}, coming later`} aria-expanded={later === item}
-                onPress={() => setLater(later === item ? null : item)}
-                style={({ pressed: down }) => [styles.later, (down || later === item) && styles.laterOn]}
+                key={item.id} accessibilityRole="button" accessibilityLabel={`${item.label}. Opens a list of projects`}
+                onPress={() => onHub(item.id)}
+                style={({ pressed: down }) => [styles.later, down && styles.laterOn]}
               >
                 <Icon name={item.icon} size={20} tone="soft" />
                 <Text style={styles.laterText} numberOfLines={1}>{item.label}</Text>
@@ -337,9 +326,6 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
             )))}
           </View>
         ))}
-        {later !== null ? (
-          <Hint>{later.label} {later.many ? 'are' : 'is'} not built yet. {later.many ? 'They need' : 'It needs'} a protocol on the test network first.</Hint>
-        ) : null}
 
         {state.error ? <ErrorNotice error={state.error} onDismiss={() => session.clearError()} /> : null}
         {recovered ? (
@@ -529,18 +515,17 @@ const styles = StyleSheet.create({
   balanceSide: { flex: 1, alignItems: 'flex-end', marginLeft: space.m },
   balanceValue: { fontFamily: fonts.display, color: colors.text, fontSize: sizes.unit, lineHeight: 26, fontWeight: weights.strong, ...figures },
   worth: { fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, lineHeight: 18, ...figures, textAlign: 'right' },
-  // What is not built yet: two rows of small tiles with a broken outline, so that they do not read as buttons that do something.
+  // The DeFi Hub's tiles: two rows of small tiles. The empty slot has a broken outline, the others a whole one.
   laterHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.l },
   laterTitle: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8 },
-  laterMark: { fontFamily: fonts.text, color: colors.faint, fontSize: 11, fontWeight: weights.strong, letterSpacing: 0.8 },
   laterRow: { flexDirection: 'row', marginTop: space.s, marginRight: -space.s },
   later: {
     flexGrow: 1, flexBasis: 0, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingVertical: space.s, marginRight: space.s,
-    borderRadius: radius.l, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.edge,
+    borderRadius: radius.l, borderWidth: 1, borderColor: colors.line,
   },
   laterOn: { backgroundColor: colors.raised },
   // The empty slot: the same outline, fainter.
-  laterEmpty: { borderColor: colors.line },
+  laterEmpty: { borderStyle: 'dashed' },
   laterWait: { opacity: 0.4 },
   laterText: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, fontWeight: weights.strong, marginTop: 2 },
 

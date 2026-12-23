@@ -28,6 +28,9 @@ const SHAPES = {
   device: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 9v6M9 12h6"/>',
   shield: '<path d="M12 3l7 3v5.5c0 4.4-2.9 7.9-7 9.5-4.1-1.6-7-5.1-7-9.5V6l7-3z"/><path d="M9 12l2.2 2.2L15 10.5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+  warning: '<path d="M12 4.5l8.7 15H3.3z"/><path d="M12 10.5v4M12 17v.01"/>',
+  // Six arms that stop short of the middle.
+  asterisk: '<path d="M12 3.5v5.3M12 15.2v5.3M14.77 10.4l4.59-2.65M14.77 13.6l4.59 2.65M9.23 10.4L4.64 7.75M9.23 13.6l-4.59 2.65"/>',
   'sign-out': '<path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M15 8l4 4-4 4M19 12H9"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   send: '<path d="M7 17L17 7M9 7h8v8"/>',

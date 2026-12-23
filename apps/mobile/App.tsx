@@ -15,6 +15,8 @@ import { Privacy, Terms } from './src/screens/Legal';
 import { Paste } from './src/screens/Paste';
 import { Receive } from './src/screens/Receive';
 import { Contacts } from './src/screens/Contacts';
+import { Hub } from './src/screens/Hub';
+import type { HubGroupId } from './src/hubList';
 import { Recover } from './src/screens/Recover';
 import { Send } from './src/screens/Send';
 import { Settings } from './src/screens/Settings';
@@ -42,6 +44,8 @@ export default function App() {
   const [showPostQuantum, setShowPostQuantum] = useState(false);
   const [showFunds, setShowFunds] = useState(false);
   const [showContacts, setShowContacts] = useState(false);
+  // The DeFi Hub, open at one kind of project. Null: closed.
+  const [hubGroup, setHubGroup] = useState<HubGroupId | null>(null);
   const [showTokens, setShowTokens] = useState(false);
   const [showPaste, setShowPaste] = useState(false);
   const [showRecover, setShowRecover] = useState(false);
@@ -55,7 +59,7 @@ export default function App() {
   const openWallet = state.status === 'signed-in' && state.wallet ? state.wallet.address : null;
   useEffect(() => {
     setShowWallets(false);
-    setShowSend(false); setShowReceive(false); setShowSettings(false); setShowPostQuantum(false); setShowFunds(false); setShowContacts(false); setShowTokens(false); setShowPaste(false); setPastedPayment(null);
+    setShowSend(false); setShowReceive(false); setShowSettings(false); setShowPostQuantum(false); setShowFunds(false); setShowContacts(false); setHubGroup(null); setShowTokens(false); setShowPaste(false); setPastedPayment(null);
   }, [openWallet]);
 
   // Each full screen is one step for the browser's Back button, which closes the top one.
@@ -70,6 +74,7 @@ export default function App() {
   useBackCloses(showPostQuantum, () => setShowPostQuantum(false));
   useBackCloses(showFunds, () => setShowFunds(false));
   useBackCloses(showContacts, () => setShowContacts(false));
+  useBackCloses(hubGroup !== null, () => setHubGroup(null));
   useBackCloses(showTokens, () => setShowTokens(false));
   useBackCloses(showPaste, () => setShowPaste(false));
   useBackCloses(pastedPayment !== null, () => setPastedPayment(null));
@@ -130,6 +135,7 @@ export default function App() {
     if (showPostQuantum) return <Settings wallet={state.wallet} only="post-quantum" onClose={() => setShowPostQuantum(false)} />;
     if (showFunds) return <TestFunds wallet={state.wallet} onClose={() => setShowFunds(false)} />;
     if (showContacts) return <Contacts onClose={() => setShowContacts(false)} />;
+    if (hubGroup !== null) return <Hub group={hubGroup} onGroup={setHubGroup} onClose={() => setHubGroup(null)} />;
     if (showTokens) return <Tokens wallet={state.wallet} onClose={() => setShowTokens(false)} />;
     return (
       <Home
@@ -137,7 +143,7 @@ export default function App() {
         key={state.wallet.address}
         state={state} wallet={state.wallet} onWallets={() => setShowWallets(true)}
         onSend={() => setShowSend(true)} onReceive={() => setShowReceive(true)} onPaste={() => setShowPaste(true)}
-        onFunds={() => setShowFunds(true)} onContacts={() => setShowContacts(true)} onTokens={() => setShowTokens(true)} onSettings={() => setShowSettings(true)} onPostQuantum={() => setShowPostQuantum(true)} onAbout={() => setShowAbout(true)}
+        onFunds={() => setShowFunds(true)} onContacts={() => setShowContacts(true)} onHub={setHubGroup} onTokens={() => setShowTokens(true)} onSettings={() => setShowSettings(true)} onPostQuantum={() => setShowPostQuantum(true)} onAbout={() => setShowAbout(true)}
         onTerms={() => setShowTerms(true)} onPrivacy={() => setShowPrivacy(true)}
       />
     );

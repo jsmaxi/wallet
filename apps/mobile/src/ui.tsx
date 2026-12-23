@@ -318,15 +318,22 @@ export function Placeholder({ label }: { label: string }) {
 }
 
 /** A calm, positive or neutral message that is not an error. */
-export function Notice({ children, onDismiss, tone = 'good' }: {
+export function Notice({ children, onDismiss, tone = 'good', icon }: {
   children: ReactNode; onDismiss?: () => void;
   /** `caution` for something to keep in mind, in the colours of a caution. */
   tone?: 'good' | 'caution';
+  /** A sign in front of the words. */
+  icon?: IconName;
 }) {
   return (
     <View style={[styles.notice, tone === 'caution' ? styles.noticeWarn : styles.noticeGood]} accessibilityLiveRegion="polite">
       <View style={[styles.noticeBar, tone === 'caution' ? styles.barWarn : styles.barGood]} />
-      <Text style={styles.noticeTitle}>{children}</Text>
+      {icon ? (
+        <View style={styles.noticeLine}>
+          <View style={styles.noticeSign}><Icon name={icon} size={20} tone="text" /></View>
+          <Text style={[styles.noticeTitle, styles.noticeWords]}>{children}</Text>
+        </View>
+      ) : <Text style={styles.noticeTitle}>{children}</Text>}
       {onDismiss ? (
         <Pressable accessibilityRole="button" onPress={onDismiss} style={styles.link}>
           <Text style={styles.linkText}>Dismiss</Text>
@@ -390,14 +397,16 @@ export function Groups({ groups }: { groups: string[] }) {
 }
 
 /** A small action that sits next to other content: paste, change, details. */
-export function TextButton({ label, onPress, disabled = false, icon }: {
+export function TextButton({ label, onPress, disabled = false, icon, spoken }: {
   label: string; onPress: () => void; disabled?: boolean;
   /** A sign in front of the words. */
   icon?: IconName;
+  /** What a screen reader says, where the short words need what they are about. */
+  spoken?: string;
 }) {
   return (
     <Pressable
-      accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+      accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
       style={[styles.link, icon ? styles.linkWithIcon : null, disabled && styles.buttonOff]}
     >
       {icon ? <View style={styles.linkIcon}><Icon name={icon} size={18} tone="link" /></View> : null}
@@ -550,6 +559,10 @@ const styles = StyleSheet.create({
   // No outline. A bar down the side says what kind of notice it is, together with its word and sign.
   notice: { borderRadius: radius.l, overflow: 'hidden', paddingVertical: 14, paddingRight: 14, paddingLeft: 14 + NOTICE_BAR, marginTop: space.l },
   noticeBar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: NOTICE_BAR },
+  // A notice with a sign: the sign stands at the first line of the words.
+  noticeLine: { flexDirection: 'row', alignItems: 'flex-start' },
+  noticeSign: { marginRight: space.s, marginTop: 1 },
+  noticeWords: { flex: 1, minWidth: 0 },
   noticeClose: { marginTop: space.s },
   noticeGood: { backgroundColor: tones.done.ground },
   noticeCalm: { backgroundColor: tones.info.ground },

@@ -475,7 +475,7 @@ Good to know:
 179. **The balance list.** On the first screen every token has one line: its coin and its symbol at the left, the amount at the right, and a thin line between two tokens. The worth of a priced token stands under its amount, at the right
 180. **What you hold comes first.** In a new wallet press **Get test JTEST** and wait. JTEST moves to the top of the list, above XLM, USDC and EURC with nothing in them. Then get test XLM: XLM is now on top, because it is held and has a price, then JTEST, then USDC and EURC.
 181. **The eye hides the address.** Press the eye. The amounts turn into dots, and so does the address, both above the balances and on the bar of the wallet panel. The wallet's name stays. Press the eye again: all of it is back
-182. **DeFi Hub.** Under the three main buttons a row titled DEFI HUB, with the words COMING LATER at its right end, holds two rows of small tiles with a broken outline. The first row is Swap, Bridge, Perps, Stocks and NFTs. The second is RWAs, Loans, Vaults and Games, and its last place is an empty slot with a fainter outline and a faint hourglass in it, kept for one more. Press Swap: a line under the rows says that Swap is not built yet. Press it again: the line is gone. Press Vaults: the line says that Vaults are not built yet. The empty slot cannot be pressed. Nothing else happens
+182. **DeFi Hub.** Under the three main buttons a part titled DEFI HUB holds two rows of small tiles. The first row is Swap, Bridge, Perps, Stocks and NFTs. The second is RWAs, Loans, Vaults and Games, and its last place is an empty slot with a broken outline and a faint hourglass in it, kept for one more. The empty slot cannot be pressed. What a tile opens is in checks 273 to 281
 183. **Support, language and no logo in the panel.** Open the panel. If the build names a support address, the list has a line **Support**, which opens that address in the browser. The address comes from the build setting `EXPO_PUBLIC_SUPPORT_URL`. In a run without that setting the line is not there, which is right. Press **Display settings**: the last choice is **Language** with **EN** alone, chosen. On a wide window choose **Dock to: Left**: the narrow strip at the side shows its grip and no logo
 184. **Back stays, everywhere.** Open Send, Receive, Paste, Test funds, Security and Contacts in turn. Each has its Back, Cancel or Done button at the bottom of the screen at once, and it stays there while the page scrolls. Where the page is longer than the screen, its last lines fade out above the button. On a review, while the device is asked or the transaction is sent, Cancel is greyed
 185. **Add a contact.** Open the panel and press **Contacts**. The screen starts with a caution: a name is only a label. Type `Alice-B!` as the name: the field reads `AliceB`. Paste an address with its last characters cut off and press **Save the contact**: a message says the address does not check out. Paste a whole address and save: the list shows the name, what kind of address it is and the address in groups of four
@@ -710,6 +710,29 @@ Good to know about the two looks:
 - The small icon buttons beside a line of text, such as the copy button after the address, stay plain in both looks
 - Checks 197 and 200 describe the 2D look
 
+### The DeFi Hub
+
+Each tile under DEFI HUB opens a list of other projects on Stellar of that kind. A line opens the project's app in a new tab. The wallet does not connect to these sites and vouches for none of them. You can add links of your own, which stay in this browser.
+
+273. **A tile opens a list.** On the first screen press **Swap** under DEFI HUB. A screen titled **DeFi Hub** opens. A caution at the top, with a warning sign in front, says that these are other projects' sites, that the wallet has not audited or checked them, that it does not endorse them and is not sponsored by them, and that you use them at your own risk
+274. **The kinds are tabs.** Under the caution the nine kinds stand as tabs in two rows, five and four, each row on a line of its own, with a heavier line under **Swap**, the chosen one. All nine are in view at once, and nothing scrolls sideways. Press **Stocks**: the heavier line moves under it and the list says that nothing is listed yet and that it is coming later. Press **Loans** in the second row: the list changes to lending projects. Open the hub from the **Games** tile on the first screen: Games is the chosen tab
+275. **A line.** Each line starts with a small blue asterisk, the same for every project. It is the wallet's own mark and no project's logo. Then comes the project's name, and under it the name of the site it opens, such as `app.soroswap.finance`. Some have a few words after the name, such as "Runs on LayerZero". A line under the list says that the order means nothing and that being listed is not a recommendation
+276. **A site opens in a new tab.** Press a line. The project's app opens in a new browser tab, with its address in the address bar. The wallet's tab stays as it was. Nothing of the wallet goes with it: not the address, not a connection
+277. **What the wallet cannot do there.** Under each list a line says that this test wallet cannot connect to these sites, that they take other wallets, and that most of them run on the main network with real money
+278. **Add your own.** Under **Add a link under Swap** type a name, such as `My pool`, and a link, such as `app.example.com/pools`. Press **Save the link**. Your line appears at the top of the list under the words ADDED BY YOU, before the wallet's own list, which now stands under LISTED BY THE WALLET. The site's name under your line reads `app.example.com`. A link typed without `https://` gets it
+279. **Links that are refused.** Try `http://example.com`: only https links can be saved. Try `https://known-site.com@other-site.com/`: refused, with the reason that such links pass one site off as another. Try `javascript:alert(1)`: refused as not a link to a site
+280. **Remove and keep.** Press **Remove** under your line, then **Yes, remove**. The line is gone and a line in its place says that it was removed. Add it again and reload the page: it is still there under the kind you added it to, and not under the others
+281. **Back.** Press **Back to the wallet**, or the browser's Back button. The first screen is there again
+
+Good to know about the hub:
+
+- The list is names and links, in no particular order. Each address was opened once on 2026-12-23 to see that an app answers there. Nothing else about the projects was checked
+- A site opens in a new tab and never inside the wallet's page. Inside the wallet there would be no address bar, so nobody could see which site it is. Most of these sites also refuse to be shown inside another page
+- The new tab cannot reach back into the wallet's tab, and the site is not told which page the visit came from
+- Your own links are kept in this browser, at most 40, and are shared by the wallets on it. Nobody checks them. The name of a link is letters, digits and spaces, so a name cannot look like an address
+- A link you add must be https and must have a plain site name. Names with letters from other alphabets are refused, because look-alike letters are a common trick. Bare number addresses are refused too
+- No project's logo or picture is shown, only names
+
 Good to know:
 
 - The balance list is made for more tokens than fit. Past three it keeps the height of three lines and scrolls inside, with a scrollbar that is always there. It puts 20 tokens on the page and offers **Load more** at its end
@@ -720,7 +743,7 @@ Good to know:
 - The wallet cannot know whether a saved address is right. A payment to a wrong address cannot be taken back
 - The name on a passkey is set when the passkey is made and cannot be changed by the app afterwards. Renaming the wallet in the panel changes the name in the app only
 - With the balances hidden, the Receive screen and the activity list still show addresses. Hiding is for a glance over the shoulder, not for more
-- The nine tiles under DEFI HUB do nothing. Each needs a protocol on the test network first
+- The nine tiles under DEFI HUB open lists of other projects' sites. The wallet itself still does none of these things
 - Not seen: any of this on a phone, and the passkey's name in a real device prompt. The test browser used a simulated passkey, which was handed the name "JAYX Trip2027abcd (test)"
 
 ## If the dev server page stays blank or will not load
