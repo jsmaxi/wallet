@@ -139,8 +139,8 @@ Owner's direction (2026-12-20): **smart account is the default; classic is the f
 - **Smart-account social recovery:** recovery rule with guardian signers + threshold + delay; owner can cancel during the delay. OZ policy is in the unaudited RC. Covers lost keys, not stolen ones
 - **MPC/TSS:** FROST yields ordinary Ed25519 signatures so it would work on G-accounts, but no production Stellar wallet uses it and it is no longer a differentiator elsewhere → **not planned**
 - **Classic multisig:** weights + low/medium/high thresholds, 0.5 XLM reserve per signer
-- **Multisig coordination tools:** Stellar Lab; **Refractor** (pending-transaction store + signature aggregator, supports Soroban auth entries); LOBSTR Vault; **Stratum** ([tupui/stellar-stratum](https://github.com/tupui/stellar-stratum)) — multisig dapp for signers/weights/thresholds with lock-out checks, collects signatures via Refractor links or SEP-7 QR
-- → Multi-signer plan: speak **Refractor + SEP-7** so we interoperate with Stratum, Lab and Vault instead of inventing a protocol; native multisig screens later
+- **Multisig coordination tools:** Stellar Lab; **Refractor** (pending-transaction store + signature aggregator; authorization entries for contract accounts are planned there, not accepted yet, according to Stratum's notes read 2026-12-23); LOBSTR Vault; **Stratum** ([tupui/stellar-stratum](https://github.com/tupui/stellar-stratum)) — multisig dapp for signers/weights/thresholds with lock-out checks, collects signatures via Refractor links or SEP-7 QR
+- → Multi-signer plan: speak **Refractor + SEP-7** so we interoperate with Stratum, Lab and Vault instead of inventing a protocol; native multisig screens later. **This holds for classic accounts only. For the contract account this wallet uses, see `docs/20-multisig-options.md` (2026-12-23): those tools do not read its approvals, the wallet's own contract can require several signers, recommended after the hackathon**
 
 ## Post-quantum
 
