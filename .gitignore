@@ -102,3 +102,6 @@ $RECYCLE.BIN/
 !.vscode/settings.json
 *.swp
 *.swo
+
+# The demo site: written at build time from a host setting, differs per host
+demo/dapp/config.js

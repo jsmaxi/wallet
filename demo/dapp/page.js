@@ -21,6 +21,18 @@ const THEME = 'demo-site/theme'; // light or dark, once chosen with the button
 // Where the wallet's dev server runs. Only a page that itself runs on this computer may guess it.
 const LOCAL_GUESS = 'http://localhost:8081';
 const HERE_IS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+// The wallet this copy of the site was set up with, if any. `config.js` holds it, written when the
+// site is built from a setting of its host. A person's own choice on this page comes first.
+const SITE_WALLET = (() => {
+  const named = globalThis.demoSiteConfig && globalThis.demoSiteConfig.wallet;
+  if (typeof named !== 'string') return null;
+  try {
+    const url = new URL(named);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null;
+  } catch {
+    return null;
+  }
+})();
 
 const $ = (id) => document.getElementById(id);
 const short = (text) => `${text.slice(0, 6)}…${text.slice(-6)}`;
@@ -121,7 +133,7 @@ function walletAddress() {
     keep(SAVED, given);
     return given;
   }
-  return kept(SAVED) || (HERE_IS_LOCAL ? LOCAL_GUESS : null);
+  return kept(SAVED) || SITE_WALLET || (HERE_IS_LOCAL ? LOCAL_GUESS : null);
 }
 function useWallet(address) {
   if (!address) {

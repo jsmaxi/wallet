@@ -41,6 +41,7 @@ The files:
 - `swap.js`: the swap example
 - `encode.js`: writes one contract call in the network's binary format by hand, and reads a number out of the network's answer, so the page needs no library
 - `serve.mjs`: serves these files on your computer
+- `make-config.mjs`: writes `config.js`, which names the wallet a hosted copy opens by itself. See "Put it on a host". `config.js` is not kept in the repository
 - `vercel.json`: settings for the host, see "Put it on a host"
 
 The page keeps three things in the browser's storage for its own address: where the wallet is, the address a wallet shared, and light or dark. All three are public. A remembered address is only used with the wallet that shared it.
@@ -55,7 +56,7 @@ It needs Node and nothing else. From the repository root:
 node demo/dapp/serve.mjs
 ```
 
-Then open `http://localhost:4180/?wallet=WALLET_ADDRESS`, with the address where the wallet runs in place of `WALLET_ADDRESS`. The page remembers it. You can also type it into the field at the bottom of the page.
+Then open `http://localhost:4180/?wallet=WALLET_ADDRESS`, with the address where the wallet runs in place of `WALLET_ADDRESS`. The page remembers it. You can also type it into the field at the bottom of the page, or start the server with the setting `WALLET_URL`. Without any of these the page guesses the wallet's dev server at `http://localhost:8081`.
 
 In a cloud development environment, forward port 4180 and open the forwarded address instead. Use the wallet's forwarded address for `?wallet=`.
 
@@ -63,16 +64,17 @@ The browser must allow this page to open a window. A press on a button counts as
 
 ## Put it on a host
 
-The folder is a static site. No install and no build step. On a host, make a second project next to the wallet's, with `demo/dapp` as its root folder.
+The folder is a static site. No install. The build step is one line, `node make-config.mjs`, which uses Node's built-in modules only. On a host, make a second project next to the wallet's, with `demo/dapp` as its root folder.
 
-The hosted page does not know where the wallet is, because no address of a host is written into these files. Tell it in one of two ways:
+No address of a host is written into these files. Tell the hosted page where the wallet is in one of three ways:
 
-- Open it with the wallet's address added, as in `https://DEMO_SITE/?wallet=https://WALLET_SITE`. Give other people this full link
-- Or type the wallet's address into the field under "Which wallet" and press **Use this address**
+- **For everyone who opens the site:** give the host a setting named `WALLET_URL` with the wallet's address, as in `https://WALLET_SITE`, and deploy again. The build step writes it into `config.js`, and the page then opens that wallet without being told. A value that is not an `https://` address stops the build with a message
+- **For one link:** open the site with the wallet's address added, as in `https://DEMO_SITE/?wallet=https://WALLET_SITE`
+- **For one browser:** type the wallet's address into the field under "Which wallet" and press **Use this address**
 
-The browser remembers the address for that site. Under the Connect button the page always says which wallet it opens. Look at that line when you follow a link someone else made: a link can point the page at any address.
+A link or a typed address comes before the host's setting, and the browser remembers it for that site. So a browser that was once pointed at another wallet keeps opening that one until the field is changed. Under the Connect button the page always says which wallet it opens. Look at that line when you follow a link someone else made: a link can point the page at any address.
 
-For Vercel the folder has its own `vercel.json`. It says: no framework, no install, no build, and the folder itself is what gets served. The only project setting to make by hand is **Root Directory**, which must be `demo/dapp`. If a deploy fails with "No Output Directory named ... found", the project is looking for the output of a build that does not exist here. Check that Root Directory is set, and that Output Directory in the project settings is not overridden.
+For Vercel the folder has its own `vercel.json`. It says: no framework, no install, the one-line build step, and the folder itself is what gets served. The project settings to make by hand are **Root Directory**, which must be `demo/dapp`, and `WALLET_URL` under Environment Variables if you want it. A changed setting only applies to a new deployment. If a deploy fails with "No Output Directory named ... found", the project is looking for the output of a build that does not exist here. Check that Root Directory is set, and that Output Directory in the project settings is not overridden.
 
 The site and the wallet must be on different addresses. That is the point of the demo: the wallet treats the site as a stranger.
 

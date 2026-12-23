@@ -3,11 +3,13 @@
 //   node demo/dapp/serve.mjs          → http://localhost:4180
 //   node demo/dapp/serve.mjs 4190     → another port
 //
-// It answers GET for the seven files of the page, by name. Nothing else is readable through it.
+// It answers GET for the seven files of the page, by name, and for `config.js`, which it makes up
+// from the setting WALLET_URL (see make-config.mjs). Nothing else is readable through it.
 // The page holds no secret and signs nothing: everything that matters happens in the wallet.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { configText } from './make-config.mjs';
 
 const port = Number(process.argv[2] ?? process.env.PORT ?? 4180);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) {
@@ -25,11 +27,27 @@ const FILES = {
   '/swap.js': ['swap.js', 'text/javascript; charset=utf-8'],
   '/wallet-client.js': ['wallet-client.js', 'text/javascript; charset=utf-8'],
 };
+// The one file that differs from host to host. Here it comes from this run's own setting.
+let config;
+try {
+  config = configText(process.env.WALLET_URL);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 const plain = (res, code, text) => res.writeHead(code, { 'Content-Type': 'text/plain; charset=utf-8' }).end(text);
 
 const server = createServer(async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return plain(res, 405, 'Method not allowed');
-  const entry = FILES[(req.url ?? '/').split('?')[0]];
+  const path = (req.url ?? '/').split('?')[0];
+  if (path === '/config.js') {
+    return res.writeHead(200, {
+      'Content-Type': 'text/javascript; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    }).end(req.method === 'HEAD' ? undefined : config);
+  }
+  const entry = FILES[path];
   if (!entry) return plain(res, 404, 'Not found');
   try {
     const body = await readFile(fileURLToPath(new URL(`./${entry[0]}`, import.meta.url)));

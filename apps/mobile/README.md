@@ -762,6 +762,7 @@ Good to know about the swap:
 - The fee sponsor pays for a swap on this one pool only. A `swap` on any other contract is refused
 - The first swap of the first run cost the sponsor about 3.8 XLM, and the next one about 0.01 XLM. The first one gave the wallet a token it had never held, and the network charges for a new balance entry. Whether that explains all of it was not measured. A sponsor with the default cap of 0.5 XLM refuses such a swap as too expensive. Raise `MAX_FEE_STROOPS`, or get some JTEST from Test funds before the first swap
 - A larger trade gets a worse price. How much worse depends on what the pool holds, which the swap view shows
+- A hosted copy of the demo site can be given its wallet once, with the host setting `WALLET_URL`. It then opens that wallet without `?wallet=` in the link. See `demo/dapp/README.md`, "Put it on a host"
 - Seen in a test browser, with a simulated passkey and the fee sponsor running in the page, against the real pool: both answers in both directions. 10 XLM paid 94.9659475 JTEST, exactly the figure shown before, and 50 JTEST then paid 5.355049 XLM. Each swap carried one approval with nothing under it. Not seen: a real passkey, a real second window, a phone
 
 Good to know about the hub:
