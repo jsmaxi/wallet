@@ -4,6 +4,7 @@
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { pressAmountKey } from '@jayx/core';
 import type { AmountKey } from '@jayx/core';
+import { useFieldLine } from './fieldLine';
 import { useLook } from './prefs';
 import { colors, figures, fonts, radius, raised, sizes, space, weights } from './theme';
 
@@ -28,6 +29,7 @@ export function AmountField(props: {
   const { value, decimals, disabled = false } = props;
   // In the 3D look the keys stand up from the page, as every button does.
   const deep = useLook() === '3d';
+  const line = useFieldLine();
   const press = (key: AmountKey) => {
     const next = pressAmountKey(value, key, decimals);
     if (next !== value) props.onChangeText(next);
@@ -36,7 +38,8 @@ export function AmountField(props: {
     <View>
       <Text style={styles.label}>{props.label}</Text>
       <TextInput
-        style={[styles.field, disabled ? styles.off : null]}
+        ref={line.ref} onFocus={line.onFocus} onBlur={line.onBlur}
+        style={[styles.field, ...line.style, disabled ? styles.off : null]}
         value={value} onChangeText={props.onChangeText} editable={!disabled} autoFocus={props.autoFocus}
         placeholder={props.placeholder} placeholderTextColor={colors.dim} accessibilityLabel={props.label}
         autoCapitalize="none" autoCorrect={false} spellCheck={false}
@@ -76,10 +79,8 @@ const KEY_HEIGHT = 56;
 
 const styles = StyleSheet.create({
   label: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.hint, fontWeight: weights.strong, marginTop: 14 },
-  field: {
-    ...figures, fontFamily: fonts.display, color: colors.text, backgroundColor: colors.ink, borderColor: colors.edge, borderWidth: 1,
-    borderRadius: radius.m, paddingVertical: 14, paddingHorizontal: space.m, marginTop: 6, fontSize: sizes.title, fontWeight: weights.bold, minHeight: 48,
-  },
+  // The amount as it is typed. Its line comes from fieldLine, as for every field.
+  field: { ...figures, fontFamily: fonts.display, color: colors.text, marginTop: 2, fontSize: sizes.title, fontWeight: weights.bold, lineHeight: 30 },
   off: { opacity: 0.6 },
   pad: { marginTop: space.m, marginHorizontal: -space.xs },
   row: { flexDirection: 'row' },

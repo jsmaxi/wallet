@@ -5,6 +5,8 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { CORE_VERSION, TESTNET, explainError, explorerLink, truncateMiddle } from '@jayx/core';
 import type { ExplainedError } from '@jayx/core';
 import { APP_VERSION } from '../config';
+import { NETWORK, NETWORK_OWN, siteOf } from '../network';
+import { networkScreen } from '../networkScreen';
 import { colors, fonts, sizes, space, weights } from '../theme';
 import { feesPaidBy, readNetwork } from '../wallet';
 import type { NetworkFacts } from '../wallet';
@@ -74,7 +76,7 @@ export function About({ onClose, onBuildCheck }: { onClose: () => void; onBuildC
 
   const facts = reading.status === 'ready' ? reading.facts : null;
   const protocolKnown = facts !== null && Number.isInteger(facts.protocol) && facts.protocol > 0;
-  const otherNetwork = facts !== null && facts.passphrase !== TESTNET.passphrase;
+  const otherNetwork = facts !== null && facts.passphrase !== NETWORK.passphrase;
 
   return (
     // The way back stays at the bottom of the screen: this page is long, and its end is not the place to look for it.
@@ -92,8 +94,9 @@ export function About({ onClose, onBuildCheck }: { onClose: () => void; onBuildC
 
       <Card>
         <Heading>The network</Heading>
-        <Row label="Network">Stellar test network ({TESTNET.label})</Row>
-        <Row label="Signs as">{TESTNET.passphrase}</Row>
+        <Row label="Network">{NETWORK_OWN.passphrase ? 'A network set by you' : `Stellar test network (${TESTNET.label})`}</Row>
+        <Row label="Signs as">{NETWORK.passphrase}</Row>
+        <Row label="Read through">{siteOf(NETWORK.rpcUrl)}{NETWORK_OWN.rpcUrl ? ', set by you' : ''}</Row>
         {facts ? (
           <>
             <Row label="Protocol version">{protocolKnown ? String(facts.protocol) : 'The network did not say'}</Row>
@@ -107,6 +110,7 @@ export function About({ onClose, onBuildCheck }: { onClose: () => void; onBuildC
         {reading.status === 'reading' ? <Progress>Asking the network for its protocol version.</Progress> : null}
         {reading.status === 'failed' ? <ErrorNotice error={reading.error} /> : null}
         <TextButton label="Read again" disabled={reading.status === 'reading'} onPress={read} />
+        {networkScreen.offered ? <TextButton label="Network settings" icon="server" onPress={networkScreen.open} /> : null}
       </Card>
 
       <Card>

@@ -14,6 +14,7 @@ import { CoinIcon, Icon, IconButton, useTurn } from '../icons';
 import type { IconName } from '../icons';
 import { HUB_GROUPS } from '../hubList';
 import type { HubGroup, HubGroupId } from '../hubList';
+import { networkScreen } from '../networkScreen';
 import { ALWAYS_SCROLLBAR } from '../pageHead';
 import { dockFor, prefs, usePrefs } from '../prefs';
 import { LIFT, colors, figures, fonts, radius, raised, sizes, space, weights } from '../theme';
@@ -436,6 +437,8 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
           { label: 'Security', icon: 'shield', onPress: onSettings },
           // A second key of a newer kind that signs beside the passkey. There only when the build names a verifier for it.
           ...(TESTNET.postQuantum ? [{ label: 'Post-quantum', icon: 'atom' as const, onPress: onPostQuantum }] : []),
+          // Where the wallet reads the network from, for a person who runs or chose a service of their own.
+          { label: 'Network', icon: 'server', onPress: networkScreen.open },
           { label: 'About', icon: 'info', onPress: onAbout },
           { label: 'Terms', icon: 'document', onPress: onTerms },
           { label: 'Privacy Policy', icon: 'lock', onPress: onPrivacy },

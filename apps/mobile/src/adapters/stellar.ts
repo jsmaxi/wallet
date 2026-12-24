@@ -1,10 +1,12 @@
 // The one file in the app that talks to the Stellar SDK directly.
-// Test network only: every address and passphrase comes from the engine's network settings.
+// Test network only. The addresses it talks to and the name it signs for come from the network in
+// use (../network): what the engine has built in, or what the person set in its place.
 import {
   Account, Address, Asset, BASE_FEE, Contract, FeeBumpTransaction, Keypair, Operation, StrKey, TransactionBuilder,
   buildAuthorizationEntryPreimage, contract, hash, nativeToScVal, rpc, scValToNative, xdr,
 } from '@stellar/stellar-sdk';
 import { LEDGERS_PER_DAY, TESTNET } from '@jayx/core';
+import { NETWORK } from '../network';
 import type {
   AuthRequest, HostCall, Invocation, LimitData, PastedFacts, PlainValue, RecipientKind, RuleSigner, SimulationRecord, Submitted, TokenEvent,
   TokenFacts, TokenMove, WalletRule,
@@ -32,7 +34,7 @@ export async function retryWhenBusy<T>(run: () => Promise<T>): Promise<T> {
 }
 
 let server: rpc.Server | undefined;
-const rpcServer = (): rpc.Server => (server ??= new rpc.Server(TESTNET.rpcUrl));
+const rpcServer = (): rpc.Server => (server ??= new rpc.Server(NETWORK.rpcUrl));
 
 export type NetworkFacts = {
   /** The name the network signs with, as it gives it itself. */
@@ -57,7 +59,7 @@ export async function readNetwork(): Promise<NetworkFacts> {
  * needed here in a form the SDK's client does not offer.
  */
 async function askNetwork(method: string, params?: unknown): Promise<any> {
-  const response = await fetch(TESTNET.rpcUrl, {
+  const response = await fetch(NETWORK.rpcUrl, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   });
   if (response.status === 429) throw new Error('The network answered: too many requests.');
@@ -214,7 +216,7 @@ export async function waitForTransaction(hash: string): Promise<Submitted> {
 export async function submitHostCall(payerSecret: string, call: HostCall): Promise<Submitted> {
   const payer = Keypair.fromSecret(payerSecret);
   const source = await rpcServer().getAccount(payer.publicKey());
-  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(Operation.invokeHostFunction({
       func: xdr.HostFunction.fromXdr(call.func, 'base64'),
       auth: call.auth.map((entry) => xdr.SorobanAuthorizationEntry.fromXdr(entry, 'base64')),
@@ -266,7 +268,7 @@ const NOBODY = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF';
 
 /** How much of a token an address holds, in the token's smallest units. Works for any token contract. */
 export async function tokenBalance(tokenContract: string, owner: string): Promise<bigint> {
-  const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+  const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(new Contract(tokenContract).call('balance', Address.fromString(owner).toScVal()))
     .setTimeout(30)
     .build();
@@ -279,13 +281,13 @@ export async function tokenBalance(tokenContract: string, owner: string): Promis
 
 /** The contract address the network derives from a classic asset's code and issuer. Null when the two do not name an asset. */
 export function assetContract(code: string, issuer: string): string | null {
-  try { return new Asset(code, issuer).contractId(TESTNET.passphrase); } catch { return null; }
+  try { return new Asset(code, issuer).contractId(NETWORK.passphrase); } catch { return null; }
 }
 
 /** What a contract answers to a call without arguments, read like a balance. Null when it does not answer. */
 async function askContract(address: string, fn: string): Promise<unknown> {
   try {
-    const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+    const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
       .addOperation(new Contract(address).call(fn))
       .setTimeout(30)
       .build();
@@ -339,7 +341,7 @@ export async function readTokenFacts(address: string): Promise<TokenFacts> {
 export async function lastPrice(feed: string, ticker: string): Promise<{ price: bigint; timestamp: number } | null> {
   // The feed's own way to name something that is not a token on this network: Other(name).
   const asked = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Other'), xdr.ScVal.scvSymbol(ticker)]);
-  const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+  const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(new Contract(feed).call('lastprice', asked))
     .setTimeout(30)
     .build();
@@ -368,7 +370,7 @@ export async function sendTestFunds(to: string): Promise<Submitted> {
   const helper = Keypair.random();
   await fundFromFaucet(helper.publicKey());
   const source = await rpcServer().getAccount(helper.publicKey());
-  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+  const transaction = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(new Contract(xlm.contract).call(
       'transfer',
       Address.fromString(helper.publicKey()).toScVal(),
@@ -522,8 +524,8 @@ async function previewFunction(func: xdr.HostFunction, contractId: string, metho
     Operation.invokeHostFunction({ func, auth: [] }),
     {
       contractId,
-      networkPassphrase: TESTNET.passphrase,
-      rpcUrl: TESTNET.rpcUrl,
+      networkPassphrase: NETWORK.passphrase,
+      rpcUrl: NETWORK.rpcUrl,
       timeoutInSeconds: 60,
       method,
       parseResultXdr: (value: xdr.ScVal) => value as unknown,
@@ -683,7 +685,7 @@ export async function exampleTransaction(kind: ExampleKind, wallet: string): Pro
     }));
   }
   // Wrapped the way a site would hand it over: a whole transaction with a sender of its own.
-  return new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+  return new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(Operation.invokeHostFunction({ func, auth: [] }))
     .setTimeout(0)
     .build()
@@ -797,7 +799,7 @@ export type WalletCreation = {
 /** The address a wallet gets: it follows from who creates it and from a salt, and from nothing else. */
 function addressFromPreimage(preimage: xdr.ContractIdPreimage): string {
   return StrKey.encodeContract(hash(xdr.HashIdPreimage.envelopeTypeContractId(
-    new xdr.HashIdPreimageContractId({ networkId: hash(new TextEncoder().encode(TESTNET.passphrase)), contractIdPreimage: preimage }),
+    new xdr.HashIdPreimageContractId({ networkId: hash(new TextEncoder().encode(NETWORK.passphrase)), contractIdPreimage: preimage }),
   ).toXdr()));
 }
 
@@ -807,14 +809,14 @@ function addressFromPreimage(preimage: xdr.ContractIdPreimage): string {
  * transaction that created something else.
  */
 async function creationInLedger(ledger: number, address: string): Promise<WalletCreation | null> {
-  const response = await fetch(`${TESTNET.horizonUrl}/ledgers/${ledger}/transactions?limit=200&order=asc`);
+  const response = await fetch(`${NETWORK.horizonUrl}/ledgers/${ledger}/transactions?limit=200&order=asc`);
   if (!response.ok) return null;
   const records: { hash: string; ledger: number; successful: boolean; envelope_xdr: string }[] =
     (await response.json())?._embedded?.records ?? [];
   for (const record of records) {
     if (!record.successful) continue;
     try {
-      const parsed = TransactionBuilder.fromXdr(record.envelope_xdr, TESTNET.passphrase);
+      const parsed = TransactionBuilder.fromXdr(record.envelope_xdr, NETWORK.passphrase);
       const transaction = parsed instanceof FeeBumpTransaction ? parsed.innerTransaction : parsed;
       for (const operation of transaction.operations) {
         if (operation.type !== 'invokeHostFunction' || operation.func.type !== 'hostFunctionTypeCreateContractV2') continue;
@@ -1026,7 +1028,7 @@ export function signWithCode(transaction: BuiltTransfer['transaction'], wallet: 
   }
   const ruleIds = xdr.ScVal.scvVec([xdr.ScVal.scvU32(ruleId)]);
   // What the network itself would have an account sign for this call…
-  const payload = hash(buildAuthorizationEntryPreimage(entry, expiresAtLedger, TESTNET.passphrase).toXdr());
+  const payload = hash(buildAuthorizationEntryPreimage(entry, expiresAtLedger, NETWORK.passphrase).toXdr());
   // …bound to this wallet and to the rule the signature is made under. Field order is by name, as the contract reads it.
   const digest = hash(xdr.ScVal.scvMap([
     new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('account'), val: Address.fromString(wallet).toScVal() }),
@@ -1098,7 +1100,7 @@ export async function signedCallWithSecondKey(
   if (!signers || signers.length !== 1) throw new Error('The signed call does not carry exactly the passkey\'s signature.');
 
   const ruleIds = xdr.ScVal.scvVec([xdr.ScVal.scvU32(ruleId)]);
-  const payload = hash(buildAuthorizationEntryPreimage(entry, expiresAtLedger, TESTNET.passphrase).toXdr());
+  const payload = hash(buildAuthorizationEntryPreimage(entry, expiresAtLedger, NETWORK.passphrase).toXdr());
   const digest = hash(xdr.ScVal.scvMap([
     new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('account'), val: Address.fromString(wallet).toScVal() }),
     new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol('context_rule_ids'), val: ruleIds }),
@@ -1134,7 +1136,7 @@ type ReadAnswer = { value: xdr.ScVal; latestLedger: number } | { refused: string
 
 /** Asks a contract a question by letting the network preview the call. Nothing is sent or changed. */
 async function readContract(contractId: string, fn: string, args: xdr.ScVal[]): Promise<ReadAnswer> {
-  const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: TESTNET.passphrase })
+  const transaction = new TransactionBuilder(new Account(NOBODY, '0'), { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
     .addOperation(new Contract(contractId).call(fn, ...args))
     .setTimeout(30)
     .build();

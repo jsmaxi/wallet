@@ -26,6 +26,14 @@ export type { AmountProblem, ParsedAmount, FormatOptions, AmountKey } from './am
 
 export { TESTNET, ACCOUNT_OPENING_UNITS, LEDGERS_PER_DAY, explorerLink, nativeToken } from './network/index.ts';
 export type { NetworkConfig, TokenInfo, TokenListSource, PriceFeed, PostQuantumConfig, SwapPool, ExplorerTarget } from './network/index.ts';
+export {
+  ENDPOINT_MAX, PASSPHRASE_MAX, PUBLIC_NETWORK_PASSPHRASE, checkEndpoint, checkPassphrase, readNetworkSettings, checkNetworkSettings,
+  withNetworkSettings, customParts, whatToConfirm,
+} from './network/settings.ts';
+export type {
+  NetworkSettings, NetworkField, EndpointProblem, EndpointCheck, PassphraseProblem, PassphraseCheck, TypedNetworkSettings,
+  NetworkSettingsCheck, CustomParts,
+} from './network/settings.ts';
 
 export { KNOWN_WALLETS_MAX, readKnownWallets, createKnownWallets } from './wallets/index.ts';
 export type { KnownWallet, KnownWallets, KnownWalletsOptions } from './wallets/index.ts';

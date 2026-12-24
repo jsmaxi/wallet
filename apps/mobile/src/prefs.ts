@@ -11,6 +11,8 @@ export type ThemeChoice = 'system' | 'dark' | 'light';
 export type Currency = 'USD' | 'EUR';
 /** How buttons and their icons are drawn: flat, or standing up from the page with icons on small coins. */
 export type Look = '2d' | '3d';
+/** How a list of links in the DeFi Hub is shown: as lines, or as cards in two columns. */
+export type HubView = 'list' | 'cards';
 
 export type Prefs = {
   /** Where the wallet panel is docked. Null: not chosen yet, the app picks by the window's width. */
@@ -32,10 +34,12 @@ export type Prefs = {
   hideTinyBalances: boolean;
   /** Tiny amounts are left off the activity list. */
   hideTinyActivity: boolean;
+  /** How the DeFi Hub shows its links. One choice for all of its kinds. */
+  hubView: HubView;
 };
 
 const KEY = 'jayx/prefs/v1';
-const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', look: '2d', currency: 'USD', panelOpen: null, hideTinyBalances: false, hideTinyActivity: false };
+const DEFAULTS: Prefs = { edge: null, density: 'condensed', hidden: false, theme: 'system', look: '2d', currency: 'USD', panelOpen: null, hideTinyBalances: false, hideTinyActivity: false, hubView: 'list' };
 const EDGES: readonly string[] = ['bottom', 'top', 'left', 'right'];
 
 /** Only values the app knows are taken from what is stored. Anything else falls back to the default. */
@@ -43,7 +47,7 @@ function load(): Prefs {
   try {
     const stored: unknown = JSON.parse(globalThis.localStorage.getItem(KEY) ?? 'null');
     if (typeof stored !== 'object' || stored === null) return DEFAULTS;
-    const { edge, density, hidden, theme, look, currency, panelOpen, hideTinyBalances, hideTinyActivity } = stored as Record<string, unknown>;
+    const { edge, density, hidden, theme, look, currency, panelOpen, hideTinyBalances, hideTinyActivity, hubView } = stored as Record<string, unknown>;
     return {
       edge: typeof edge === 'string' && EDGES.includes(edge) ? (edge as DockEdge) : null,
       density: density === 'full' ? 'full' : 'condensed',
@@ -55,6 +59,7 @@ function load(): Prefs {
       panelOpen: typeof panelOpen === 'boolean' ? panelOpen : null,
       hideTinyBalances: hideTinyBalances === true,
       hideTinyActivity: hideTinyActivity === true,
+      hubView: hubView === 'cards' ? 'cards' : 'list',
     };
   } catch {
     return DEFAULTS;

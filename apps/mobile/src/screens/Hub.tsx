@@ -14,7 +14,10 @@ import { hub, useOwnHubLinks } from '../hub';
 import { HUB_GROUPS, hubGroup, hubListed } from '../hubList';
 import type { HubGroupId } from '../hubList';
 import { Icon } from '../icons';
-import { colors, fonts, sizes, space, weights } from '../theme';
+import type { IconName } from '../icons';
+import { prefs, usePrefs } from '../prefs';
+import type { HubView } from '../prefs';
+import { TARGET, colors, fonts, radius, sizes, space, weights } from '../theme';
 import { Button, Card, Field, Heading, Hint, Notice, Problem, Screen, TextButton, Title } from '../ui';
 
 /** Opens a site in a new tab that cannot reach back into the wallet and is not told where the visit came from. */
@@ -40,8 +43,34 @@ function Line({ name, host, note, first, onPress }: { name: string; host: string
   );
 }
 
+/** The same project as a card: the name may take two lines, and so may the site, which is never cut short out of sight. */
+function Tile({ name, host, note, onPress }: { name: string; host: string; note?: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="link" accessibilityLabel={`${name}. Opens ${host} in a new tab`} onPress={onPress}
+      style={({ pressed }) => [styles.tile, pressed && styles.tileDown]}
+    >
+      <View style={styles.tileTop}>
+        <Icon name="asterisk" size={16} tone="link" />
+        <Icon name="external" size={16} tone="soft" />
+      </View>
+      <Text style={styles.tileName} numberOfLines={2}>{name}</Text>
+      {note ? <Text style={styles.tileNote} numberOfLines={1}>{note}</Text> : null}
+      <Text style={styles.tileHost} numberOfLines={2}>{host}</Text>
+    </Pressable>
+  );
+}
+
+const VIEWS: { view: HubView; icon: IconName; label: string }[] = [
+  { view: 'list', icon: 'rows', label: 'Show as a list' },
+  { view: 'cards', icon: 'grid', label: 'Show as cards' },
+];
+
 export function Hub({ group, onGroup, onClose }: { group: HubGroupId; onGroup: (group: HubGroupId) => void; onClose: () => void }) {
   const own = useOwnHubLinks();
+  // One choice for the whole hub, kept on this browser: changing kinds should not change how the links look.
+  const view = usePrefs().hubView;
+  const cards = view === 'cards';
   const [name, setName] = useState('');
   const [link, setLink] = useState('');
   const [problem, setProblem] = useState('');
@@ -103,6 +132,20 @@ export function Hub({ group, onGroup, onClose }: { group: HubGroupId; onGroup: (
         <View style={styles.head}>
           <Icon name={shown.icon} size={20} tone="soft" />
           <View style={styles.headWords}><Heading>{shown.label}</Heading></View>
+          <View accessibilityRole="radiogroup" accessibilityLabel="How the links are shown" style={styles.views}>
+            {VIEWS.map((item) => {
+              const on = item.view === view;
+              return (
+                <Pressable
+                  key={item.view} accessibilityRole="radio" accessibilityLabel={item.label} accessibilityState={{ checked: on }} aria-checked={on}
+                  onPress={() => prefs.set({ hubView: item.view })}
+                  style={({ pressed }) => [styles.view, on && styles.viewOn, pressed && styles.viewDown]}
+                >
+                  <Icon name={item.icon} size={18} tone={on ? 'text' : 'soft'} />
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
         <Hint>{shown.about}</Hint>
 
@@ -110,9 +153,12 @@ export function Hub({ group, onGroup, onClose }: { group: HubGroupId; onGroup: (
         {mine.length > 0 ? (
           <View style={styles.part}>
             <Text style={styles.partLabel} accessibilityRole="header">ADDED BY YOU</Text>
+            <View style={cards ? styles.tiles : null}>
             {mine.map((item, index) => (
-              <View key={item.url}>
-                <Line name={item.name} host={item.host} first={index === 0} onPress={() => openOutside(item.url)} />
+              <View key={item.url} style={cards ? styles.cell : null}>
+                {cards
+                  ? <Tile name={item.name} host={item.host} onPress={() => openOutside(item.url)} />
+                  : <Line name={item.name} host={item.host} first={index === 0} onPress={() => openOutside(item.url)} />}
                 {removing === item.url ? (
                   <View style={styles.links}>
                     <TextButton label="Yes, remove" spoken={`Yes, remove ${item.name}`} onPress={() => remove(item)} />
@@ -125,6 +171,7 @@ export function Hub({ group, onGroup, onClose }: { group: HubGroupId; onGroup: (
                 )}
               </View>
             ))}
+            </View>
           </View>
         ) : null}
         {/* What was removed is said where it stood. */}
@@ -132,11 +179,21 @@ export function Hub({ group, onGroup, onClose }: { group: HubGroupId; onGroup: (
 
         {mine.length > 0 && listed.length > 0 ? <Text style={[styles.partLabel, styles.partNext]} accessibilityRole="header">LISTED BY THE WALLET</Text> : null}
         {listed.length === 0 ? <Hint>Nothing is listed here yet. It is coming later.</Hint> : null}
-        <View style={mine.length > 0 ? null : styles.list}>
-          {listed.map((item, index) => (
-            <Line key={item.url} name={item.name} host={item.host} note={item.note} first={index === 0} onPress={() => openOutside(item.url)} />
-          ))}
-        </View>
+        {cards ? (
+          <View style={[styles.tiles, mine.length > 0 ? null : styles.list]}>
+            {listed.map((item) => (
+              <View key={item.url} style={styles.cell}>
+                <Tile name={item.name} host={item.host} note={item.note} onPress={() => openOutside(item.url)} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={mine.length > 0 ? null : styles.list}>
+            {listed.map((item, index) => (
+              <Line key={item.url} name={item.name} host={item.host} note={item.note} first={index === 0} onPress={() => openOutside(item.url)} />
+            ))}
+          </View>
+        )}
         {listed.length > 0 ? <Hint>In no particular order. Being listed here is not a recommendation.</Hint> : null}
         <Hint>This test wallet cannot connect to these sites. They take other wallets, and most of them run on the main network, with real money.</Hint>
       </View>
@@ -190,4 +247,18 @@ const styles = StyleSheet.create({
   lineNote: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, fontWeight: weights.regular },
   lineHost: { fontFamily: fonts.mono, color: colors.soft, fontSize: sizes.small, marginTop: 2 },
   links: { flexDirection: 'row', flexWrap: 'wrap' },
+  // The two ways to show a kind's links, as a pair of small buttons at the end of its heading.
+  views: { flexDirection: 'row', marginLeft: space.s },
+  view: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center', borderRadius: radius.m },
+  viewOn: { backgroundColor: colors.raised },
+  viewDown: { opacity: 0.7 },
+  // The links as cards, two to a row. Each cell holds one card and, under an own link, its Remove.
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -space.xs, marginTop: space.s },
+  cell: { width: '50%', padding: space.xs },
+  tile: { flexGrow: 1, minHeight: 104, borderWidth: 1, borderColor: colors.line, borderRadius: radius.m, padding: space.m },
+  tileDown: { backgroundColor: colors.raised },
+  tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.s },
+  tileName: { fontFamily: fonts.text, color: colors.text, fontSize: sizes.body, fontWeight: weights.bold, lineHeight: 20 },
+  tileNote: { fontFamily: fonts.text, color: colors.soft, fontSize: sizes.small, marginTop: 2 },
+  tileHost: { fontFamily: fonts.mono, color: colors.soft, fontSize: sizes.small, lineHeight: 16, marginTop: space.xs },
 });

@@ -21,6 +21,11 @@ export const ALWAYS_SCROLLBAR = 'data-jayx-scrollbar';
  * Without the rule below nothing is hidden: the content simply stands there.
  */
 export const ENTERS = 'data-jayx-enters';
+/**
+ * Put on a text field. A field shows where the keyboard is by the line under it, which lights up, so
+ * the ring drawn around everything else the keyboard reaches is left out there.
+ */
+export const FIELD = 'data-jayx-field';
 const ENTER_MS = 180;
 
 /**
@@ -71,6 +76,7 @@ export function setPageHead(): void {
     `html,body{background-color:${colors.ink}}`,
     // A clear ring on whatever the keyboard has reached. A press with a finger or the mouse shows none.
     `:focus-visible{outline:2px solid ${colors.link};outline-offset:2px}`,
+    `[${FIELD}]:focus,[${FIELD}]:focus-visible{outline:none}`,
     // A scrollbar that stays: thin, in the scheme's own greys, with room kept for it.
     `[${ALWAYS_SCROLLBAR}]{overflow-y:scroll !important;overflow-x:hidden !important;scrollbar-gutter:stable}`,
     `[${ALWAYS_SCROLLBAR}]::-webkit-scrollbar{width:10px}`,

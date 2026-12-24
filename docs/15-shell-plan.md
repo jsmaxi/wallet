@@ -288,6 +288,21 @@ Known, not done:
   - Seen in the test page at phone size: three empty tokens hidden and shown, kept across a reload, seven planted activity lines of which three tiny, the fade running on a newly opened screen and ended with nothing left on the content. Not type-checked
 - Not type-checked
 
+### Network settings, hub cards, fields with one line: an eleventh pass (2026-12-24)
+
+- **Network settings (asked for by the owner).** A screen "Network" with three fields: RPC address, Horizon address, network passphrase. Empty means what is built in, which shows as the grey text in the field. Reached from the wallet panel, from the card under the network marker and from About
+  - A caution stands first: the addresses are the person's own responsibility, the service sees the wallet's address and what it does and can show wrong balances and previews, and the wallet cannot check who runs it
+  - The engine (`network/settings`, pure, 13 tests) checks the text: https only (http for this computer is read by the engine and refused by the screen for now), no sign-in part, no look-alike letters, no bare number address, the Horizon address without a query. The main network's passphrase is refused
+  - Before anything is kept, each changed address is asked which network it serves (`getNetwork` on the RPC, the root of Horizon). No answer or another network: not kept, with no way round it
+  - Kept in the browser, one set for all wallets, read once at page load (`src/network.ts`, `NETWORK`). A change needs a reload, which the screen offers. Every adapter reads `NETWORK` in place of the built-in values, so the account library, previews, balances, activity, the wallet's creation lookup and the answer to a site's `getNetwork` all follow
+  - The marker reads "TESTNET · CUSTOM" with addresses of one's own and "CUSTOM NETWORK" with a passphrase of one's own. Screens show only the site's name of a kept address, since an address may carry an access key
+  - Decisions: reload to apply (no half-switched state), no "keep anyway", the hosted fee sponsor is not changed by it, the screen is not offered in a site's request window or inside a frame
+  - Seen in the test page: the refusals (not an address, no answer, another network, main network passphrase, sign-in part, plain http), a marked address kept and then carried by all 22 requests of a session including a fresh sign-in, the reset. Not seen: another operator's service, another network, a real passkey, a phone
+- **Hub links as a list or as cards (asked for by the owner).** Two small buttons at the end of a kind's heading line. Cards stand two beside each other with the asterisk, the name, the note and the site's name. One choice for the whole hub, kept in the display preferences (`hubView`). It was first kept per kind, as asked, and the owner then chose one shared setting: changing tabs should not change how the links look. Own links become cards too, with Remove under the card. Seen at phone size, kept across a reload. Own links as cards were not seen
+- **Fields with one line (asked for by the owner).** Every field for typing lost its box: one thin line under the text, which turns to the link colour and two points while the field has the focus. The padding gives the point back, so nothing moves. The page's focus ring is switched off for fields, since the line says the same. One hook (`src/fieldLine.ts`) serves the shared field, the amount field and the build check
+  - A field for longer text grows with its text from 64 to 240 points and scrolls inside from there. It shrinks again when the text goes
+  - Seen at phone size in both colour schemes: line, focus, growth, shrinking, the amount field
+
 ### Panel state, all tokens at once, token kinds, where the passkey is kept: a ninth pass (2026-12-23)
 
 - **The panel comes back as it was left.** Reported by the owner: closing the side panel, opening another screen and pressing Back showed it open again. The open or closed state lived in the first screen, which is built anew on every return. Now a panel that stands **beside** the page keeps its state with the other display settings (`panelOpen`, in the browser, also across a reload). A panel that lies **over** the page is a layer of the visit and still starts closed, so that the page is what a person sees first on a phone

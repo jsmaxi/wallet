@@ -73,6 +73,11 @@ const SHAPES = {
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/>',
   dollar: '<path d="M12 3v18M16.5 8c-.7-1.5-2.3-2.3-4.4-2.3-2.5 0-4.1 1.2-4.1 3 0 4.2 8.8 2 8.8 6.5 0 1.9-1.8 3.1-4.6 3.1-2.3 0-4-.8-4.7-2.4"/>',
   euro: '<path d="M18 6.6A7 7 0 1 0 18 17.4M4 10.3h9.5M4 13.7h8.5"/>',
+  // A list of lines, and a set of cards: the two ways a list of links can be shown.
+  rows: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  // A machine that answers for a network: two units, each with its light.
+  server: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5v.01M8 16.5v.01M12 7.5h4M12 16.5h4"/>',
   dice: '<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.5 8.5v.01M15.5 8.5v.01M12 12v.01M8.5 15.5v.01M15.5 15.5v.01"/>',
 } as const;
 

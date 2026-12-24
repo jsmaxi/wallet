@@ -12,6 +12,7 @@ import {
 import type { StorageAdapter, StoredCredential } from 'smart-account-kit';
 import { TESTNET, isWayIn } from '@jayx/core';
 import type { AccountPort, FeePayer, HostCall, LimitSetting, NewPasskey, RuleChange, RuleSigner, Wallet } from '@jayx/core';
+import { NETWORK } from '../network';
 import { findCreationOf, findWalletCreation, readRules, readWalletUserId, walletUserId } from './stellar';
 import type { WalletCreation } from './stellar';
 
@@ -319,8 +320,8 @@ export function createKitWallet(feePayer: FeePayer): KitWallet {
   };
 
   const kit = new SmartAccountKit({
-    rpcUrl: TESTNET.rpcUrl,
-    networkPassphrase: TESTNET.passphrase,
+    rpcUrl: NETWORK.rpcUrl,
+    networkPassphrase: NETWORK.passphrase,
     accountWasmHash: TESTNET.accountWasmHash,
     webauthnVerifierAddress: TESTNET.webauthnVerifier,
     storage,

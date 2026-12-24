@@ -9,6 +9,7 @@ import {
   CORE_VERSION, TESTNET, STELLAR_DECIMALS,
   parseAddress, truncateMiddle, inGroups, parseAmount, formatUnits, explainError, nativeToken,
 } from '@jayx/core';
+import { useFieldLine } from '../fieldLine';
 import { colors, fonts, radius, sizes, space, tones, weights } from '../theme';
 import { Body, Button, Screen, Title } from '../ui';
 
@@ -82,6 +83,8 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
   const [rows] = useState<Row[]>(buildRows);
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
+  const addressLine = useFieldLine({ text: address });
+  const amountLine = useFieldLine();
   const [note, setNote] = useState('');
 
   const xlm = nativeToken(TESTNET);
@@ -128,7 +131,8 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
         <Text style={styles.h2}>Try the engine: address</Text>
         <Text style={styles.hint}>Paste any Stellar address. The engine says what it is, or what is wrong with it.</Text>
         <TextInput
-          style={[styles.input, styles.inputTall]} value={address} onChangeText={setAddress}
+          ref={addressLine.ref} onFocus={addressLine.onFocus} onBlur={addressLine.onBlur}
+          style={[styles.input, ...addressLine.style]} value={address} onChangeText={setAddress}
           placeholder="G… or C…" placeholderTextColor={colors.dim} accessibilityLabel="Address"
           autoCapitalize="characters" autoCorrect={false} spellCheck={false} multiline
         />
@@ -147,7 +151,8 @@ export function BuildCheck({ onClose }: { onClose: () => void }) {
         <Text style={styles.h2}>Try the engine: amount</Text>
         <Text style={styles.hint}>Type an amount of {xlm.symbol}. It has {xlm.decimals} decimals.</Text>
         <TextInput
-          style={styles.input} value={amount} onChangeText={setAmount}
+          ref={amountLine.ref} onFocus={amountLine.onFocus} onBlur={amountLine.onBlur}
+          style={[styles.input, ...amountLine.style]} value={amount} onChangeText={setAmount}
           placeholder="0.00" placeholderTextColor={colors.dim} accessibilityLabel="Amount"
           inputMode="decimal" autoCorrect={false}
         />
@@ -181,8 +186,7 @@ const styles = StyleSheet.create({
   card: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.l, marginTop: space.xl },
   h2: { ...text, color: colors.text, fontSize: sizes.heading, fontWeight: weights.bold },
   hint: { ...text, color: colors.faint, fontSize: sizes.hint, lineHeight: 19, marginTop: 6 },
-  input: { ...text, color: colors.text, backgroundColor: colors.ink, borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: space.m, paddingHorizontal: space.m, marginTop: space.m, marginBottom: 10, fontSize: sizes.input, minHeight: 48 },
-  inputTall: { minHeight: 96 },
+  input: { ...text, color: colors.text, marginTop: space.s, marginBottom: 10, fontSize: sizes.input, lineHeight: 22 },
   good: { ...text, color: tones.done.mark, fontSize: sizes.body, fontWeight: weights.strong },
   bad: { ...text, color: tones.stop.mark, fontSize: sizes.label, lineHeight: 20 },
   mono: { color: colors.soft, fontSize: sizes.hint, lineHeight: 20, marginTop: space.xs, fontFamily: fonts.mono },

@@ -7,6 +7,7 @@ import { Linking } from 'react-native';
 import { TESTNET, checkPasted, describeCall, explorerLink, readPaste, worstLevel } from '@jayx/core';
 import type { OutsideCalls, OutsideCallsState, TokenInfo, Wallet } from '@jayx/core';
 import { exampleTransaction, outsideCallsOf, readPasted } from '../wallet';
+import { NETWORK } from '../network';
 import { listedTokens } from '../tokenList';
 import { useBackLock } from '../back';
 import type { ExampleKind } from '../wallet';
@@ -48,7 +49,7 @@ export function Paste({ wallet, onClose, onPayment }: {
 
   // What the pasted text is, decided on this device before anything is asked of the network.
   const taken = useMemo(() => {
-    const pasted = readPaste(text, TESTNET.passphrase);
+    const pasted = readPaste(text, NETWORK.passphrase);
     if (!pasted.ok) return { pasted, checked: null };
     return { pasted, checked: checkPasted(readPasted(pasted.data), { wallet: wallet.address, tokens: listedTokens(wallet.address) }) };
   }, [text, wallet.address]);
@@ -62,7 +63,7 @@ export function Paste({ wallet, onClose, onPayment }: {
 
   // A secret key must never stay on the screen or in memory: the field is emptied at once.
   function onText(next: string) {
-    const kind = readPaste(next, TESTNET.passphrase);
+    const kind = readPaste(next, NETWORK.passphrase);
     if (!kind.ok && kind.problem === 'secret-key') {
       setText('');
       setSecretNote(`${kind.message} The field was emptied.`);

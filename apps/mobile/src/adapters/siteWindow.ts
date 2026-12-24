@@ -14,6 +14,7 @@
 import { REFUSED_MESSAGE, SITE_CHANNEL, SITE_CODES, SITE_READY, TESTNET, readSite, readSiteRequest, siteError, siteResult } from '@jayx/core';
 import type { Site, SiteAnswer, SiteCode, SiteRequest } from '@jayx/core';
 import { FRAMED } from '../framed';
+import { NETWORK } from '../network';
 
 /** The requests a person has to decide on. The other two are answered at once. */
 export type DecidedRequest = Extract<SiteRequest, { method: 'getAddress' | 'submitOperations' }>;
@@ -106,7 +107,7 @@ function createSiteWindow(page: any): SiteWindow {
       return;
     }
     const site = checked.site;
-    const read = readSiteRequest(data, { passphrase: TESTNET.passphrase });
+    const read = readSiteRequest(data, { passphrase: NETWORK.passphrase });
     if (!read.ok) {
       if (read.id !== null) send(siteError(read.id, read.code, read.message), site);
       set({ status: 'answered', site, told: 'not-taken', message: read.message });
@@ -115,7 +116,7 @@ function createSiteWindow(page: any): SiteWindow {
     const request = read.request;
     if (request.method === 'getNetwork') {
       // Which network this wallet is on is public: it is on the test network and nothing else.
-      send(siteResult(request.id, { network: 'TESTNET', networkPassphrase: TESTNET.passphrase }), site);
+      send(siteResult(request.id, { network: NETWORK.passphrase === TESTNET.passphrase ? 'TESTNET' : 'STANDALONE', networkPassphrase: NETWORK.passphrase }), site);
       set({ status: 'answered', site, told: 'done', message: 'The site asked which network this wallet uses. It was told: the test network.' });
       return;
     }

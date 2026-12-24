@@ -8,6 +8,9 @@ import { useScheme } from './appearance';
 import { Icon, IconButton } from './icons';
 import type { IconName } from './icons';
 import { LOGO_HORIZONTAL, LOGO_HORIZONTAL_ON_LIGHT, LOGO_STACKED, LOGO_STACKED_ON_LIGHT, drawingUri } from './brand';
+import { useFieldLine } from './fieldLine';
+import { NETWORK_OWN } from './network';
+import { networkScreen } from './networkScreen';
 import { ENTERS } from './pageHead';
 import { useLook } from './prefs';
 import { LIFT, TARGET, colors, figures, fonts, motion, radius, raised, safe, sizes, space, tones, weights } from './theme';
@@ -53,7 +56,7 @@ const FADE = (Platform.OS === 'web'
 // The two networks, in plain words. The test network is the only one this build works on.
 const NETWORKS = [
   {
-    value: 'testnet', label: 'Testnet', note: 'In use', inUse: true, ask: 'What is the testnet?',
+    value: 'testnet', label: 'Testnet', note: NETWORK_OWN.any ? 'In use, with settings of your own' : 'In use', inUse: true, ask: 'What is the testnet?',
     answer: 'A practice copy of the Stellar network. Everything works as on the real one, but its tokens are free and worth nothing, and it can be wiped and started again. It is the place to try things without risk.',
   },
   {
@@ -62,6 +65,9 @@ const NETWORKS = [
   },
 ] as const;
 type NetworkName = typeof NETWORKS[number]['value'];
+// The marker on every screen says so when the network is not read as built in.
+const MARKER = NETWORK_OWN.passphrase ? 'CUSTOM NETWORK' : NETWORK_OWN.any ? 'TESTNET · CUSTOM' : 'TESTNET';
+const MARKER_SPOKEN = NETWORK_OWN.passphrase ? 'A network set by you' : NETWORK_OWN.any ? 'Test network, read through addresses set by you' : 'Test network';
 
 /**
  * For a part of the page that opens downward and closes again with movement. It is on the page from
@@ -150,10 +156,10 @@ export function Screen({ children, hero = false, clear, foot }: {
       <View style={styles.topLine}>
         {hero ? <View /> : <Image source={{ uri: logoUri[scheme] }} accessibilityLabel="JAYX Wallet" resizeMode="contain" style={styles.logo} />}
         <Pressable
-          accessibilityRole="button" accessibilityLabel="Test network. Choose the network" aria-expanded={choosing}
+          accessibilityRole="button" accessibilityLabel={`${MARKER_SPOKEN}. Choose the network`} aria-expanded={choosing}
           onPress={toggleChooser} style={styles.markerPress}
         >
-          <Text style={styles.marker}>TESTNET</Text>
+          <Text style={styles.marker}>{MARKER}</Text>
         </Pressable>
       </View>
       {chooser.onPage ? (
@@ -194,6 +200,10 @@ export function Screen({ children, hero = false, clear, foot }: {
                   <Text style={styles.noticeTitle}>Mainnet is coming later</Text>
                   <Text style={styles.noticeAction}>This build works on the Stellar test network only. The wallet stays on testnet, where funds have no real value.</Text>
                 </View>
+              ) : null}
+              {/* Where the wallet reads the network from is set on a screen of its own. */}
+              {networkScreen.offered ? (
+                <TextButton label="Network settings" icon="server" onPress={() => { setChoosing(false); networkScreen.open(); }} />
               ) : null}
             </View>
           </View>
@@ -374,11 +384,14 @@ export function Field(props: {
   /** For a secret: what is typed shows as dots, and the browser is asked not to remember it. */
   hidden?: boolean;
 }) {
+  // A field for longer text grows with what is typed or pasted into it.
+  const line = useFieldLine(props.tall ? { text: props.value } : undefined);
   return (
     <View>
       <Text style={styles.fieldLabel}>{props.label}</Text>
       <TextInput
-        style={[styles.field, props.tall ? styles.fieldTall : null, props.big ? styles.fieldBig : null, props.disabled ? styles.fieldOff : null]}
+        ref={line.ref} onFocus={line.onFocus} onBlur={line.onBlur}
+        style={[styles.field, ...line.style, props.big ? styles.fieldBig : null, props.disabled ? styles.fieldOff : null]}
         value={props.value} onChangeText={props.onChangeText} editable={!props.disabled} autoFocus={props.autoFocus}
         placeholder={props.placeholder} placeholderTextColor={colors.dim} accessibilityLabel={props.label}
         autoCapitalize={props.decimal || props.exact ? 'none' : 'characters'} autoCorrect={false} spellCheck={false}
@@ -585,9 +598,9 @@ const styles = StyleSheet.create({
   noticeDetail: { color: colors.soft, fontSize: sizes.small, lineHeight: 17, marginTop: space.xs, fontFamily: fonts.mono },
   riskWord: { ...body, color: colors.text, fontSize: sizes.small, fontWeight: weights.bold, letterSpacing: 1, marginBottom: space.xs },
   fieldLabel: { ...body, color: colors.soft, fontSize: sizes.hint, fontWeight: weights.strong, marginTop: 14 },
-  field: { ...body, color: colors.text, backgroundColor: colors.ink, borderColor: colors.edge, borderWidth: 1, borderRadius: radius.m, paddingVertical: space.m, paddingHorizontal: space.m, marginTop: 6, fontSize: sizes.input, minHeight: 48 },
-  fieldTall: { minHeight: 96 },
-  fieldBig: { ...display, ...figures, fontSize: sizes.title, fontWeight: weights.bold, paddingVertical: 14 },
+  // The text of a field. Its line, and how that lights up, come from fieldLine.
+  field: { ...body, color: colors.text, marginTop: 2, fontSize: sizes.input, lineHeight: 22 },
+  fieldBig: { ...display, ...figures, fontSize: sizes.title, fontWeight: weights.bold, lineHeight: 30 },
   fieldOff: { opacity: 0.6 },
   groups: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.s },
   group: { width: '25%', minWidth: 72, paddingVertical: space.s, paddingRight: space.s },

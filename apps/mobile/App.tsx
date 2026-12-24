@@ -16,6 +16,8 @@ import { Paste } from './src/screens/Paste';
 import { Receive } from './src/screens/Receive';
 import { Contacts } from './src/screens/Contacts';
 import { Hub } from './src/screens/Hub';
+import { Network } from './src/screens/Network';
+import { networkScreen, useNetworkScreenOpen } from './src/networkScreen';
 import type { HubGroupId } from './src/hubList';
 import { Recover } from './src/screens/Recover';
 import { Send } from './src/screens/Send';
@@ -37,6 +39,7 @@ export default function App() {
   const [showBuildCheck, setShowBuildCheck] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const showNetwork = useNetworkScreenOpen();
   const [showWallets, setShowWallets] = useState(false);
   const [showSend, setShowSend] = useState(false);
   const [showReceive, setShowReceive] = useState(false);
@@ -67,6 +70,7 @@ export default function App() {
   useBackCloses(showBuildCheck, () => setShowBuildCheck(false));
   useBackCloses(showTerms, () => setShowTerms(false));
   useBackCloses(showPrivacy, () => setShowPrivacy(false));
+  useBackCloses(showNetwork, networkScreen.close);
   useBackCloses(showWallets, () => setShowWallets(false));
   useBackCloses(showSend, () => setShowSend(false));
   useBackCloses(showReceive, () => setShowReceive(false));
@@ -96,6 +100,8 @@ export default function App() {
   if (showTerms) return <Terms onClose={() => setShowTerms(false)} />;
   if (showPrivacy) return <Privacy onClose={() => setShowPrivacy(false)} />;
   if (showBuildCheck) return <BuildCheck onClose={() => setShowBuildCheck(false)} />;
+  // The network settings too: they must be in reach when the network cannot be, wallet or no wallet.
+  if (showNetwork) return <Network onClose={networkScreen.close} />;
   if (showAbout) return <About onClose={() => setShowAbout(false)} onBuildCheck={() => setShowBuildCheck(true)} />;
   if (state.status === 'starting') {
     return (
