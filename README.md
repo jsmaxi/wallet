@@ -11,9 +11,35 @@
 
 A non-custodial, mobile-first wallet for the Stellar network: passkey smart accounts by default.
 
+## Who it is for
+
+People who want to use Stellar without a seed phrase to guard and without XLM in hand to pay the first fee. The first users in mind are people who already use Stellar's apps and want a wallet that explains what they are about to sign. It should serve someone who has never held a key just as well: the screen lock of their device is all they need.
+
+## What is different
+
+- **No seed phrase and no fee to start.** The wallet is a passkey smart account. A fee sponsor pays the network fee, and only for the kinds of call on its list.
+- **You see what you sign, in plain words.** Every review is built from the network's own preview of the transaction. What looks dangerous is stopped before the device asks for a fingerprint.
+- **The protections are on the network, not in the app.** The spending limit, the recovery code and the second passkey are rules of the wallet's own contract. A guard refuses a change that would lock you out.
+- **Ready for post-quantum signatures.** A payment can carry an ML-DSA-65 signature beside the passkey's.
+- **A way for sites to ask a contract wallet.** It follows the open draft for contract wallets in SEP-43, with a demo site to try it.
+
+## Try it in ten minutes
+
+Start the wallet and the demo site as described under [How to run](#how-to-run). Everything is on the test network and costs nothing.
+
+1. **Create a wallet.** Press **Create wallet** and confirm with your device. There is no seed phrase and no fee.
+2. **Get test funds.** A new wallet offers them on its first screen. Press **Get test XLM**, then **Get test JTEST**. Later you find both under **Test funds** in the wallet panel.
+3. **Pay someone.** Press **Send**, enter any test network address and an amount, and read the review before you confirm. To have an address at hand, press **Create a new wallet** under **Wallets** and pay that one.
+4. **Let the wallet stop you.** Open **Security** in the wallet panel and set a spending limit of 50 JTEST a day. Then send 60 JTEST. The app stops it. **Let the contract refuse it** shows the wallet's own contract refusing the same payment.
+5. **Paste a transaction from outside.** Press **Paste** and choose the example **An unlimited permission to spend the test token**. The wallet explains it and stops.
+6. **Let a site ask.** On the demo site press **Connect a wallet**, then try a permission and a swap of 10 XLM. Each request opens the wallet in a window of its own, where you approve or refuse it.
+7. **Get back in without the passkey.** In **Security** add a recovery code. Sign out, press **Recover with a code** and enter the wallet's address and the code. The wallet opens with a new passkey.
+
+[`apps/mobile/README.md`](apps/mobile/README.md) has the full list of checks, screen by screen.
+
 ## Status
 
-- **Hackathon prototype.** It runs in a browser, on a phone or a computer. There are no store apps.
+- **Hackathon prototype**, built during Stellar Hacks: Full Orbit in December 2026. It runs in a browser, on a phone or a computer. There are no store apps.
 - **Testnet only.** Do not send real funds.
 - **Not audited. Use at your own risk.**
 - **Not associated with the Stellar Development Foundation.**
@@ -32,7 +58,8 @@ Everything below runs on the Stellar test network.
 - **A post-quantum key beside the passkey.** Optional, ML-DSA-65. A payment can then carry both signatures. This makes the wallet post-quantum ready. It is not protection yet, because the passkey alone still opens the wallet.
 - **Transactions from outside.** Paste a transaction to have it explained before you sign. A site can also ask the wallet in a window of its own, following the open draft for contract wallets in SEP-43. The demo site shows this with permissions and a swap on a test pool.
 - **A hub of links.** Other projects on Stellar by kind, plus your own links. Each opens in a new tab.
-- **The look.** Dark and light, flat or raised buttons, and a wallet panel that docks to any edge.
+- **Your own network addresses.** The wallet can read the test network through an RPC and a Horizon service of your choice. Each address is asked which network it serves before it is kept.
+- **The look.** Dark and light, flat or raised buttons, and a wallet panel that docks to any edge. A reload comes back to the screen that was open.
 
 ### What is not there
 
@@ -46,8 +73,9 @@ Everything below runs on the Stellar test network.
 
 ### How it was checked
 
-- Unit tests cover the wallet engine and the fee sponsor's rules. They run with a type check on every push to the main branch.
-- [`apps/mobile/README.md`](apps/mobile/README.md) lists what to check by hand, screen by screen. The checks up to and including the post-quantum key were gone through on a phone, with no failure reported.
+- More than a thousand unit tests cover the wallet engine, the fee sponsor and the demo site's own code. They run with a type check on every push to the main branch, together with a check of the dependencies against known security advisories.
+- Each of the two contracts has tests of its own. A separate check runs them when a contract changes.
+- [`apps/mobile/README.md`](apps/mobile/README.md) lists what to check by hand, screen by screen. The checks up to and including the post-quantum key were gone through on a phone, with no failure reported. What came after that was seen in a test browser with a simulated passkey: the hub, the swap on the demo site, the network settings and the screens that keep their place.
 
 ## How to run
 
@@ -150,6 +178,7 @@ Planning notes live in [`docs/`](docs/). Start with the [product brief](docs/01-
 - [`contracts/test-token/`](contracts/test-token/): the project's own test token.
 - [`contracts/test-pool/`](contracts/test-pool/): a small pool that trades XLM for the test token, for the demo site's swap example. On the test network at `CB5VI2G4QF75HGNC4YT6KOJUJGNUEB4FWLEX3DZHERYZMS3NRY7DTWTP`.
 - [`demo/dapp/`](demo/dapp/): the demo site that asks the wallet.
+- [`api/`](api/) and [`vercel.json`](vercel.json): what a host needs to serve the app and the fee sponsor from one address.
 - [`spikes/`](spikes/): the three feasibility tests that came first.
 
 ## Development

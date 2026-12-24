@@ -110,6 +110,7 @@ How it is scored, out of 100: working product 30, innovation 25, market fit 25, 
 - "What it is built with" and "What it is not": test network only, not audited, not associated with the Stellar Development Foundation
 - Claims stay honest, as `09` demands: "testnet prototype", "unaudited"
 - Kept as a file in `docs/` so that they are reviewed like everything else
+- **Drafted 2026-12-24: `23-submission-texts.md`.** The repository link and the live link are left open there and are filled in by hand in the form. The root README gained "Who it is for", "What is different" and "Try it in ten minutes" the same day
 
 ### E. Before every run: the pre-flight list
 
@@ -166,7 +167,7 @@ How it is scored, out of 100: working product 30, innovation 25, market fit 25, 
 
 ## Choices for the user
 
-1. **The live link in the README**
+1. **The live link in the README**: **decided 2026-12-24: A, only in the submission form**
    - A. Only in the submission form. The README says how to run it. The host's address stays out of the repository, as the rule for tracked files says
    - B. In the README as well (recommended since the rules were read: the judges read the README first, "a live link works too", and the address is public in the entry anyway)
 2. **Where the proof transactions come from**
