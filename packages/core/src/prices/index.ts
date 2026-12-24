@@ -90,6 +90,11 @@ export function createPrices(options: PricesOptions): Prices {
   const currencyStaleAfterMs = options.currencyStaleAfterMs ?? 4 * 24 * 60 * 60_000;
   /** The last usable price of each currency and when the feed recorded it. A failed read leaves it. */
   const held = new Map<string, { rate: Rate; at: number }>();
+  /**
+   * The last usable reading of each token price. A read that brings none for one of them leaves
+   * the earlier reading until it is too old, whether the other prices arrived or not.
+   */
+  const last = new Map<string, PriceReading>();
 
   let state: PricesState = NO_PRICES;
   const listeners = new Set<() => void>();
@@ -123,8 +128,25 @@ export function createPrices(options: PricesOptions): Prices {
     return current;
   }
 
+  /** The rates of every reading that can still be used, and the time of the oldest of them. */
+  function ratesNow(): { rates: { [contract: string]: Rate }; pricedAt: number | null } {
+    for (const [ticker, reading] of [...last]) if (!usable(reading)) last.delete(ticker);
+    const rates: { [contract: string]: Rate } = {};
+    let oldest: number | null = null;
+    for (const token of priced) {
+      const reading = last.get(token.priceTicker as string);
+      if (!reading) continue;
+      rates[token.contract] = { num: reading.price, den: unit };
+      if (oldest === null || reading.timestamp < oldest) oldest = reading.timestamp;
+    }
+    return { rates, pricedAt: oldest === null ? null : oldest * 1000 };
+  }
+
+  /** Takes out the prices that have become too old. The others stay. */
   function dropOld(): void {
-    if (state.pricedAt !== null && now() - state.pricedAt > staleAfterMs) set({ ...NO_PRICES, reading: state.reading });
+    if (state.pricedAt === null || now() - state.pricedAt <= staleAfterMs) return;
+    const { rates, pricedAt } = ratesNow();
+    set(pricedAt === null ? { ...NO_PRICES, reading: state.reading } : { ...state, rates, pricedAt });
   }
 
   async function read(): Promise<void> {
@@ -135,8 +157,13 @@ export function createPrices(options: PricesOptions): Prices {
         Promise.all(tickers.map((ticker) => port.last(ticker).catch(() => null))),
         Promise.all(sources.map((source) => source.last().catch(() => null))),
       ]);
-      const readings = new Map<string, PriceReading>();
-      tickers.forEach((ticker, i) => { const answer = answers[i] ?? null; if (usable(answer)) readings.set(ticker, answer); });
+      let arrived = 0;
+      tickers.forEach((ticker, i) => {
+        const answer = answers[i] ?? null;
+        if (!usable(answer)) return;
+        last.set(ticker, { price: answer.price, timestamp: answer.timestamp });
+        arrived += 1;
+      });
       sources.forEach((source, i) => {
         const answer = others[i] ?? null;
         if (usable(answer, currencyStaleAfterMs) && Number.isInteger(source.decimals) && source.decimals >= 0) {
@@ -144,17 +171,10 @@ export function createPrices(options: PricesOptions): Prices {
         }
       });
 
-      if (readings.size === 0) throw new Error('no prices');
-      const rates: { [contract: string]: Rate } = {};
-      let oldest: number | null = null;
-      for (const token of priced) {
-        const reading = readings.get(token.priceTicker as string);
-        if (!reading) continue;
-        rates[token.contract] = { num: reading.price, den: unit };
-        if (oldest === null || reading.timestamp < oldest) oldest = reading.timestamp;
-      }
+      if (arrived === 0) throw new Error('no prices');
+      const { rates, pricedAt } = ratesNow();
       lastFailed = false;
-      set({ rates, currencies: currenciesNow(), pricedAt: (oldest as number) * 1000, reading: false });
+      set({ rates, currencies: currenciesNow(), pricedAt, reading: false });
     } catch {
       // Prices read earlier stay until they are too old. Nothing is reported.
       lastFailed = true;

@@ -68,6 +68,18 @@ function linkFields(query: string): Map<string, string> | null {
   return fields;
 }
 
+const SECRET_KEY_MESSAGE = 'This looks like a secret key, not a transaction. Never paste a secret key anywhere. If it is real, treat it as exposed.';
+
+/**
+ * Does the text have the shape of a secret key: S and 55 more characters of its alphabet? The
+ * check value is not looked at, so a key with a letter wrong counts too, and so does one in
+ * lower case, in groups, or over several lines. No transaction is that short, so nothing that
+ * could be read as one is turned away by this.
+ */
+function hasSecretKeyShape(text: string): boolean {
+  return /^S[A-Z2-7]{55}$/.test(text.replace(/[\s-]+/g, '').toUpperCase());
+}
+
 /**
  * What kind of text was pasted. Gives back the base64 data to read, or the reason it is refused.
  * `passphrase` is the passphrase of the network this wallet works on.
@@ -79,9 +91,7 @@ export function readPaste(input: string, passphrase: string): PasteText {
   if (!asKey.ok && asKey.problem === 'secret-key') return no('secret-key', asKey.message);
   // The same shape with a letter wrong is still most of a secret key. It also happens to be
   // valid base64, so it must be caught here and not read on as data.
-  if (/^S[A-Z2-7]{55}$/.test(text)) {
-    return no('secret-key', 'This looks like a secret key, not a transaction. Never paste a secret key anywhere. If it is real, treat it as exposed.');
-  }
+  if (hasSecretKeyShape(text)) return no('secret-key', SECRET_KEY_MESSAGE);
 
   if (text.toLowerCase().startsWith(LINK)) {
     const rest = text.slice(LINK.length);
@@ -103,6 +113,8 @@ export function readPaste(input: string, passphrase: string): PasteText {
     // A plus sign that was not encoded arrives as it is, or as a space.
     const data = (fields.get('xdr') ?? '').replace(/ /g, '+').trim();
     if (data === '') return no('link-without-data', 'This link carries no transaction.');
+    // A link can carry a secret key where its transaction belongs. It is turned away like a pasted one.
+    if (hasSecretKeyShape(data)) return no('secret-key', SECRET_KEY_MESSAGE);
     const problem = checkData(data);
     if (problem) return no(problem, DATA_MESSAGES[problem as 'too-long' | 'not-base64']);
     const notes: string[] = [];

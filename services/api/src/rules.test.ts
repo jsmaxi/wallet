@@ -334,3 +334,226 @@ test('settings: lists are trimmed, limits must be whole numbers', () => {
     assert.throws(() => stroopsSetting(bad, 7n, 'MAX_FEE_STROOPS'), /MAX_FEE_STROOPS/);
   }
 });
+
+// ---------------------------------------------------------------------------------------------
+// More on the rules: what is checked first, what an answer may say, and the edges of the limits
+// ---------------------------------------------------------------------------------------------
+
+const PAID: Array<[string, () => CallFacts, (auth: AuthFacts[]) => CallFacts]> = [
+  ['transfer', transfer, (list) => transfer({ auth: list })],
+  ['approve', approve, (list) => approve({ auth: list })],
+  ['swap', swap, (list) => swap({ auth: list })],
+  ['add rule', addRule, (list) => addRule({ auth: list })],
+  ['remove rule', removeRule, (list) => removeRule({ auth: list })],
+];
+
+test('both ways of naming an address are accepted for every paid call that a wallet approves', () => {
+  for (const [name, , withAuth] of PAID) {
+    assert.deepEqual(checkCall(withAuth([auth({ credentials: 'address' })]), policy), { ok: true }, name);
+    assert.deepEqual(checkCall(withAuth([auth({ credentials: 'address-v2' })]), policy), { ok: true }, name);
+    assert.equal(refusal(withAuth([auth({ credentials: 'other' })])), 'authorization-not-accepted', name);
+  }
+});
+
+test('a second authorization is refused even when both are by the wallet and exact', () => {
+  for (const [name, , withAuth] of PAID) {
+    assert.equal(refusal(withAuth([auth(), auth({ credentials: 'address' })])), 'authorization-not-accepted', name);
+  }
+  const twice = create({ auth: [auth({ credentials: 'address', address: DEPLOYER }), auth({ credentials: 'address', address: DEPLOYER })] });
+  assert.equal(refusal(twice), 'authorization-not-accepted');
+});
+
+test('creating a wallet needs the deployer\'s approval of exactly that creation', () => {
+  assert.equal(refusal(create({ auth: [auth({ credentials: 'address', address: DEPLOYER, coversExactlyTheCall: false })] })), 'authorization-not-accepted');
+  assert.equal(refusal(create({ auth: [auth({ credentials: 'address', address: null })] })), 'authorization-not-accepted');
+  assert.equal(refusal(create({ auth: [auth({ credentials: 'other', address: DEPLOYER })] })), 'authorization-not-accepted');
+  // The newer way of naming the address is accepted here too.
+  assert.deepEqual(checkCall(create({ auth: [auth({ credentials: 'address-v2', address: DEPLOYER })] }), policy), { ok: true });
+});
+
+test('the shape and the lists are checked before the authorization', () => {
+  const bad = [auth({ credentials: 'source-account', address: null })];
+  assert.equal(refusal(transfer({ argCount: 2, auth: bad })), 'not-covered');
+  assert.equal(refusal(transfer({ token: OTHER_TOKEN, auth: bad })), 'token-not-covered');
+  assert.equal(refusal(approve({ token: OTHER_TOKEN, auth: bad })), 'token-not-covered');
+  assert.equal(refusal(swap({ pool: OTHER_POOL, auth: bad })), 'not-covered');
+  assert.equal(refusal(addRule({ policies: [OTHER_POLICY], auth: bad })), 'not-covered');
+  assert.equal(refusal(create({ code: null, auth: bad })), 'wallet-code-not-covered');
+  // With everything else right, the authorization is what refuses.
+  assert.equal(refusal(transfer({ auth: bad })), 'authorization-not-accepted');
+});
+
+test('a new wallet is refused for the first thing that is wrong, the code before all else', () => {
+  assert.equal(refusal(create({ code: 'cd'.repeat(32), deployer: null, verifier: null, onePasskeySigner: false })), 'wallet-code-not-covered');
+  assert.equal(refusal(create({ deployer: null, verifier: null })), 'not-covered');
+  assert.equal(refusal(create({ policies: 2 })), 'not-covered');
+  assert.equal(refusal(create({ policies: -1 })), 'not-covered');
+  // An empty code is not a code.
+  assert.equal(refusal(create({ code: '' })), 'wallet-code-not-covered');
+});
+
+test('a transfer in the wrong shape is refused before the network is asked about its token', () => {
+  // The sponsor first checks as if the token were a classic asset. Only a request that passes costs a read.
+  const seen = { classicAsset: true };
+  const shapes: CallFacts[] = [
+    transfer({ token: OTHER_TOKEN, argCount: 2 }),
+    transfer({ token: OTHER_TOKEN, from: null }),
+    transfer({ token: OTHER_TOKEN, auth: [] }),
+    transfer({ token: OTHER_TOKEN, auth: [auth({ subInvocations: 3 })] }),
+  ];
+  for (const facts of shapes) {
+    assert.equal(needsTokenLook(facts, policy), true);
+    assert.equal(checkCall(facts, policy, seen).ok, false);
+  }
+});
+
+test('a rule change names only approved policies, however many', () => {
+  assert.deepEqual(checkCall(addRule({ policies: [LIMIT_POLICY, LIMIT_POLICY] }), policy), { ok: true });
+  const two: SponsorPolicy = { ...policy, limitPolicies: [LIMIT_POLICY, OTHER_POLICY] };
+  assert.deepEqual(checkCall(addRule({ policies: [OTHER_POLICY, LIMIT_POLICY] }), two), { ok: true });
+  // With no policy approved, only a rule without a policy passes.
+  const none: SponsorPolicy = { ...policy, limitPolicies: [] };
+  assert.deepEqual(checkCall(addRule({ policies: [] }), none), { ok: true });
+  assert.equal(checkCall(addRule({ policies: [LIMIT_POLICY] }), none).ok, false);
+  // The two functions have different shapes, and one's shape is not accepted for the other.
+  assert.equal(refusal(addRule({ argCount: 1 })), 'not-covered');
+  assert.equal(refusal(removeRule({ argCount: 5 })), 'not-covered');
+});
+
+test('a refusal never repeats an address from the request', () => {
+  const requests: CallFacts[] = [
+    transfer({ token: OTHER_TOKEN }), transfer({ from: null }), transfer({ auth: [auth({ address: OTHER_WALLET })] }),
+    claim({ token: OTHER_TOKEN }), claim({ auth: [auth()] }),
+    approve({ token: OTHER_TOKEN }), approve({ auth: [] }),
+    swap({ pool: OTHER_POOL }), swap({ auth: [auth({ subInvocations: 1 })] }),
+    addRule({ policies: [OTHER_POLICY] }), removeRule({ argCount: 2 }),
+    create({ code: 'cd'.repeat(32) }), create({ deployer: 'G' + 'E'.repeat(55) }), create({ verifier: OTHER_WALLET }),
+    { kind: 'other-call', contract: OTHER_TOKEN, functionName: 'burn' },
+    { kind: 'unsupported', what: OTHER_WALLET },
+  ];
+  const known = [WALLET, OTHER_WALLET, TOKEN, OTHER_TOKEN, TEST_TOKEN, VERIFIER, DEPLOYER, LIMIT_POLICY, OTHER_POLICY, POOL, OTHER_POOL, CODE, 'cd'.repeat(32)];
+  for (const facts of requests) {
+    const decision = checkCall(facts, policy);
+    assert.equal(decision.ok, false);
+    if (decision.ok) continue;
+    assert.ok(decision.message.length > 0 && decision.message.length <= 120, decision.message);
+    for (const value of known) assert.ok(!decision.message.includes(value), `${facts.kind}: ${decision.message}`);
+  }
+});
+
+test('the name of a call that is not paid for is cut to 32 characters in the answer', () => {
+  const decision = checkCall({ kind: 'other-call', contract: TOKEN, functionName: 'a'.repeat(32) + 'TAIL' }, policy);
+  assert.ok(!decision.ok);
+  if (!decision.ok) {
+    assert.ok(decision.message.includes('a'.repeat(32)));
+    assert.ok(!decision.message.includes('TAIL'));
+  }
+});
+
+test('the approved wallet code is compared as written in the settings, in lower case', () => {
+  // The network's answer may come in either case. The setting must be lower case to match anything.
+  const upper: SponsorPolicy = { ...policy, accountCodes: [CODE.toUpperCase()] };
+  assert.equal(checkWalletCode(CODE, upper).ok, false);
+  assert.equal(checkWalletCode(CODE.toUpperCase(), upper).ok, false);
+  assert.equal(checkWalletCode('', policy).ok, false);
+  const several: SponsorPolicy = { ...policy, accountCodes: ['cd'.repeat(32), CODE] };
+  assert.deepEqual(checkWalletCode(CODE, several), { ok: true });
+  const refused = checkWalletCode('ef'.repeat(32), several);
+  assert.ok(!refused.ok && refused.code === 'wallet-code-not-covered');
+});
+
+test('the fee limit holds at its edges, for a limit of nothing and for very large numbers', () => {
+  const nothing: SponsorPolicy = { ...policy, maxFeeStroops: 0n };
+  assert.deepEqual(checkFee(0n, nothing), { ok: true });
+  assert.equal(checkFee(1n, nothing).ok, false);
+  const large: SponsorPolicy = { ...policy, maxFeeStroops: 10n ** 15n };
+  assert.deepEqual(checkFee(10n ** 15n, large), { ok: true });
+  assert.equal(checkFee(10n ** 15n + 1n, large).ok, false);
+  assert.equal(checkFee(10n ** 30n, large).ok, false);
+});
+
+test('the size check looks at the call first and reads nothing but text', () => {
+  assert.equal(checkRequestSize(undefined, undefined), 'func');
+  assert.equal(checkRequestSize('', 'nonsense'), 'func');
+  assert.equal(checkRequestSize(null, []), 'func');
+  assert.equal(checkRequestSize(['AAAA'], []), 'func');
+  assert.equal(checkRequestSize({ length: 4 }, []), 'func');
+  assert.equal(checkRequestSize('AAAA', null), 'auth');
+  assert.equal(checkRequestSize('AAAA', { length: 0 }), 'auth');
+  assert.equal(checkRequestSize('AAAA', [null]), 'auth');
+  assert.equal(checkRequestSize('AAAA', [['AAAA']]), 'auth');
+  assert.equal(checkRequestSize('AAAA', [{ toString: () => 'AAAA' }]), 'auth');
+  // The most that fits: a full call and four full approvals.
+  const full = Array.from({ length: MAX_APPROVALS }, () => 'A'.repeat(MAX_APPROVAL_CHARS));
+  assert.equal(checkRequestSize('A'.repeat(MAX_CALL_CHARS), full), 'ok');
+  assert.equal(checkRequestSize('A'.repeat(MAX_CALL_CHARS), [...full.slice(1), 'A'.repeat(MAX_APPROVAL_CHARS + 1)]), 'auth');
+});
+
+test('the largest request that fits is smaller than the body the service reads', () => {
+  // The service stops reading a body at 48,000 characters. The limits here must not promise more than that
+  // for the case the app really sends: one call and one approval.
+  assert.ok(MAX_CALL_CHARS + MAX_APPROVAL_CHARS < 48_000);
+  assert.ok(MAX_APPROVAL_CHARS >= 10_892, 'room for a passkey with an ML-DSA-87 signature');
+  assert.ok(MAX_APPROVALS >= 1);
+});
+
+test('the limiter with an allowance of nothing refuses everyone', () => {
+  const none = createWindowLimiter({ perClient: 0, overall: 10, windowMs: 1_000, now: () => 0 });
+  assert.equal(none.take('a'), false);
+  const closed = createWindowLimiter({ perClient: 10, overall: 0, windowMs: 1_000, now: () => 0 });
+  assert.equal(closed.take('a'), false);
+  assert.equal(closed.take('b'), false);
+});
+
+test('the limiter keeps clients apart, and a clock that steps back opens no new window', () => {
+  let time = 10_000;
+  const limiter = createWindowLimiter({ perClient: 1, overall: 100, windowMs: 1_000, now: () => time });
+  for (const client of ['a', 'b', 'c', '']) assert.equal(limiter.take(client), true, `first request by "${client}"`);
+  for (const client of ['a', 'b', 'c', '']) assert.equal(limiter.take(client), false, `second request by "${client}"`);
+  time = 5_000;
+  assert.equal(limiter.take('a'), false, 'an earlier time is still the same window');
+  time = 10_999;
+  assert.equal(limiter.take('a'), false);
+  time = 11_000;
+  assert.equal(limiter.take('a'), true, 'exactly one window later');
+});
+
+test('the limiter counts each window from its first request after the last one ended', () => {
+  let time = 0;
+  const limiter = createWindowLimiter({ perClient: 1, overall: 5, windowMs: 1_000, now: () => time });
+  assert.equal(limiter.take('a'), true);
+  // A long quiet time, then a request: the new window starts then, not at a multiple of the length.
+  time = 2_500;
+  assert.equal(limiter.take('a'), true);
+  time = 3_499;
+  assert.equal(limiter.take('a'), false);
+  time = 3_500;
+  assert.equal(limiter.take('a'), true);
+});
+
+test('the limiter works with the real clock when none is given', () => {
+  const limiter = createWindowLimiter({ perClient: 2, overall: 2, windowMs: 3_600_000 });
+  assert.equal(limiter.take('a'), true);
+  assert.equal(limiter.take('b'), true);
+  assert.equal(limiter.take('c'), false);
+});
+
+test('settings: a limit in stroops takes up to fifteen digits and nothing but digits', () => {
+  assert.equal(stroopsSetting('9'.repeat(15), 7n, 'X'), 999_999_999_999_999n);
+  assert.equal(stroopsSetting(' 42 ', 7n, 'X'), 42n);
+  assert.equal(stroopsSetting('007', 7n, 'X'), 7n);
+  assert.equal(stroopsSetting('500000000', 7n, 'X'), 500_000_000n);
+  for (const bad of ['+5', '5 0', '5,000', '5_000', '٥', '5n', 'Infinity', '0.0', '-0']) {
+    assert.throws(() => stroopsSetting(bad, 7n, 'MAX_FEE_STROOPS'), /MAX_FEE_STROOPS must be a whole number of stroops/, bad);
+  }
+});
+
+test('settings: a list keeps its order and its repeats, and drops only what is empty', () => {
+  assert.deepEqual(listSetting('one'), ['one']);
+  assert.deepEqual(listSetting(' , ,, '), []);
+  assert.deepEqual(listSetting('b,a,b'), ['b', 'a', 'b']);
+  assert.deepEqual(listSetting('https://a.example, https://b.example:8443'), ['https://a.example', 'https://b.example:8443']);
+  // Only commas separate. A space inside an entry stays, so a mistyped list matches nothing.
+  assert.deepEqual(listSetting('a b'), ['a b']);
+  assert.deepEqual(listSetting('a\n,b\t'), ['a', 'b']);
+});

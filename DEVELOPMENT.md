@@ -33,7 +33,8 @@ All commands run from the repository root.
 
 | Command | What it does |
 |---|---|
-| `pnpm test` | Runs the unit tests of the engine and of the fee sponsor's rules. Needs Node only, no install |
+| `pnpm test` | Runs all unit tests: the engine, the fee sponsor and the demo site. The sponsor's tests that read transaction data need the SDK, so run `pnpm install` first |
+| `pnpm test:quick` | Runs the tests that need Node only and no install: the engine, the fee sponsor's rules and the demo site |
 | `pnpm typecheck` | Type-checks the engine, the app and the fee sponsor |
 | `pnpm web` | Starts the app's development server on port 8081 |
 | `pnpm sponsor` | Starts the fee sponsor for development on port 8787 |
@@ -44,10 +45,10 @@ All commands run from the repository root.
 | `pnpm audit` | Lists known security advisories for the dependencies |
 | `pnpm install --frozen-lockfile` | Installs exactly what the lockfile says and fails if it is out of date. This is what CI runs |
 
-The tests also run without pnpm:
+The quick tests also run without pnpm and without an install:
 
 ```sh
-node --experimental-strip-types --test "packages/*/src/**/*.test.ts" "services/*/src/**/*.test.ts"
+node --experimental-strip-types --test "packages/*/src/**/*.test.ts" "services/*/src/rules.test.ts" "demo/tests/*.test.mjs"
 ```
 
 ## Run the app

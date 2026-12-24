@@ -116,7 +116,9 @@ To stop the sponsor at once, remove `SPONSOR_SECRET` and redeploy. The function 
 pnpm test
 ```
 
-The rules have unit tests in `src/rules.test.ts`. They need Node only.
+The rules have unit tests in `src/rules.test.ts`. They need Node only, and `pnpm test:quick` runs them without an install.
+
+Three more files need the SDK, so they run after `pnpm install`. `src/read.test.ts` covers how a request is taken apart. `src/sponsor.test.ts` covers the service's answers up to the point where it would reach the network. `src/settings.test.ts` covers the settings.
 
 ## Where things are
 

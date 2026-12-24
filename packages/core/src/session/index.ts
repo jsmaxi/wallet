@@ -59,6 +59,8 @@ function checked(wallet: Wallet): Wallet {
   return { address: parsed.text, passkeyId: wallet.passkeyId };
 }
 
+const NOT_THE_ONE_CHOSEN = 'Another wallet opened than the one that was chosen.';
+
 export function createSession(account: AccountPort): Session {
   let state: SessionState = { status: 'starting', wallet: null, busy: null, error: null };
   const listeners = new Set<() => void>();
@@ -120,16 +122,29 @@ export function createSession(account: AccountPort): Session {
       return started;
     },
     create: (label) => open('creating', () => account.create(label)),
-    signIn: (only) => open('signing-in', () => account.signIn(only)),
+    signIn: (only) => open('signing-in', async () => {
+      if (!only) return account.signIn();
+      const asked = checked(only);
+      const opened = checked(await account.signIn(asked));
+      if (opened.address !== asked.address) {
+        // The provider was told which wallet to open and opened another. That one must not stay
+        // open there either, or a reload would find it signed in.
+        await account.signOut().catch(() => {});
+        throw new Error(NOT_THE_ONE_CHOSEN);
+      }
+      return opened;
+    }),
     createAnother: (label) => replace('creating', () => account.create(label)),
     signInAnother: () => replace('signing-in', () => account.signIn()),
     switchTo(wallet) {
-      if (state.wallet?.address === wallet.address) return Promise.resolve();
+      // Addresses are compared in their one tidy spelling, whoever wrote them.
+      const named = parseAddress(wallet.address);
+      if (named.ok && state.wallet?.address === named.text) return Promise.resolve();
       return replace('switching', async () => {
         const asked = checked(wallet);
-        const opened = await account.open(asked);
+        const opened = checked(await account.open(asked));
         // The provider was told which wallet to open. Anything else is not what was pressed.
-        if (opened.address !== asked.address) throw new Error('Another wallet opened than the one that was chosen.');
+        if (opened.address !== asked.address) throw new Error(NOT_THE_ONE_CHOSEN);
         return opened;
       });
     },

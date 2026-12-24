@@ -3,7 +3,8 @@
   "private": true,
   "packageManager": "pnpm@11.29.1+sha512.c13adfdbf6ba9addb9714ca4dc9538819d49c16ed3f142ff1d509c259df825378f6884aa6c673b0c67ded5d08e7ca5e052393a4d638f72ef3981472989836c73",
   "scripts": {
-    "test": "node --experimental-strip-types --test \"packages/*/src/**/*.test.ts\" \"services/*/src/**/*.test.ts\"",
+    "test": "node --experimental-strip-types --test \"packages/*/src/**/*.test.ts\" \"services/*/src/**/*.test.ts\" \"demo/tests/*.test.mjs\"",
+    "test:quick": "node --experimental-strip-types --test \"packages/*/src/**/*.test.ts\" \"services/*/src/rules.test.ts\" \"demo/tests/*.test.mjs\"",
     "web": "pnpm --filter mobile web",
     "sponsor": "pnpm --filter @jayx/api dev",
     "build:api": "node services/api/build.mjs",

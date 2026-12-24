@@ -61,12 +61,10 @@ export function pressAmountKey(text: string, key: AmountKey, decimals: number): 
     if (decimals === 0 || separator) return text;
     return text === '' ? '0.' : `${text}.`;
   }
-  if (separator) {
-    if (text.length - separator.index - 1 >= decimals) return text;
-    return text + key;
-  }
+  if (separator && text.length - separator.index - 1 >= decimals) return text;
   // No number starts with a needless zero: the next digit takes its place.
-  const next = text === '0' ? key : text + key;
+  const next = !separator && text === '0' ? key : text + key;
+  // Too large is checked behind the separator as well: a decimal can be the digit that tips it over.
   const parsed = parseAmount(next, decimals);
   return !parsed.ok && parsed.problem === 'too-large' ? text : next;
 }

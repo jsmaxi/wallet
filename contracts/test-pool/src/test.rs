@@ -257,3 +257,143 @@ fn a_pool_needs_two_different_tokens() {
 
     e.register(TestPool, (token.clone(), token));
 }
+
+// ---------------------------------------------------------------------------------------------
+// More on the rule, on what a quote and a gift do, and on what is refused
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn the_rule_at_its_edges() {
+    // Nothing paid in pays nothing.
+    assert_eq!(pays_out(FILL_A, FILL_B, 0), Some(0));
+    // Two units: one counts after the fee, and it buys 9 units of the other token.
+    assert_eq!(pays_out(FILL_A, FILL_B, 2), Some(9));
+    // Nothing held of the token that is paid out: nothing to pay.
+    assert_eq!(pays_out(FILL_A, 0, 10 * ONE), Some(0));
+    // Nothing held and nothing counted: no answer.
+    assert_eq!(pays_out(0, FILL_B, 0), None);
+}
+
+#[test]
+fn the_fee_is_three_in_a_thousand() {
+    // A trade that is tiny beside the pool gets almost the plain rate, less the fee.
+    let billion = 1_000_000_000 * ONE;
+    assert_eq!(pays_out(billion, billion, 1_000 * ONE), Some(9_969_990_059));
+}
+
+#[test]
+fn a_larger_trade_gets_a_worse_rate_and_never_empties_the_pool() {
+    let small = pays_out(FILL_A, FILL_B, 10 * ONE).unwrap();
+    let large = pays_out(FILL_A, FILL_B, 100 * ONE).unwrap();
+    assert_eq!(large, 9_496_594_751);
+    assert!(large > small);
+    assert!(large < 10 * small);
+
+    // A billion tokens paid in still leave something in the pool.
+    let huge = pays_out(FILL_A, FILL_B, 1_000_000_000 * ONE).unwrap();
+    assert_eq!(huge, 199_999_598_797);
+    assert!(huge < FILL_B);
+}
+
+#[test]
+fn a_quote_moves_nothing_and_asks_nobody() {
+    let e = Env::default();
+    let w = world(&e, FILL_A, FILL_B);
+
+    let quoted = w.pool.quote(&w.a.address, &(10 * ONE));
+    assert!(e.auths().is_empty());
+
+    assert_eq!(quoted, 992_054_607);
+    assert_eq!(w.pool.quote(&w.a.address, &(10 * ONE)), quoted);
+    assert_eq!(w.pool.reserves(), (FILL_A, FILL_B));
+    assert_eq!(w.a.balance(&w.user), 1_000 * ONE);
+    assert_eq!(w.b.balance(&w.user), 1_000 * ONE);
+}
+
+#[test]
+fn the_second_of_two_equal_swaps_pays_less() {
+    let e = Env::default();
+    let w = world(&e, FILL_A, FILL_B);
+    let amount = 10 * ONE;
+    w.a.approve(&w.user, &w.pool.address, &(2 * amount), &PERMISSION_ENDS);
+
+    let first = w.pool.swap(&w.user, &w.a.address, &amount, &0);
+    let second = w.pool.swap(&w.user, &w.a.address, &amount, &0);
+
+    assert_eq!(first, 992_054_607);
+    assert_eq!(second, 982_246_872);
+    assert_eq!(w.pool.reserves(), (FILL_A + 2 * amount, FILL_B - first - second));
+    // The permission was for both, and both used it up.
+    assert_eq!(w.a.allowance(&w.user, &w.pool.address), 0);
+}
+
+#[test]
+fn tokens_sent_to_the_pool_add_to_what_it_holds_and_move_the_price() {
+    let e = Env::default();
+    let w = world(&e, FILL_A, FILL_B);
+
+    w.a.transfer(&w.user, &w.pool.address, &(100 * ONE));
+
+    assert_eq!(w.pool.reserves(), (FILL_A + 100 * ONE, FILL_B));
+    // More of A in the pool makes A worth less to it.
+    assert_eq!(w.pool.quote(&w.a.address, &(10 * ONE)), 945_037_133);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #2)")]
+fn an_amount_below_zero_is_refused() {
+    let e = Env::default();
+    let w = world(&e, FILL_A, FILL_B);
+
+    w.pool.quote(&w.a.address, &-1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #2)")]
+fn a_swap_of_nothing_is_refused() {
+    let e = Env::default();
+    let w = world(&e, FILL_A, FILL_B);
+
+    w.pool.swap(&w.user, &w.a.address, &0, &0);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_swap_of_a_token_that_is_not_in_the_pool_is_refused() {
+    let e = Env::default();
+    let w = world(&e, FILL_A, FILL_B);
+    let other = e.register_stellar_asset_contract_v2(Address::generate(&e)).address();
+
+    w.pool.swap(&w.user, &other, &ONE, &0);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #3)")]
+fn a_pool_without_the_token_that_is_paid_in_has_no_price() {
+    let e = Env::default();
+    let w = world(&e, 0, FILL_B);
+
+    w.pool.quote(&w.a.address, &ONE);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #5)")]
+fn the_minimum_is_checked_before_anything_is_taken() {
+    let e = Env::default();
+    let w = world(&e, FILL_A, FILL_B);
+
+    // No permission on the token was given. The swap stops at the minimum, before it reaches for the token.
+    w.pool.swap(&w.user, &w.a.address, &(10 * ONE), &992_054_608);
+}
+
+#[test]
+#[should_panic]
+fn a_swap_of_more_than_the_user_holds_fails() {
+    let e = Env::default();
+    let w = world(&e, FILL_A, FILL_B);
+    // The user holds 1,000 of each token.
+    let amount = 1_001 * ONE;
+    w.a.approve(&w.user, &w.pool.address, &amount, &PERMISSION_ENDS);
+
+    w.pool.swap(&w.user, &w.a.address, &amount, &0);
+}

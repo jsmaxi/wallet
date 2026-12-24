@@ -239,3 +239,211 @@ test('the drawing has exactly the dark modules, inside a light border of four', 
     }
   }
 });
+
+// ---------------------------------------------------------------------------------------------
+// More cases: byte mode worked by hand, every version's edge in both modes, every version's fixed
+// patterns, the format bits' spacing, drawings of hand-made codes.
+// ---------------------------------------------------------------------------------------------
+
+test('qr: one lower-case letter gives the codewords worked out by hand', () => {
+  // Mode 0100, count 00000001, the letter 01100001, terminator 0000, then the two pad bytes in turn.
+  const { version, mode, codewords } = qrDataCodewords('a');
+  assert.equal(version, 1);
+  assert.equal(mode, 'bytes');
+  assert.deepEqual(codewords, [0x40, 0x16, 0x10, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec]);
+});
+
+test('qr: one character of the compact kind gives the codewords worked out by hand', () => {
+  // Mode 0010, count 000000001, "A" is 10 as six bits 001010, terminator 0000, one bit to fill the byte.
+  const { version, mode, codewords } = qrDataCodewords('A');
+  assert.equal(version, 1);
+  assert.equal(mode, 'alphanumeric');
+  assert.deepEqual(codewords.slice(0, 3), [0x20, 0x09, 0x40]);
+  assert.deepEqual(codewords.slice(3), [0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec]);
+});
+
+test('qr: the data always fills its version exactly, whatever the length of the text', () => {
+  const capacity = [16, 28, 44, 64, 86, 108];
+  for (const text of ['', 'A', 'X'.repeat(20), 'X'.repeat(21), 'X'.repeat(90), 'X'.repeat(154), 'y', 'y'.repeat(14), 'y'.repeat(15), 'y'.repeat(106), WALLET]) {
+    const { version, codewords } = qrDataCodewords(text);
+    assert.equal(codewords.length, capacity[version - 1], `${text.length} characters`);
+    assert.ok(codewords.every((value) => Number.isInteger(value) && value >= 0 && value <= 255));
+  }
+});
+
+test('qr: text that fills a version to the last bit has no terminator and no padding', () => {
+  // Byte mode, version 1: 4 + 8 + 14 * 8 = 124 of 128 bits, so the terminator is the last four bits.
+  const fourteen = qrDataCodewords('y'.repeat(14)).codewords;
+  assert.equal(fourteen.at(-1), (0x79 << 4) & 0xff);
+  assert.equal(fourteen.includes(0xec), false);
+  // The compact mode, version 1: 20 characters are 4 + 9 + 110 = 123 bits, then four bits of terminator and one to fill.
+  const twenty = qrDataCodewords('X'.repeat(20)).codewords;
+  assert.equal(twenty.length, 16);
+  assert.equal(twenty.includes(0xec), false);
+});
+
+test('qr: every version\'s last fitting length and first too-long length, in both modes', () => {
+  const version = (text: string) => qrDataCodewords(text).version;
+  // The compact mode: 13 bits, then 11 for each pair of characters and 6 for an odd one.
+  for (const [fits, v] of [[20, 1], [38, 2], [61, 3], [90, 4], [122, 5], [154, 6]] as const) {
+    assert.equal(version('X'.repeat(fits)), v, `${fits} characters`);
+    if (v < 6) assert.equal(version('X'.repeat(fits + 1)), v + 1, `${fits + 1} characters`);
+  }
+  // Byte mode: 12 bits, then 8 for each byte.
+  for (const [fits, v] of [[14, 1], [26, 2], [42, 3], [62, 4], [84, 5], [106, 6]] as const) {
+    assert.equal(version('y'.repeat(fits)), v, `${fits} bytes`);
+    if (v < 6) assert.equal(version('y'.repeat(fits + 1)), v + 1, `${fits + 1} bytes`);
+  }
+});
+
+test('qr: texts at the edges of the larger versions read back whole', () => {
+  for (const text of ['X'.repeat(39), 'X'.repeat(91), 'X'.repeat(123), 'y'.repeat(26), 'y'.repeat(27), 'y'.repeat(42), 'y'.repeat(43), 'y'.repeat(62), 'y'.repeat(63), 'y'.repeat(84), 'y'.repeat(85)]) {
+    assert.equal(read(encodeQr(text)), text, `${text[0]} times ${text.length}`);
+  }
+});
+
+test('qr: an empty text is a code too, and reads back as nothing', () => {
+  const code = encodeQr('');
+  assert.equal(code.version, 1);
+  assert.equal(code.mode, 'bytes');
+  assert.equal(read(code), '');
+});
+
+test('qr: each of the 45 compact characters keeps the compact mode, one other character ends it', () => {
+  for (const character of ALPHANUMERIC) {
+    assert.equal(qrDataCodewords(character).mode, 'alphanumeric', JSON.stringify(character));
+    assert.equal(read(encodeQr(`A${character}Z`)), `A${character}Z`);
+  }
+  for (const character of ['a', 'z', '#', '_', '\n', '\u00c9', '=', '?', '&', ',']) {
+    assert.equal(qrDataCodewords(`ABC${character}`).mode, 'bytes', JSON.stringify(character));
+  }
+});
+
+test('qr: an address in lower case needs the larger code, which is why it is shown in upper case', () => {
+  const upper = encodeQr(WALLET);
+  const lower = encodeQr(WALLET.toLowerCase());
+  assert.equal(upper.version, 3);
+  assert.equal(lower.version, 4);
+  assert.equal(lower.mode, 'bytes');
+  assert.equal(read(lower), WALLET.toLowerCase());
+});
+
+test('qr: length is counted in bytes, so characters outside plain text take more room', () => {
+  // Two bytes each: 53 fit in version 6, 54 do not.
+  assert.equal(encodeQr('\u00e9'.repeat(53)).version, 6);
+  assert.throws(() => encodeQr('\u00e9'.repeat(54)), RangeError);
+  // Three bytes each.
+  assert.equal(read(encodeQr('\u20ac'.repeat(35))), '\u20ac'.repeat(35));
+  assert.throws(() => encodeQr('\u20ac'.repeat(36)), RangeError);
+  // Four bytes each.
+  assert.equal(read(encodeQr('\uD83D\uDE42'.repeat(26))), '\uD83D\uDE42'.repeat(26));
+  assert.throws(() => encodeQr('\uD83D\uDE42'.repeat(27)), RangeError);
+  assert.equal(qrDataCodewords('\u00e9').codewords[1], 0x2c);   // count 2: 0000 0010 after the mode, then 1100 of the first byte
+  assert.throws(() => qrDataCodewords('X'.repeat(600)), RangeError);
+  assert.throws(() => qrDataCodewords('y'.repeat(300)), RangeError);
+});
+
+test('qr: every version has its size, its three corner patterns, its timing lines and its dark module', () => {
+  const finder = ['1111111', '1000001', '1011101', '1011101', '1011101', '1000001', '1111111'];
+  const texts = ['HELLO', 'X'.repeat(30), 'X'.repeat(50), 'X'.repeat(80), 'X'.repeat(100), 'X'.repeat(140)];
+  texts.forEach((text, index) => {
+    const code = encodeQr(text);
+    const { size, modules: m } = code;
+    assert.equal(code.version, index + 1);
+    assert.equal(size, 21 + 4 * index);
+    assert.equal(m.length, size);
+    assert.ok(m.every((row) => row.length === size && row.every((value) => typeof value === 'boolean')));
+    for (const [top, left] of [[0, 0], [0, size - 7], [size - 7, 0]] as const) {
+      for (let r = 0; r < 7; r++) assert.equal(m[top + r]!.slice(left, left + 7).map((v) => (v ? '1' : '0')).join(''), finder[r], `version ${code.version}`);
+    }
+    for (let i = 8; i < size - 8; i++) {
+      assert.equal(m[6]![i], i % 2 === 0);
+      assert.equal(m[i]![6], i % 2 === 0);
+    }
+    assert.equal(m[size - 8]![8], true);
+    assert.ok(Number.isInteger(code.mask) && code.mask >= 0 && code.mask <= 7);
+    if (code.version >= 2) {
+      // The alignment pattern: dark ring, light ring, dark centre.
+      const centre = size - 7;
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) assert.equal(m[centre + dr]![centre + dc], Math.max(Math.abs(dr), Math.abs(dc)) !== 1, `version ${code.version}`);
+      }
+    }
+    assert.equal(read(code), text);
+  });
+});
+
+test('qr: a code is neither mostly dark nor mostly light', () => {
+  for (const text of [WALLET, ACCOUNT, 'A', 'X'.repeat(154), 'y'.repeat(106), '0'.repeat(100), ' '.repeat(60)]) {
+    const code = encodeQr(text);
+    const dark = code.modules.flat().filter(Boolean).length;
+    const share = dark / (code.size * code.size);
+    assert.ok(share > 0.35 && share < 0.65, `${text.slice(0, 8)}: ${Math.round(share * 100)}% dark`);
+  }
+});
+
+test('qr: any two format words differ in at least seven places, so a smudge cannot turn one mask into another', () => {
+  const words = [0, 1, 2, 3, 4, 5, 6, 7].map(qrFormatBits);
+  for (const word of words) assert.ok(word > 0 && word < 1 << 15);
+  for (let a = 0; a < 8; a++) {
+    for (let b = a + 1; b < 8; b++) {
+      let differ = 0;
+      for (let bit = 0; bit < 15; bit++) if (((words[a]! ^ words[b]!) >>> bit) & 1) differ += 1;
+      assert.ok(differ >= 7, `masks ${a} and ${b} differ in ${differ} places`);
+    }
+  }
+});
+
+test('qr: error correction of nothing is nothing, one codeword of it is the sum, and it adds up', () => {
+  assert.deepEqual(reedSolomon([0, 0, 0, 0], 10), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(reedSolomon([], 5), [0, 0, 0, 0, 0]);
+  // With one codeword the generator is x + 1, and the remainder is all data bytes added without carry.
+  assert.deepEqual(reedSolomon([0x12, 0x34, 0x56], 1), [0x12 ^ 0x34 ^ 0x56]);
+  assert.deepEqual(reedSolomon([0xff], 1), [0xff]);
+  // The codewords of two blocks added together are the codewords of the two blocks' sum.
+  const a = Array.from({ length: 20 }, (_unused, i) => (i * 29 + 3) % 256);
+  const b = Array.from({ length: 20 }, (_unused, i) => (i * 101 + 77) % 256);
+  for (const count of [10, 16, 26]) {
+    const sum = reedSolomon(a.map((value, i) => value ^ b[i]!), count);
+    const each = reedSolomon(a, count).map((value, i) => value ^ reedSolomon(b, count)[i]!);
+    assert.deepEqual(sum, each, `count ${count}`);
+    assert.equal(sum.length, count);
+  }
+  // The data given is left as it was.
+  const kept = [...a];
+  reedSolomon(a, 18);
+  assert.deepEqual(a, kept);
+});
+
+test('qr: one changed character changes the code, and a code handed out is the caller\'s own', () => {
+  const changed = `${WALLET.slice(0, -1)}${WALLET.endsWith('A') ? 'B' : 'A'}`;
+  assert.notDeepEqual(encodeQr(WALLET).modules, encodeQr(changed).modules);
+  const first = encodeQr(WALLET);
+  const before = JSON.stringify(first.modules);
+  for (const row of first.modules) row.fill(true);
+  assert.equal(JSON.stringify(encodeQr(WALLET).modules), before);
+});
+
+test('qr: the drawing of a small hand-made code is exactly its runs of dark modules', () => {
+  const code = (modules: boolean[][]): QrCode => ({ version: 1, size: modules.length, mask: 0, mode: 'bytes', modules });
+  const T = true;
+  const F = false;
+  const path = (svg: string) => /<path d="([^"]*)"/.exec(svg)?.[1];
+  assert.equal(path(qrSvg(code([[T, T], [F, T]]))), 'M4 4h2v1h-2zM5 5h1v1h-1z');
+  // Two runs in one row, one of them ending at the edge.
+  assert.equal(path(qrSvg(code([[T, F, T, T], [F, F, F, F], [F, T, T, F], [T, F, F, T]]))), 'M4 4h1v1h-1zM6 4h2v1h-2zM5 6h2v1h-2zM4 7h1v1h-1zM7 7h1v1h-1z');
+  // Nothing dark: an empty path on the white ground.
+  const blank = qrSvg(code([[F, F], [F, F]]));
+  assert.equal(path(blank), '');
+  assert.match(blank, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 10 10" shape-rendering="crispEdges"><rect width="10" height="10" fill="#fff"\/><path d="" fill="#000"\/><\/svg>$/);
+  // All dark: one rectangle for each row.
+  assert.equal(path(qrSvg(code([[T, T, T], [T, T, T], [T, T, T]]))), 'M4 4h3v1h-3zM4 5h3v1h-3zM4 6h3v1h-3z');
+});
+
+test('qr: the drawing of a real code is one piece of markup with nothing in it but numbers and path letters', () => {
+  for (const text of [WALLET, 'y'.repeat(106), '<svg onload="x">&"\'']) {
+    const svg = qrSvg(encodeQr(text));
+    assert.match(svg, /^<svg [^<>]*><rect [^<>]*\/><path d="[Mhvz0-9 -]*" fill="#000"\/><\/svg>$/);
+    assert.equal(svg.includes(text.slice(0, 8)), false);
+  }
+});

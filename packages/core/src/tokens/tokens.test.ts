@@ -6,9 +6,10 @@ import { createBalances } from '../balances/index.ts';
 import { createActivity } from '../activity/index.ts';
 import type { TokenEvent } from '../activity/index.ts';
 import {
-  ADDED_TOKENS_MAX, checkToken, createTokens, readTokenAsk, readTokenList, readTokens, searchTokenList, sponsorPaysToken, tokenOrigin, tokenKind,
+  ADDED_TOKENS_MAX, IGNORED_MAX, LIST_ENTRIES_MAX, checkToken, createTokens, readTokenAsk, readTokenList, readTokens, searchTokenList, sponsorPaysToken, tokenOrigin, tokenKind,
 } from './index.ts';
-import type { TokenCandidate, TokenFacts, TokensSaved } from './index.ts';
+import type { ListEntry, TokenCandidate, TokenFacts, TokensSaved } from './index.ts';
+import { encodeStrKey } from '../address/strkey.ts';
 
 // Addresses in a valid form, borrowed from the network settings. What they are there does not matter here.
 const BUILT_IN = TESTNET.tokens;
@@ -361,4 +362,397 @@ test('activity: contracts that are not listed and sent something are counted, ne
   // What was kept is checked like anything from storage.
   const spoiled = { from: 100, to: 201, items: [], unlisted: [{ contract: 'x', events: 1, ledger: 120 }, { contract: C1, events: 0, ledger: 120 }, { contract: C1, events: 1, ledger: 999 }, 'nonsense'] };
   assert.deepEqual(createActivity({ ...options, saved: spoiled }).getState().unlisted, []);
+});
+
+// As many different contract addresses as a test needs. Made up: byte patterns nobody deployed.
+const numbered = (n: number): string => {
+  const bytes = new Uint8Array(32).fill(0xa5);
+  bytes[30] = n >> 8;
+  bytes[31] = n & 255;
+  return encodeStrKey('contract', bytes);
+};
+const short = (text: string) => `${text.slice(0, 4)}…${text.slice(-4)}`;
+const entriesOf = (assets: unknown[]): { entries: ListEntry[]; leftOut: number } => {
+  const read = readTokenList({ assets }, 'testnet');
+  assert.ok(read.ok);
+  return { entries: read.list.entries, leftOut: read.list.leftOut };
+};
+
+test('a list longer than the wallet takes is cut at its end, and the rest is counted', () => {
+  const assets = Array.from({ length: LIST_ENTRIES_MAX + 1 }, (_, n) => ({ contract: numbered(n) }));
+  const exact = entriesOf(assets.slice(0, LIST_ENTRIES_MAX));
+  assert.deepEqual([exact.entries.length, exact.leftOut], [LIST_ENTRIES_MAX, 0]);
+  const over = entriesOf(assets);
+  assert.deepEqual([over.entries.length, over.leftOut], [LIST_ENTRIES_MAX, 1]);
+  assert.equal(over.entries[LIST_ENTRIES_MAX - 1]?.contract, numbered(LIST_ENTRIES_MAX - 1));
+  // Entries that are left out for another reason do not use up the room.
+  const mixed = entriesOf([...Array.from({ length: 10 }, () => 'nonsense'), ...assets]);
+  assert.deepEqual([mixed.entries.length, mixed.leftOut], [LIST_ENTRIES_MAX, 11]);
+});
+
+test('list entries at the edges: decimals, the network\'s own token, codes and issuers that are not what they should be', () => {
+  const { entries, leftOut } = entriesOf([
+    { contract: numbered(1), decimals: 0 },
+    { contract: numbered(2), decimals: 18 },
+    { contract: numbered(3), decimals: 19 },
+    { contract: numbered(4), decimals: -1 },
+    { contract: numbered(5), decimals: 1.5 },
+    { contract: numbered(6), decimals: '7' },
+    { contract: numbered(7), decimals: null, code: null, issuer: null },
+    { contract: numbered(8), code: 'native' },                      // the network's own token, which is built in
+    { contract: numbered(9), code: 'native', issuer: G1 },          // someone's asset with that code
+    { contract: numbered(10), code: 7 },
+    { contract: numbered(11), code: '' },
+    { contract: numbered(12), code: 'ABCDEFGHIJKL' },               // twelve: the longest code
+    { contract: numbered(13), code: 'ABCDEFGHIJKLM' },
+    { contract: numbered(14), code: 'ABC', issuer: C1 },            // a contract where an account belongs
+    { contract: numbered(15), code: 'ABC', issuer: '' },
+    { contract: numbered(16), code: 'ABC', issuer: `${G1.slice(0, 55)}G` },   // a mistyped issuer
+    null, [], 7,
+  ]);
+  assert.deepEqual(entries.map((entry) => [entry.contract, entry.code, entry.issuer, entry.decimals]), [
+    [numbered(1), null, null, 0],
+    [numbered(2), null, null, 18],
+    [numbered(7), null, null, null],
+    [numbered(9), 'native', G1, null],
+    [numbered(12), 'ABCDEFGHIJKL', null, null],
+  ]);
+  assert.equal(leftOut, 14);
+});
+
+test('a contract address in small letters is the same contract', () => {
+  const { entries, leftOut } = entriesOf([
+    { contract: C1.toLowerCase(), code: 'abc', issuer: G1.toLowerCase() },
+    { contract: C1 },
+    { contract: ` ${C2} ` },
+  ]);
+  // The addresses are kept in their one written form. A code is kept as it was written: codes tell large and small letters apart.
+  assert.deepEqual(entries.map((entry) => [entry.contract, entry.code, entry.issuer]), [[C1, 'abc', G1], [C2, null, null]]);
+  assert.equal(leftOut, 1);
+});
+
+test('the names and the site of a list are kept only in a plain form, and only so long', () => {
+  const longest = `${'a.'.repeat(126)}a`;
+  const site = (domain: unknown) => entriesOf([{ contract: C1, domain }]).entries[0]?.site;
+  assert.equal(site('Sub.Example-Site.ORG'), 'sub.example-site.org');
+  assert.equal(longest.length, 253);
+  assert.equal(site(longest), longest);
+  assert.equal(site(`${longest}a`), null);
+  for (const bad of ['localhost', 'exa mple.org', 'https://example.org', 'example.org/win', '-bad.org', 'bad-.org', 'example.org.', '.example.org', 'ex_ample.org', 'exаmple.org', '', 7, null]) {
+    assert.equal(site(bad), null, String(bad));
+  }
+  const name = (text: unknown) => entriesOf([{ contract: C1, name: text }]).entries[0]?.name;
+  assert.equal(name('A'.repeat(40)), 'A'.repeat(32));
+  assert.equal(name('  many   spaces\n and\ttabs '), 'many spaces and tabs');
+  assert.equal(name('Tether\u200bUSD'), 'Tether USD');
+  assert.equal(name(`${'A'.repeat(31)} B`), 'A'.repeat(31));
+  for (const nothing of ['', '   ', '<<<>>>', '¡¿', 7, null, ['Alpha']]) assert.equal(name(nothing), null, String(nothing));
+
+  const bare = readTokenList({ assets: [] }, 'testnet');
+  assert.ok(bare.ok);
+  assert.deepEqual([bare.list.name, bare.list.provider, bare.list.description, bare.list.entries, bare.list.leftOut], ['A list without a name', 'not named', null, [], 0]);
+  const wordy = readTokenList({ name: 'N'.repeat(31), provider: 'P'.repeat(51), description: 'D'.repeat(151), assets: [] }, 'testnet');
+  assert.ok(wordy.ok);
+  assert.deepEqual([wordy.list.name.length, wordy.list.provider.length, wordy.list.description?.length], [30, 50, 150]);
+  const signs = readTokenList({ name: '***', provider: 7, description: '!!!', assets: [] }, 'testnet');
+  assert.ok(signs.ok);
+  assert.deepEqual([signs.list.name, signs.list.provider, signs.list.description], ['A list without a name', 'not named', null]);
+});
+
+test('a list that names its network must name this one, letter for letter', () => {
+  for (const network of ['TESTNET', 'testnet ', 'public', '', null, 7, ['testnet']]) {
+    const read = readTokenList({ network, assets: [{ contract: C1 }] }, 'testnet');
+    assert.ok(!read.ok && read.problem === 'other-network', String(network));
+  }
+  assert.ok(readTokenList({ network: 'public', assets: [] }, 'public').ok);
+  // What is no list at all is said to be that, whatever network it names.
+  const neither = readTokenList({ network: 'public', assets: 'many' }, 'testnet');
+  assert.ok(!neither.ok && neither.problem === 'not-a-list');
+});
+
+test('search: a code or a name matches anywhere, an address only from its start', () => {
+  const { entries } = entriesOf([
+    { code: 'ABC', issuer: G1, contract: C1, name: 'Alpha Coin' },
+    { code: 'XYZ', issuer: G2, contract: C2, name: 'Other' },
+    { contract: C3 },
+  ]);
+  assert.deepEqual(searchTokenList(entries, 'B').map((entry) => entry.code), ['ABC']);
+  assert.deepEqual(searchTokenList(entries, 'COIN').map((entry) => entry.code), ['ABC']);
+  assert.deepEqual(searchTokenList(entries, C2.slice(8, 20)), []);
+  assert.deepEqual(searchTokenList(entries, G2.slice(8, 20)), []);
+  assert.deepEqual(searchTokenList(entries, C3).map((entry) => entry.contract), [C3]);
+  assert.deepEqual(searchTokenList(entries, `${C3}A`), []);
+  // Only spaces is nothing typed: the list as it is.
+  assert.equal(searchTokenList(entries, '  \t '), entries);
+  assert.deepEqual(searchTokenList([], 'abc'), []);
+});
+
+test('"add by address" forgives spacing and small letters, and nothing else', () => {
+  assert.deepEqual(readTokenAsk(`${C1.slice(0, 20)}\n${C1.slice(20, 40)} ${C1.slice(40)}`), { ok: true, ask: { kind: 'contract', contract: C1 } });
+  assert.deepEqual(readTokenAsk(C1.toLowerCase()), { ok: true, ask: { kind: 'contract', contract: C1 } });
+  assert.deepEqual(readTokenAsk(`usdc : ${G1.toLowerCase()}`), { ok: true, ask: { kind: 'asset', code: 'usdc', issuer: G1 } });
+  assert.deepEqual(readTokenAsk(`ABCDEFGHIJKL:${G1}`), { ok: true, ask: { kind: 'asset', code: 'ABCDEFGHIJKL', issuer: G1 } });
+  const problems = (text: string) => { const read = readTokenAsk(text); return read.ok ? 'ok' : read.problem; };
+  assert.equal(problems(' \n\t '), 'empty');
+  assert.equal(problems(`ABCDEFGHIJKLM:${G1}`), 'not-a-token');
+  assert.equal(problems(`:${G1}`), 'not-a-token');
+  assert.equal(problems(`A-B-${G1}`), 'not-a-token');
+  assert.equal(problems(`ABC/${G1}`), 'not-a-token');
+  assert.equal(problems(`ABC:${G1.slice(0, 55)}G`), 'not-a-token');
+  assert.equal(problems(`${C1.slice(0, 55)}${C1.endsWith('A') ? 'B' : 'A'}`), 'not-a-token');
+  assert.equal(problems(C1.slice(0, 55)), 'not-a-token');
+  assert.equal(problems('ab'.repeat(32)), 'not-a-token');
+  assert.equal(problems(G1.toLowerCase()), 'account');
+});
+
+test('a secret key typed into "add by address" is named as one in any spelling, and never repeated', () => {
+  const key = `S${'A'.repeat(55)}`;
+  for (const typed of [key.toLowerCase(), (key.match(/.{4}/g) as string[]).join(' '), ` ${key}\n`, `S${'a'.repeat(27)}\n${'A'.repeat(28)}`]) {
+    const read = readTokenAsk(typed);
+    assert.ok(!read.ok && read.problem === 'secret-key', typed.slice(0, 6));
+    assert.ok(!/AAAA/i.test(read.message));
+  }
+  // One sign too few or too many is not that shape.
+  for (const typed of [key.slice(0, 55), `${key}A`]) {
+    const read = readTokenAsk(typed);
+    assert.ok(!read.ok && read.problem === 'not-a-token');
+    assert.ok(!/AAAA/i.test(read.message));
+  }
+  // After a code it is refused as an issuer, and not repeated either.
+  const after = readTokenAsk(`USDC:${key}`);
+  assert.ok(!after.ok && after.problem === 'not-a-token' && !/AAAA/i.test(after.message));
+});
+
+test('room on the list is looked at after the token is known not to be on it, and before the network\'s answer', () => {
+  const nineteen = Array.from({ length: ADDED_TOKENS_MAX - 1 }, (_, n) => added(numbered(n), `T${n}`));
+  const twenty = [...nineteen, added(numbered(99), 'T99')];
+  const problem = (c: TokenCandidate, f: TokenFacts, listed: TokenInfo[]) => { const check = checkToken(c, f, context(listed)); return check.ok ? 'ok' : check.problem; };
+  assert.equal(problem(candidate(), custom('NEW'), [...BUILT_IN, ...nineteen]), 'ok');
+  assert.equal(problem(candidate(), custom('NEW'), [...BUILT_IN, ...twenty]), 'full');
+  assert.equal(problem(candidate({ contract: numbered(3) }), custom('NEW'), [...BUILT_IN, ...twenty]), 'already-listed');
+  assert.equal(problem(candidate(), { kind: 'unknown', decimals: null, symbol: null, name: null, assetContract: null }, [...BUILT_IN, ...twenty]), 'full');
+  // Built-in tokens take none of the room.
+  assert.equal(problem(candidate(), custom('NEW'), [...BUILT_IN, ...BUILT_IN.map((token, n) => ({ ...token, contract: numbered(200 + n) })), ...nineteen]), 'ok');
+  const full = checkToken(candidate(), custom('NEW'), context([...BUILT_IN, ...twenty]));
+  assert.ok(!full.ok && full.message.includes(String(ADDED_TOKENS_MAX)));
+});
+
+test('a built-in asset contract that does not name itself as a code and an issuer is not added', () => {
+  const problem = (f: Partial<TokenFacts>, c: Partial<TokenCandidate> = {}) => {
+    const check = checkToken(candidate(c), { ...asset('ABC', G1), ...f }, context());
+    return check.ok ? 'ok' : check.problem;
+  };
+  assert.equal(problem({}), 'ok');
+  for (const name of ['native', 'ABC', `ABC:${G1.toLowerCase()}`, `ABC:${C1}`, `ABCDEFGHIJKLM:${G1}`, `:${G1}`, `A B:${G1}`, `ABC:${G1} `, `ABC-${G1}`, '', null]) {
+    assert.equal(problem({ name }), 'does-not-match', String(name));
+  }
+  // The name is right, but the address the network derives from it is another one, or none was derived.
+  assert.equal(problem({ assetContract: null }), 'does-not-match');
+  assert.equal(problem({ assetContract: C1.toLowerCase() }), 'does-not-match');
+  // A code in other letters is another asset.
+  assert.equal(problem({}, { code: 'abc', issuer: G1 }), 'does-not-match');
+  assert.equal(problem({}, { code: 'ABC' }), 'ok');
+  assert.equal(problem({}, { issuer: G1 }), 'ok');
+  // The refusal says which asset the contract does belong to, with the issuer shortened.
+  const other = checkToken(candidate({ code: 'XYZ', issuer: G1 }), asset('ABC', G1), context());
+  assert.ok(!other.ok && other.message.includes('ABC') && other.message.includes(short(G1)) && !other.message.includes(G1));
+  // The decimals a list gives are compared before anything else is believed.
+  const decimals = checkToken(candidate({ decimals: 6 }), asset('ABC', G1), context());
+  assert.ok(!decimals.ok && /6 decimals/.test(decimals.message) && /says 7/.test(decimals.message));
+});
+
+test('a custom contract at the edges: decimals, a code of twelve, letters of another script, a name of nothing', () => {
+  const check = (f: TokenFacts, c: Partial<TokenCandidate> = {}) => checkToken(candidate(c), f, context());
+  const problem = (f: TokenFacts, c: Partial<TokenCandidate> = {}) => { const result = check(f, c); return result.ok ? 'ok' : result.problem; };
+  assert.equal(problem(custom('OWN', 'Own', 0)), 'ok');
+  assert.equal(problem(custom('OWN', 'Own', 18)), 'ok');
+  assert.equal(problem(custom('OWN', 'Own', -1)), 'not-a-token');
+  assert.equal(problem(custom('OWN', 'Own', 1.5)), 'not-a-token');
+  assert.equal(problem({ ...custom('OWN'), decimals: '7' as unknown as number }), 'not-a-token');
+  assert.equal(problem(custom('ABCDEFGHIJKL')), 'ok');
+  assert.equal(problem(custom('ABCDEFGHIJKLM')), 'symbol-unusable');
+  assert.equal(problem(custom('USDС')), 'symbol-unusable');           // the last letter is Cyrillic
+  assert.equal(problem(custom('US DC')), 'symbol-unusable');
+  assert.equal(problem(custom(' USDT')), 'symbol-unusable');
+  assert.equal(problem({ ...custom('OWN'), symbol: null }), 'symbol-unusable');
+  // What a list says is held against what the contract says, letter for letter.
+  assert.equal(problem(custom('Own'), { code: 'OWN' }), 'does-not-match');
+  assert.equal(problem(custom('OWN'), { code: 'OWN', decimals: 7 }), 'ok');
+  assert.equal(problem(custom('OWN', 'Own', 6), { code: 'OWN', decimals: 7 }), 'does-not-match');
+  // A name that is nothing, or nothing once the signs are gone, is replaced by the code. The list's name is never used.
+  for (const name of [null, '', '<<<>>>', '   ']) {
+    const result = check({ ...custom('OWN'), name }, { name: 'What The List Calls It' });
+    assert.ok(result.ok && result.token.name === 'OWN', String(name));
+  }
+  const long = check(custom('OWN', 'N'.repeat(40)));
+  assert.ok(long.ok && long.token.name === 'N'.repeat(32));
+});
+
+test('the caution about a second token with the same code looks at added tokens too, and says where this one comes from', () => {
+  const listed = [...BUILT_IN, added(C2, 'Mine', 'contract')];
+  const own = checkToken(candidate(), custom('MINE'), context(listed));
+  assert.ok(own.ok);
+  assert.deepEqual(own.cautions.map((caution) => caution.code), ['same-code', 'custom-contract']);
+  assert.equal(own.cautions[0]?.title, 'Another Mine is on your list already.');
+  assert.ok(own.cautions[0]?.detail.includes(short(C1)) && /custom contract/.test(own.cautions[0]?.detail ?? ''));
+  const issued = checkToken(candidate(), asset('JTEST', G1), context(listed));
+  assert.ok(issued.ok);
+  assert.deepEqual(issued.cautions.map((caution) => caution.code), ['same-code']);
+  assert.ok(issued.cautions[0]?.detail.includes(short(G1)) && !issued.cautions[0]?.detail.includes(G1));
+  // A code that only starts the same is another code.
+  const longer = checkToken(candidate(), custom('MINE2'), context(listed));
+  assert.ok(longer.ok);
+  assert.deepEqual(longer.cautions.map((caution) => caution.code), ['custom-contract']);
+});
+
+test('a saved list has an end: twenty added tokens, two hundred ignored contracts', () => {
+  const many = Array.from({ length: ADDED_TOKENS_MAX + 5 }, (_, n) => ({ contract: numbered(n), symbol: `T${n}`, name: 'x', decimals: 7, issuer: null, kind: 'contract', source: 'typed', at: 1 }));
+  const ignored = Array.from({ length: IGNORED_MAX + 5 }, (_, n) => numbered(1000 + n));
+  const read = readTokens({ added: many, hidden: [numbered(0), numbered(ADDED_TOKENS_MAX - 1), numbered(ADDED_TOKENS_MAX)], ignored: [numbered(3), ...ignored] }, BUILT_IN);
+  assert.deepEqual(read.added.map((token) => token.symbol), Array.from({ length: ADDED_TOKENS_MAX }, (_, n) => `T${n}`));
+  // A hidden mark on a token that did not fit is dropped with it, and a listed token is not ignored.
+  assert.deepEqual(read.hidden, [numbered(0), numbered(ADDED_TOKENS_MAX - 1)]);
+  assert.equal(read.ignored.length, IGNORED_MAX);
+  assert.deepEqual([read.ignored[0], read.ignored[IGNORED_MAX - 1]], [numbered(1000), numbered(1000 + IGNORED_MAX - 1)]);
+  // Entries that do not pass use up none of the room.
+  const spoiled = readTokens({ added: [...Array.from({ length: 30 }, () => 'nonsense'), ...many] }, BUILT_IN);
+  assert.equal(spoiled.added.length, ADDED_TOKENS_MAX);
+});
+
+test('a saved token brings nothing with it but what the list holds', () => {
+  const base = { contract: C1, symbol: 'ABC', name: 'ABC', decimals: 7, issuer: G1, kind: 'asset', source: 'Top 50', at: 9 };
+  const one = (patch: object) => readTokens({ added: [{ ...base, ...patch }] }, BUILT_IN).added[0];
+  // No price name, no faucet link, and never the network's own mark.
+  assert.deepEqual(one({ priceTicker: 'USDC', faucetUrl: 'https://example.test', native: true, extra: 1 }), {
+    contract: C1, symbol: 'ABC', name: 'ABC', decimals: 7, native: false, issuer: G1, added: { kind: 'asset', source: 'Top 50', at: 9 },
+  });
+  assert.equal(one({ contract: C1.toLowerCase(), issuer: G1.toLowerCase() })?.contract, C1);
+  assert.equal(one({ contract: C1.toLowerCase(), issuer: G1.toLowerCase() })?.issuer, G1);
+  assert.equal(one({ name: 'N'.repeat(40) })?.name, 'N'.repeat(32));
+  assert.equal(one({ name: 7 })?.name, 'ABC');
+  assert.equal(one({ source: `${'S'.repeat(60)}` })?.added?.source, 'S'.repeat(50));
+  assert.equal(one({ source: '<script>' })?.added?.source, 'script');
+  assert.equal(one({ at: -5 })?.added?.at, -5);
+  assert.equal(one({ at: null })?.added?.at, 0);
+  assert.equal(one({ decimals: 0 })?.decimals, 0);
+  assert.equal(one({ decimals: 18 })?.decimals, 18);
+  for (const bad of [{ decimals: 19 }, { decimals: -1 }, { decimals: '7' }, { symbol: 'ABCDEFGHIJKLM' }, { symbol: '' }, { symbol: 7 }, { kind: 'native' }, { kind: undefined }, { issuer: C2 }, { issuer: 'GNOT' }, { contract: `${C1}A` }, { contract: null }]) {
+    assert.equal(one(bad), undefined, JSON.stringify(bad));
+  }
+  // A contract of someone's own may leave the issuer out altogether.
+  const own = readTokens({ added: [{ contract: C2, symbol: 'OWN', name: 'Own', decimals: 7, kind: 'contract', source: 'typed', at: 1 }] }, BUILT_IN).added[0];
+  assert.deepEqual([own?.symbol, own?.issuer, own?.added?.kind], ['OWN', undefined, 'contract']);
+});
+
+test('the twenty-first token is refused until one is removed, and a refusal changes nothing', () => {
+  const tokens = createTokens({ builtIn: BUILT_IN });
+  for (let n = 0; n < ADDED_TOKENS_MAX; n++) assert.deepEqual(tokens.add(added(numbered(n), `T${n}`)), { ok: true });
+  let told = 0;
+  tokens.subscribe(() => { told += 1; });
+  const before = tokens.getState();
+  const over = tokens.add(added(numbered(500), 'OVER'));
+  assert.ok(!over.ok && over.problem === 'full');
+  // A token that is on the list is said to be on it, also when the list is full.
+  const twice = tokens.add(added(numbered(3), 'T3'));
+  assert.ok(!twice.ok && twice.problem === 'already-listed');
+  assert.equal(tokens.getState(), before);
+  assert.equal(told, 0);
+  assert.deepEqual(tokens.remove(numbered(0)), { ok: true });
+  assert.deepEqual(tokens.add(added(numbered(500), 'OVER')), { ok: true });
+  assert.equal(tokens.getState().added.length, ADDED_TOKENS_MAX);
+  assert.equal(tokens.getState().all[tokens.getState().all.length - 1]?.symbol, 'OVER');
+  assert.equal(told, 2);
+});
+
+test('a token joins the list in the form it would be read back in: no price name, plain words, one written address', () => {
+  const kept: TokensSaved[] = [];
+  const tokens = createTokens({ builtIn: BUILT_IN, onSave: (saved) => kept.push(saved) });
+  const dressed = { ...added(C1.toLowerCase(), 'USDC'), name: 'USD <b>Coin</b>', priceTicker: 'USDC', faucetUrl: 'https://example.test', native: true };
+  assert.deepEqual(tokens.add(dressed), { ok: true });
+  assert.deepEqual(tokens.getState().added, [{ contract: C1, symbol: 'USDC', name: 'USD b Coin b', decimals: 7, native: false, issuer: G1, added: { kind: 'asset', source: 'typed', at: 5 } }]);
+  assert.deepEqual(kept[0]?.added, [{ contract: C1, symbol: 'USDC', name: 'USD b Coin b', decimals: 7, issuer: G1, kind: 'asset', source: 'typed', at: 5 }]);
+  // The same contract in its usual spelling is on the list now.
+  const again = tokens.add(added(C1, 'USDC'));
+  assert.ok(!again.ok && again.problem === 'already-listed');
+  // An asset without an issuer, a contract with one, decimals out of range: none of them joins.
+  for (const odd of [{ ...added(C2, 'ABC'), issuer: undefined }, { ...added(C2, 'ABC', 'contract'), issuer: G1 }, { ...added(C2, 'ABC'), decimals: 19 }, { ...added(G1, 'ABC') }]) {
+    const refused = tokens.add(odd as TokenInfo);
+    assert.ok(!refused.ok && refused.problem === 'not-valid');
+  }
+  assert.equal(tokens.getState().added.length, 1);
+});
+
+test('ignored contracts: the latest two hundred are kept, and only a real change is told and kept', () => {
+  const kept: TokensSaved[] = [];
+  const tokens = createTokens({ builtIn: BUILT_IN, onSave: (saved) => kept.push(saved) });
+  tokens.add(added(C1, 'ABC'));
+  let told = 0;
+  tokens.subscribe(() => { told += 1; });
+  const before = kept.length;
+  for (const nothing of ['nonsense', '', G1, C1, USDC.contract, `${C2}A`]) tokens.ignore(nothing);
+  assert.deepEqual([told, kept.length - before, tokens.getState().ignored], [0, 0, []]);
+  tokens.ignore(C2.toLowerCase());
+  tokens.ignore(C2);
+  tokens.ignore(` ${C2} `);
+  assert.deepEqual([told, kept.length - before, tokens.getState().ignored], [1, 1, [C2]]);
+  for (let n = 0; n < IGNORED_MAX; n++) tokens.ignore(numbered(n));
+  const { ignored } = tokens.getState();
+  // The oldest one made room for the newest.
+  assert.equal(ignored.length, IGNORED_MAX);
+  assert.deepEqual([ignored[0], ignored[IGNORED_MAX - 1], ignored.includes(C2)], [numbered(0), numbered(IGNORED_MAX - 1), false]);
+  assert.equal(told, 1 + IGNORED_MAX);
+  // Taking a token off the list does not put it among the ignored ones.
+  tokens.remove(C1);
+  assert.equal(tokens.getState().ignored.includes(C1), false);
+});
+
+test('storage that refuses to keep the list does not undo the change, and everyone is still told', () => {
+  let tried = 0;
+  const tokens = createTokens({ builtIn: BUILT_IN, onSave: () => { tried += 1; throw new Error('The storage is full.'); } });
+  let told = 0;
+  tokens.subscribe(() => { told += 1; });
+  assert.deepEqual(tokens.add(added(C1, 'ABC')), { ok: true });
+  assert.deepEqual(tokens.setHidden(C1, true), { ok: true });
+  tokens.ignore(C2);
+  tokens.setAllHidden(false);
+  assert.deepEqual(tokens.remove(C1), { ok: true });
+  assert.deepEqual([tried, told], [5, 5]);
+  assert.deepEqual([tokens.getState().added, tokens.getState().hidden, tokens.getState().ignored], [[], [], [C2]]);
+});
+
+test('hiding what is not there, showing what always shows, and a list with nothing to hide', () => {
+  const tokens = createTokens({ builtIn: BUILT_IN });
+  let told = 0;
+  tokens.subscribe(() => { told += 1; });
+  for (const absent of [C1, 'nonsense', '', USDC.contract.toLowerCase()]) {
+    const hide = tokens.setHidden(absent, true);
+    const show = tokens.setHidden(absent, false);
+    assert.ok(!hide.ok && hide.problem === 'not-found' && !show.ok && show.problem === 'not-found', absent);
+  }
+  // Showing the network's own token is no change, and no refusal either.
+  assert.deepEqual(tokens.setHidden((BUILT_IN[0] as TokenInfo).contract, false), { ok: true });
+  assert.equal(told, 0);
+  assert.deepEqual(tokens.setHidden(USDC.contract, true), { ok: true });
+  assert.deepEqual(tokens.setHidden(USDC.contract, true), { ok: true });
+  assert.equal(told, 1);
+
+  const alone = createTokens({ builtIn: [BUILT_IN[0] as TokenInfo] });
+  let heard = 0;
+  alone.subscribe(() => { heard += 1; });
+  alone.setAllHidden(true);
+  alone.setAllHidden(false);
+  assert.deepEqual([heard, alone.getState().hidden, alone.getState().shown.length], [0, [], 1]);
+});
+
+test('where a token comes from, and who pays: letters large or small are one code, and nothing is paid on a custom contract', () => {
+  const builtInOwn = BUILT_IN[1] as TokenInfo;   // the test token: a contract, no issuer
+  const twin = added(C1, builtInOwn.symbol.toLowerCase(), 'contract');
+  assert.equal(tokenOrigin(builtInOwn, BUILT_IN), null);
+  assert.equal(tokenOrigin(builtInOwn, [...BUILT_IN, twin]), short(builtInOwn.contract));
+  assert.equal(tokenOrigin(twin, [twin]), short(C1));
+  // The same token twice in a list is not its own twin.
+  assert.equal(tokenOrigin(USDC, [USDC, USDC]), null);
+  assert.equal(sponsorPaysToken(added(C1, 'OWN', 'contract'), 'approve'), false);
+  assert.equal(sponsorPaysToken(BUILT_IN[0] as TokenInfo, 'transfer'), true);
+  assert.equal(sponsorPaysToken(builtInOwn, 'approve'), true);
 });

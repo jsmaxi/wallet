@@ -13,10 +13,41 @@ A non-custodial, mobile-first wallet for the Stellar network: passkey smart acco
 
 ## Status
 
-- **Hackathon prototype, early build.** It can create a passkey wallet on testnet, sign in again, show the balance, get test funds, send a payment and show its address as a QR code. Every payment is reviewed first, and the review is built from the network's own preview.
-- **Not audited. Use at your own risk.**
+- **Hackathon prototype.** It runs in a browser, on a phone or a computer. There are no store apps.
 - **Testnet only.** Do not send real funds.
+- **Not audited. Use at your own risk.**
 - **Not associated with the Stellar Development Foundation.**
+
+### What works today
+
+Everything below runs on the Stellar test network.
+
+- **A wallet behind a passkey.** Create one with your device's screen lock and sign in again later. There is no seed phrase. The wallet is a smart account, a contract of its own on the network.
+- **Several wallets on one browser.** Each has its own passkey, and you can give it a name and a picture.
+- **Balances and worth.** XLM, the project's test token and Circle's test USDC and EURC are built in. You can add more tokens from a published list or by address. Worth is shown in US dollars or euros, from Reflector's public price feeds.
+- **Send and receive.** Pay an address or a contact, and show your address as a QR code. Every payment is reviewed first. The review is built from the network's own preview, with cautions and hard stops in plain words.
+- **No fees for the person.** A fee sponsor pays the network fee, and only for the kinds of call on its list.
+- **Activity.** Payments in and out over the past seven days.
+- **Limits and ways back in.** A spending limit per token and day that the wallet's own contract enforces. A recovery code. A second passkey. A guard that refuses a change which would lock you out.
+- **A post-quantum key beside the passkey.** Optional, ML-DSA-65. A payment can then carry both signatures. This makes the wallet post-quantum ready. It is not protection yet, because the passkey alone still opens the wallet.
+- **Transactions from outside.** Paste a transaction to have it explained before you sign. A site can also ask the wallet in a window of its own, following the open draft for contract wallets in SEP-43. The demo site shows this with permissions and a swap on a test pool.
+- **A hub of links.** Other projects on Stellar by kind, plus your own links. Each opens in a new tab.
+- **The look.** Dark and light, flat or raised buttons, and a wallet panel that docks to any edge.
+
+### What is not there
+
+- **No main network.** The network chooser names it as coming later and nothing more.
+- **No swap, bridge, buying or selling inside the wallet.** The hub only links out.
+- **Existing dapps cannot connect to it.** They offer classic accounts through their own wallet lists. How a contract wallet such as this one connects is still an open draft, and the wallet follows that draft with its own demo site.
+- **A passkey belongs to the address it was made on.** A wallet created on one address of the app does not open on another, except through its recovery code.
+- **The post-quantum check is another project's contract** and is not audited.
+- **Prices are for show.** They are the prices of the real tokens. Test tokens are worth nothing.
+- **English only.**
+
+### How it was checked
+
+- Unit tests cover the wallet engine and the fee sponsor's rules. They run with a type check on every push to the main branch.
+- [`apps/mobile/README.md`](apps/mobile/README.md) lists what to check by hand, screen by screen. The checks up to and including the post-quantum key were gone through on a phone, with no failure reported.
 
 ## How to run
 

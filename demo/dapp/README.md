@@ -46,6 +46,8 @@ The files:
 
 The page keeps three things in the browser's storage for its own address: where the wallet is, the address a wallet shared, and light or dark. All three are public. A remembered address is only used with the wallet that shared it.
 
+The encoder, the build step and the talk with the wallet have unit tests in [`demo/tests/`](../tests/). They need Node only. Run them from the repository root with `node --test "demo/tests/*.test.mjs"`, or with `pnpm test`.
+
 The page loads nothing from other sites. It asks the test network for the number of the latest ledger, to set the end date of a permission. For the swap example it also asks for balances, for what the pool may take and for the pool's price. These are previews: they change nothing and need no wallet.
 
 ## Run it

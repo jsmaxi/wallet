@@ -128,6 +128,8 @@ export function createBalances(options: BalancesOptions): Balances {
   }
 
   const held = (token: TokenInfo): bigint => state.items.find((item) => item.token.contract === token.contract)?.units ?? 0n;
+  /** Has this token's balance been read? Only then is there a starting point to measure from. */
+  const known = (token: TokenInfo): boolean => state.status === 'ready' && state.items.some((item) => item.token.contract === token.contract);
 
   return {
     getState: () => state,
@@ -142,7 +144,17 @@ export function createBalances(options: BalancesOptions): Balances {
       set({ funding: 'requesting', fundingToken: token.contract, fundingError: null, arrived: null });
       try {
         // Know the starting point, so that "arrived" is measured and not assumed.
-        if (state.status !== 'ready') await refresh();
+        if (!known(token)) await refresh();
+        if (!known(token)) {
+          // Without it, what the wallet already holds would be counted as arrived. The faucet is
+          // not asked: the person sees why, and can try again.
+          set({
+            funding: 'idle',
+            fundingToken: null,
+            fundingError: state.error ?? explainError(new Error('The balance could not be read, so the test funds were not requested.')),
+          });
+          return;
+        }
         const before = held(token);
         await faucet.fund(owner, token);
         set({ funding: 'confirming' });

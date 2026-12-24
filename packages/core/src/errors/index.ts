@@ -61,13 +61,23 @@ function describe(error: unknown): { name: string; code: string; message: string
 // A recovery code is a secret key, and a secret key has a shape: S, then 55 more characters of
 // a fixed set, in one piece or in groups of four. Nothing of that shape is ever shown, copied
 // into a report or kept, whoever put it into an error text.
-const SECRET_IN_ONE_PIECE = /(?<![A-Za-z2-7])[Ss][A-Za-z2-7]{55}(?![A-Za-z2-7])/g;
-const SECRET_IN_GROUPS = /(?<![A-Za-z2-7])[Ss][A-Za-z2-7]{3}(?:[ \t-][A-Za-z2-7]{4}){13}(?![A-Za-z2-7])/g;
+//
+// In one piece: any unbroken run of those characters that is long enough to hold a key and has
+// an S with 55 more behind it. The whole run goes, because other text may touch the key on
+// either side ("key=S…" written as "key%3DS…", or a letter typed after it). This also takes out
+// the odd long run that is no key. Removing too much from an error text costs nothing.
+const KEY_LETTERS_RUN = /[A-Za-z2-7]{56,}/g;
+const KEY_IN_RUN = /[Ss][A-Za-z2-7]{55}/;
+// In groups of four, with up to three separating characters between them: spaces of any kind,
+// line ends, commas, underscores or hyphens.
+const SECRET_IN_GROUPS = /[Ss][A-Za-z2-7]{3}(?:[\s,_-]{1,3}[A-Za-z2-7]{4}){13}/g;
 const REMOVED = '[secret key removed]';
 
 /** Any text with everything taken out that has the shape of a secret key. */
 export function withoutSecrets(text: string): string {
-  return text.replace(SECRET_IN_ONE_PIECE, REMOVED).replace(SECRET_IN_GROUPS, REMOVED);
+  return text
+    .replace(KEY_LETTERS_RUN, (run) => (KEY_IN_RUN.test(run) ? REMOVED : run))
+    .replace(SECRET_IN_GROUPS, REMOVED);
 }
 
 const TEXT: Record<ErrorKind, { title: string; action: string; safeToRetry: boolean }> = {

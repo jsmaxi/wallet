@@ -86,7 +86,10 @@ export function checkHubLink(text: unknown): HubLinkCheck {
     return refuse('site-name', 'This does not read as a site\'s name, such as app.example.com.');
   }
   if (!REST.test(rest)) return refuse('not-a-link', 'A link has no spaces and only plain characters.');
-  return { ok: true, url: `https://${host}${port ? `:${port[1]}` : ''}${rest === '' ? '/' : rest}`, host };
+  const url = `https://${host}${port ? `:${port[1]}` : ''}${rest === '' ? '/' : rest}`;
+  // The link is kept in this full form, which can be longer than what was typed. It has to pass again when it is read back.
+  if (url.length > HUB_LINK_MAX) return refuse('too-long', `A link has at most ${HUB_LINK_MAX} characters.`);
+  return { ok: true, url, host };
 }
 
 export type HubProblem = 'group' | 'name' | 'link' | 'name-taken' | 'link-taken' | 'full';

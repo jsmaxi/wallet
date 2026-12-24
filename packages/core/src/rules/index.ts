@@ -213,6 +213,7 @@ export type GuardProblem =
   | 'too-many-keys'
   | 'too-many-policies'
   | 'several-keys-without-policy'
+  | 'fewer-keys-on-shared-rule'
   | 'policy-on-open-rule'
   | 'end-on-open-rule'
   | 'last-way-in'
@@ -235,6 +236,8 @@ const MESSAGE: Record<GuardProblem, string> = {
   'too-many-policies': `A rule can hold at most ${MAX_RULE_POLICIES} policies.`,
   'several-keys-without-policy':
     'A rule without a policy needs every one of its keys for each signature. A second key there would not be a second way in: it would make the wallet need both keys every time. Give the new key a rule of its own.',
+  'fewer-keys-on-shared-rule':
+    'This rule needs all of its keys for each signature. With one key taken off, the others could sign without it. Remove the whole rule instead, and add a new one if it is still wanted.',
   'policy-on-open-rule': 'A rule that covers every call must stay free of policies, or the wallet could no longer change its own rules.',
   'end-on-open-rule': 'A rule that covers every call must not have an end date, or the wallet would close on that date.',
   'last-way-in': 'This would remove the last key that can open the wallet. The wallet would be locked for good.',
@@ -290,6 +293,9 @@ export function checkRuleChange(rules: WalletRule[], change: RuleChange, held: R
     const there = holds(rule, change.signer);
     if (change.type === 'add-signer' && there) return refuse('key-already-there');
     if (change.type === 'remove-signer' && !there) return refuse('key-not-there');
+    // A rule without a policy needs every one of its keys. Taking one off does not remove a way
+    // in: it lets the remaining keys do alone what took all of them before.
+    if (change.type === 'remove-signer' && rule.policies.length === 0 && rule.signers.length > 1) return refuse('fewer-keys-on-shared-rule');
     const changed: WalletRule = {
       ...rule,
       signers: change.type === 'add-signer' ? [...rule.signers, change.signer] : rule.signers.filter((other) => !sameSigner(other, change.signer)),

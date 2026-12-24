@@ -133,3 +133,162 @@ fn works_through_the_standard_token_interface() {
     assert_eq!(standard.balance(&user), CLAIM_UNITS - 1_000);
     assert_eq!(standard.balance(&recipient), 1_000);
 }
+
+// ---------------------------------------------------------------------------------------------
+// More on claims, burning and permissions
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn the_claim_amount_is_a_thousand_whole_tokens() {
+    assert_eq!(CLAIM_UNITS, 1_000 * 10i128.pow(DECIMALS));
+}
+
+#[test]
+fn a_claim_can_be_for_a_contract_address() {
+    let e = Env::default();
+    let client = create_client(&e);
+    // Another contract: a second token deployed beside the first.
+    let other = create_client(&e);
+
+    client.claim(&other.address);
+
+    assert_eq!(client.balance(&other.address), CLAIM_UNITS);
+    // The second token is a contract of its own, with balances of its own.
+    assert_eq!(other.balance(&other.address), 0);
+    assert_eq!(other.balance(&client.address), 0);
+}
+
+#[test]
+fn a_transfer_to_oneself_changes_nothing() {
+    let e = Env::default();
+    let client = create_client(&e);
+    let holder = Address::generate(&e);
+    client.claim(&holder);
+
+    e.mock_all_auths();
+    client.transfer(&holder, &holder, &250);
+
+    assert_eq!(client.balance(&holder), CLAIM_UNITS);
+}
+
+#[test]
+#[should_panic]
+fn a_transfer_of_less_than_nothing_fails() {
+    let e = Env::default();
+    let client = create_client(&e);
+    let sender = Address::generate(&e);
+    let recipient = Address::generate(&e);
+    client.claim(&sender);
+
+    e.mock_all_auths();
+    client.transfer(&sender, &recipient, &-1);
+}
+
+#[test]
+#[should_panic]
+fn burn_needs_the_holders_approval() {
+    let e = Env::default();
+    let client = create_client(&e);
+    let holder = Address::generate(&e);
+    client.claim(&holder);
+
+    // No approval is given, so the library's check must stop this.
+    client.burn(&holder, &400);
+}
+
+#[test]
+#[should_panic]
+fn burn_of_more_than_the_balance_fails() {
+    let e = Env::default();
+    let client = create_client(&e);
+    let holder = Address::generate(&e);
+    client.claim(&holder);
+
+    e.mock_all_auths();
+    client.burn(&holder, &(CLAIM_UNITS + 1));
+}
+
+#[test]
+fn after_burning_everything_a_new_claim_still_works() {
+    let e = Env::default();
+    let client = create_client(&e);
+    let holder = Address::generate(&e);
+    client.claim(&holder);
+
+    e.mock_all_auths();
+    client.burn(&holder, &CLAIM_UNITS);
+    assert_eq!(client.balance(&holder), 0);
+
+    client.claim(&holder);
+    assert_eq!(client.balance(&holder), CLAIM_UNITS);
+}
+
+#[test]
+fn a_permission_lets_a_spender_take_up_to_its_amount() {
+    let e = Env::default();
+    let client = create_client(&e);
+    let standard = token::Client::new(&e, &client.address);
+    let owner = Address::generate(&e);
+    let spender = Address::generate(&e);
+    let recipient = Address::generate(&e);
+    client.claim(&owner);
+
+    e.mock_all_auths();
+    // The permission ends at ledger 1,000. The tests start at ledger 0.
+    standard.approve(&owner, &spender, &500, &1_000);
+    assert_eq!(standard.allowance(&owner, &spender), 500);
+
+    standard.transfer_from(&spender, &owner, &recipient, &200);
+
+    assert_eq!(standard.allowance(&owner, &spender), 300);
+    assert_eq!(standard.balance(&owner), CLAIM_UNITS - 200);
+    assert_eq!(standard.balance(&recipient), 200);
+    assert_eq!(standard.balance(&spender), 0);
+}
+
+#[test]
+fn a_permission_is_between_one_owner_and_one_spender() {
+    let e = Env::default();
+    let client = create_client(&e);
+    let standard = token::Client::new(&e, &client.address);
+    let owner = Address::generate(&e);
+    let spender = Address::generate(&e);
+    let other = Address::generate(&e);
+    client.claim(&owner);
+
+    e.mock_all_auths();
+    standard.approve(&owner, &spender, &500, &1_000);
+
+    assert_eq!(standard.allowance(&owner, &other), 0);
+    assert_eq!(standard.allowance(&other, &spender), 0);
+    assert_eq!(standard.allowance(&spender, &owner), 0);
+}
+
+#[test]
+#[should_panic]
+fn a_spender_cannot_take_more_than_the_permission() {
+    let e = Env::default();
+    let client = create_client(&e);
+    let standard = token::Client::new(&e, &client.address);
+    let owner = Address::generate(&e);
+    let spender = Address::generate(&e);
+    client.claim(&owner);
+
+    e.mock_all_auths();
+    standard.approve(&owner, &spender, &500, &1_000);
+    standard.transfer_from(&spender, &owner, &spender, &501);
+}
+
+#[test]
+#[should_panic]
+fn without_a_permission_a_spender_takes_nothing() {
+    let e = Env::default();
+    let client = create_client(&e);
+    let standard = token::Client::new(&e, &client.address);
+    let owner = Address::generate(&e);
+    let spender = Address::generate(&e);
+    client.claim(&owner);
+
+    e.mock_all_auths();
+    standard.transfer_from(&spender, &owner, &spender, &1);
+}

@@ -218,3 +218,215 @@ test('a passkey that was taken off its wallet is told so, not that the wallet fa
   // Other refusals by the library keep their own explanation.
   assert.equal(explainError(named('WalletOwnershipError', 'The passkey is not the wallet\'s immutable primary signer')).kind, 'wallet-rejected');
 });
+
+// A secret key of a fixed, made-up seed. It is made at run time: no secret key is written into this file.
+const madeUpSecret = () => encodeStrKey('secretSeed', new Uint8Array(32).fill(7));
+
+test('a refused rule change and refused pasted text have their own explanations', () => {
+  const change = explainError(named('ChangeNotPossible', 'This token has no limit to remove.'));
+  assert.equal(change.kind, 'change-not-possible');
+  assert.equal(change.safeToRetry, false);
+  assert.match(change.action, /Nothing was changed/);
+  assert.match(change.detail, /no limit to remove/);
+  const pasted = explainError(named('NotATransaction', 'This is a payment between two accounts.'));
+  assert.equal(pasted.kind, 'not-a-transaction');
+  assert.equal(pasted.safeToRetry, false);
+  assert.match(pasted.action, /Nothing was signed/);
+});
+
+test('whether trying again is safe, kind by kind', () => {
+  const table: [unknown, string, boolean][] = [
+    [named('PromptCancelled', 'x'), 'prompt-cancelled', true],
+    [named('PromptBlocked', 'x'), 'prompt-blocked', true],
+    [named('ConstraintError', 'x'), 'passkey-refused', true],
+    [named('NotSupportedError', 'x'), 'passkeys-unavailable', false],
+    [new Error('failed to fetch'), 'network', true],
+    [new Error('rate limit'), 'network-busy', true],
+    [new Error('friendbot said no'), 'faucet', true],
+    [named('WalletNotConnectedError', 'x'), 'not-signed-in', false],
+    [new Error('not found on-chain'), 'wallet-not-found', false],
+    [named('IndexerError', 'x'), 'wallet-lookup', true],
+    [named('WalletAmbiguousError', 'x'), 'wallet-rejected', false],
+    [new Error('The passkey signer belongs to an expired context rule'), 'passkey-removed', false],
+    [named('NeedsPasskey', 'x'), 'needs-passkey', false],
+    [named('OwnAddress', 'x'), 'own-address', false],
+    [named('NotEnoughFunds', 'x'), 'not-enough-funds', false],
+    [named('AccountNotOpened', 'x'), 'account-not-opened', false],
+    [named('CannotReceiveToken', 'x'), 'cannot-receive', false],
+    [named('OverLimit', 'x'), 'over-limit', false],
+    [named('WouldLockWallet', 'x'), 'would-lock-wallet', false],
+    [named('ChangeNotPossible', 'x'), 'change-not-possible', false],
+    [named('NotATransaction', 'x'), 'not-a-transaction', false],
+    [named('CodeDoesNotOpen', 'x'), 'code-does-not-open', false],
+    [named('NotAWallet', 'x'), 'not-a-wallet', false],
+    [named('NotConfirmedYet', 'x'), 'not-visible-yet', true],
+    [named('SimulationFailed', 'x'), 'would-fail', false],
+    [named('TransactionFailed', 'x'), 'failed-on-network', true],
+    [named('OutcomeUnknown', 'x'), 'not-confirmed', false],
+    [named('SponsorRefused', 'x'), 'sponsor-refused', false],
+    [named('SponsorUnavailable', 'x'), 'sponsor-unavailable', true],
+    [named('ValidationError', 'x'), 'invalid-input', false],
+    [new Error('x'), 'unknown', false],
+  ];
+  const seen = new Set<string>();
+  for (const [error, kind, safe] of table) {
+    const explained = explainError(error);
+    assert.equal(explained.kind, kind);
+    assert.equal(explained.safeToRetry, safe, kind);
+    assert.ok(explained.title.length > 0 && explained.action.length > 0, kind);
+    seen.add(explained.kind);
+  }
+  // Every kind there is was asked for once.
+  assert.equal(seen.size, table.length);
+});
+
+test('the other device answers: a state or constraint error, and a browser that says it has no passkeys', () => {
+  assert.equal(explainError(named('InvalidStateError', 'The authenticator was previously registered')).kind, 'passkey-refused');
+  assert.equal(explainError(named('ConstraintError', 'A constraint was not satisfied')).kind, 'passkey-refused');
+  const none = explainError(new Error('WebAuthn is not supported in this browser'));
+  assert.equal(none.kind, 'passkeys-unavailable');
+  assert.equal(none.safeToRetry, false);
+  // A library's wording for a cancel, with a name that says nothing.
+  assert.equal(explainError(named('SmartAccountError', 'User cancelled the request')).kind, 'prompt-cancelled');
+});
+
+test('a wallet that is not connected and a faucet by its other name are recognised by their wording', () => {
+  assert.equal(explainError(new Error('Wallet is not connected')).kind, 'not-signed-in');
+  assert.equal(explainError(new Error('the wallet not connected yet')).kind, 'not-signed-in');
+  assert.equal(explainError(new Error('Friendbot answered 502')).kind, 'faucet');
+  // Close, but not that wording.
+  assert.equal(explainError(new Error('wallet was not connected')).kind, 'unknown');
+});
+
+test('network trouble in its other wordings, and a type error that is about something else', () => {
+  assert.equal(explainError(new TypeError('Load failed')).kind, 'network');
+  assert.equal(explainError(new Error('connect ECONNREFUSED 127.0.0.1:8000')).kind, 'network');
+  assert.equal(explainError(new Error('getaddrinfo ENOTFOUND example.invalid')).kind, 'network');
+  assert.equal(explainError(new Error('timeout of 10000ms exceeded')).kind, 'network');
+  assert.equal(explainError(new TypeError('x is not a function')).kind, 'unknown');
+  // "Load failed" alone means the network only when it comes as a type error.
+  assert.equal(explainError(new Error('Load failed')).kind, 'unknown');
+});
+
+test('invalid input is known by its code alone or by its name alone', () => {
+  assert.equal(explainError({ code: 'INVALID_INPUT', message: 'amount' }).kind, 'invalid-input');
+  assert.equal(explainError(named('ValidationError', 'amount')).kind, 'invalid-input');
+  assert.equal(explainError({ code: 'invalid_input', message: 'amount' }).kind, 'unknown');
+  assert.equal(explainError({ code: 'INVALID_INPUT', message: 'amount' }).safeToRetry, false);
+});
+
+test('a name set by the app wins over anything the message happens to say', () => {
+  assert.equal(explainError(named('OwnAddress', 'SpendingLimitExceeded')).kind, 'own-address');
+  assert.equal(explainError(named('SimulationFailed', 'the faucet contract trapped')).kind, 'would-fail');
+  assert.equal(explainError(named('TransactionFailed', 'rate limit')).kind, 'failed-on-network');
+  assert.equal(explainError(named('SponsorRefused', 'Failed to fetch')).kind, 'sponsor-refused');
+  assert.equal(explainError(named('NotConfirmedYet', 'not found on-chain')).kind, 'not-visible-yet');
+  assert.equal(explainError(named('NotATransaction', 'The device prompt was closed')).kind, 'not-a-transaction');
+});
+
+test('the spending limit is recognised without a name, and only by its own number', () => {
+  assert.equal(explainError(new Error('HostError: Error(Contract, #3221)')).kind, 'over-limit');
+  assert.equal(explainError('SpendingLimitExceeded').kind, 'over-limit');
+  assert.equal(explainError(named('TransactionFailed', 'Error(Contract, #3221)')).kind, 'over-limit');
+  // A longer number, another kind of error with the same number, and the number alone are not it.
+  assert.equal(explainError(new Error('HostError: Error(Contract, #32210)')).kind, 'unknown');
+  assert.equal(explainError(new Error('HostError: Error(Auth, #3221)')).kind, 'unknown');
+  assert.equal(explainError(new Error('code 3221')).kind, 'unknown');
+});
+
+test('the order of the sign-in signals: missing wallet, then removed passkey, then the lookup', () => {
+  assert.equal(explainError(named('IndexerError', 'contract not found on-chain')).kind, 'wallet-not-found');
+  assert.equal(explainError(named('IndexerError', 'Context rule 12 no longer exists on wallet CABC')).kind, 'passkey-removed');
+  assert.equal(explainError(named('WalletOwnershipError', 'the indexer disagrees')).kind, 'wallet-lookup');
+  // The word alone is enough, also when a faucet or a busy network is named beside it.
+  assert.equal(explainError(new Error('Indexer: too many requests from the faucet')).kind, 'wallet-lookup');
+  // A rule without a number is not the library's sentence.
+  assert.equal(explainError(named('WalletOwnershipError', 'Context rule no longer exists on wallet CABC')).kind, 'wallet-rejected');
+});
+
+test('the detail holds the name, the code and the message, in that order', () => {
+  assert.equal(explainError(new Error('plain')).detail, 'plain');
+  assert.equal(explainError(named('TypeError', 'typed')).detail, 'TypeError: typed');
+  assert.equal(explainError(Object.assign(new Error('coded'), { code: -32004 })).detail, '[-32004] coded');
+  assert.equal(explainError(named('SmartAccountError', 'both', 'E_X')).detail, 'SmartAccountError: [E_X] both');
+  // A code that is neither text nor a number is left out. Without a message the value itself is shown.
+  assert.equal(explainError({ name: 'Odd', code: { a: 1 }, message: 'm' }).detail, 'Odd: m');
+  assert.equal(explainError({ name: 'Odd' }).detail, 'Odd: [object Object]');
+  assert.equal(explainError(null).detail, 'null');
+  assert.equal(explainError(undefined).detail, 'undefined');
+  assert.equal(explainError(42).detail, '42');
+  assert.equal(explainError('said as text').detail, 'said as text');
+});
+
+test('the detail is cut at exactly 600 characters, after secrets were taken out', () => {
+  assert.equal(explainError(new Error('x'.repeat(600))).detail, 'x'.repeat(600));
+  assert.equal(explainError(new Error('x'.repeat(601))).detail, 'x'.repeat(600));
+  // The name and the code count towards the 600.
+  assert.equal(explainError(named('LongError', 'x'.repeat(600), 7)).detail.length, 600);
+  // A secret key that would be cut in half by the cap is gone as a whole, not left as its first half.
+  const secret = madeUpSecret();
+  const cut = explainError(new Error(`${'x'.repeat(570)} ${secret}`)).detail;
+  assert.equal(cut.length, 591);
+  assert.ok(cut.endsWith(' [secret key removed]'));
+  const cutShort = explainError(new Error(`${'x'.repeat(590)} ${secret}`)).detail;
+  assert.equal(cutShort.length, 600);
+  assert.ok(!cutShort.includes(secret.slice(0, 6)));
+});
+
+test('a secret key is taken out wherever it stands: twice, in the code, between tabs, beside other signs', () => {
+  const secret = madeUpSecret();
+  const groups = secret.match(/.{4}/g) as string[];
+  assert.equal(withoutSecrets(`${secret} and ${secret}`), '[secret key removed] and [secret key removed]');
+  assert.equal(withoutSecrets(groups.join('\t')), '[secret key removed]');
+  assert.equal(withoutSecrets(groups.map((group, at) => group + (at === 13 ? '' : at % 2 ? '-' : ' ')).join('')), '[secret key removed]');
+  // Signs and digits that are not part of a key's alphabet do not hide it.
+  assert.equal(withoutSecrets(`(${secret})`), '([secret key removed])');
+  assert.equal(withoutSecrets(`seed:${secret},`), 'seed:[secret key removed],');
+  assert.equal(withoutSecrets(`1${secret}9`), '1[secret key removed]9');
+  assert.equal(withoutSecrets(`${secret}\n${secret.toLowerCase()}`), '[secret key removed]\n[secret key removed]');
+  // In the code of an error, and in both the code and the message.
+  assert.ok(!explainError(named('X', 'failed', secret)).detail.includes(secret.slice(1, 12)));
+  const both = explainError(named('X', `with ${groups.join(' ')}`, secret)).detail;
+  assert.equal(both, 'X: [[secret key removed]] with [secret key removed]');
+});
+
+test('text without a secret key comes back as it was', () => {
+  for (const text of ['', 'S', 'Something went wrong.', 'SABC DEFG HIJK', 'S'.repeat(55), 'SAAA '.repeat(12).trim()]) {
+    assert.equal(withoutSecrets(text), text);
+  }
+});
+
+test('scrub: a secret key in groups goes whatever stands between the groups', () => {
+  const secret = madeUpSecret();
+  const groups = secret.match(/.{1,4}/g) ?? [];
+  for (const between of [' ', '  ', '\t', '-', '\n', '\r\n', ',', ', ', '_', '\u00a0', ' - ']) {
+    const cleaned = withoutSecrets(`The code was ${groups.join(between)} and it failed.`);
+    assert.ok(cleaned.includes('[secret key removed]'), JSON.stringify(between));
+    for (const group of groups.slice(1, 13)) assert.ok(!cleaned.includes(`${between}${group}${between}`), JSON.stringify(between));
+    assert.ok(cleaned.startsWith('The code was ') && cleaned.endsWith(' and it failed.'), JSON.stringify(between));
+  }
+  // Over two lines of seven groups.
+  const twoLines = `${groups.slice(0, 7).join(' ')}\n${groups.slice(7).join(' ')}`;
+  assert.equal(withoutSecrets(twoLines), '[secret key removed]');
+});
+
+test('scrub: a secret key goes when other letters touch it', () => {
+  const secret = madeUpSecret();
+  const middle = secret.slice(8, 40);
+  for (const text of [`${secret}x`, `x${secret}`, `status${secret}`, `${secret}${secret}`, `key${secret.toLowerCase()}tail`, encodeURIComponent(`k=${secret}`), `k%3D${secret}%26x`]) {
+    const cleaned = withoutSecrets(text);
+    assert.ok(cleaned.includes('[secret key removed]'), text.length + ' characters');
+    assert.ok(!cleaned.includes(middle) && !cleaned.toUpperCase().includes(middle));
+  }
+});
+
+test('scrub: addresses, hashes and ordinary words stay', () => {
+  const wallet = encodeStrKey('contract', new Uint8Array(32).fill(3));
+  const account = encodeStrKey('ed25519PublicKey', new Uint8Array(32).fill(5));
+  const hash = 'ab01'.repeat(16);
+  const text = `Wallet ${wallet} paid ${account} in ${hash}. Supercalifragilisticexpialidocious, said nobody.`;
+  assert.equal(withoutSecrets(text), text);
+  // A run that is long enough but holds no S with 55 characters behind it stays too.
+  const noKey = 'A'.repeat(80);
+  assert.equal(withoutSecrets(noKey), noKey);
+});

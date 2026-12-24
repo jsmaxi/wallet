@@ -434,3 +434,337 @@ test('with a rule for both keys on the wallet, the passkey\'s own way in still c
   assert.equal(flow.getState().error?.kind, 'would-lock-wallet');
   assert.ok(!log.some((line) => line.startsWith('build')));
 });
+
+// ---------------------------------------------------------------------------------------------
+// Paths the tests above do not reach: every sentence, limits per key, previews that are almost
+// right, and what is left behind when a step does not finish.
+// ---------------------------------------------------------------------------------------------
+
+type Parts = {
+  /** Each read of the rules takes the next list. The last one is repeated. */
+  lists?: WalletRule[][];
+  listFails?: () => boolean;
+  prepare?: (change: RuleChange) => Promise<{ handle: string; simulation: SimulationRecord; expiresAtLedger: number }>;
+  sign?: (handle: string) => Promise<{ func: string; auth: string[] }>;
+  submit?: () => Promise<{ hash: string; ledger: number }>;
+};
+
+/** Like `setup`, with every port open to a stand-in and a clock that can be moved. */
+function made(parts: Parts = {}) {
+  const log: string[] = [];
+  const clock = { at: 5000 };
+  const lists = parts.lists ?? [[WAY_IN]];
+  let read = 0;
+  let handles = 0;
+  let changed = 0;
+  const flow = createRuleChanges({
+    wallet: WALLET, limitPolicy: POLICY, kinds: KINDS, tokens: TESTNET.tokens, signer: () => PASSKEY,
+    rules: {
+      list: async () => {
+        log.push('read rules');
+        if (parts.listFails?.()) throw new TypeError('Failed to fetch');
+        return { rules: lists[Math.min(read++, lists.length - 1)] as WalletRule[], latestLedger: 1_000_000 };
+      },
+      limit: async () => { throw new Error('not used'); },
+    },
+    changes: {
+      prepare: async (wallet, change) => {
+        log.push(`build ${change.type}`);
+        if (parts.prepare) return parts.prepare(change);
+        return { handle: `h${++handles}`, simulation: preview(change.type === 'remove-rule' ? removeCall(change.id) : addCall()), expiresAtLedger: 1_000_060 };
+      },
+      sign: async (handle) => { log.push(`sign ${handle}`); return parts.sign ? parts.sign(handle) : { func: 'FUNC', auth: [handle] }; },
+      discard: (handle) => { log.push(`discard ${handle}`); },
+    },
+    fees: { kind: 'sponsor', prepare: async () => {}, submit: async () => { log.push('submit'); return parts.submit ? parts.submit() : { hash: 'HASH', ledger: 1_000_002 }; } },
+    onChanged: () => { changed++; },
+    now: () => clock.at, staleAfterMs: 60_000, sleep: async () => { log.push('wait'); }, verifyAttempts: 3,
+  });
+  return { flow, log, clock, changed: () => changed };
+}
+
+test('every kind of request has its own sentence, with the amount and the period as a person says them', () => {
+  assert.equal(describeRequest({ type: 'set-limit', token: XLM, units: 12_500_000n, periodLedgers: 7 * LEDGERS_PER_DAY }), 'Payments of XLM from this wallet: at most 1.25 XLM within about 7 days.');
+  assert.equal(describeRequest({ type: 'set-limit', token: XLM, units: 1n, periodLedgers: 720 }), 'Payments of XLM from this wallet: at most 0.0000001 XLM within about an hour.');
+  assert.match(describeRequest({ type: 'add-code', key: CODE_KEY }), /^Adds a recovery code: a second key that can open this wallet by itself\.$/);
+  assert.match(describeRequest({ type: 'add-passkey', key: OTHER_KEY }), /^Adds a passkey: one more key/);
+  assert.match(describeRequest({ type: 'add-post-quantum', key: PQ_KEY }), /needs this passkey and that key together/);
+  assert.equal(describeRequest({ type: 'remove-rule', ruleId: 12 }), 'Removes rule 12 from this wallet.');
+  assert.equal(describeRequest(REMOVE), 'The spending limit on XLM is removed. Payments of XLM from this wallet are no longer limited.');
+});
+
+test('an amount that is not a whole number of units, or a period that is no number of ledgers, makes no limit', async () => {
+  const wrong = [
+    { ...SET, units: 5 as unknown as bigint }, { ...SET, units: '5' as unknown as bigint },
+    { ...SET, periodLedgers: -LEDGERS_PER_DAY }, { ...SET, periodLedgers: Number.NaN }, { ...SET, periodLedgers: Number.POSITIVE_INFINITY },
+  ] as RuleRequest[];
+  for (const request of wrong) {
+    const { flow, log } = setup();
+    await flow.prepare(request);
+    assert.equal(flow.getState().phase, 'failed');
+    assert.equal(flow.getState().error?.kind, 'change-not-possible');
+    assert.equal(flow.getState().prepared, null);
+    assert.deepEqual(log, []);
+  }
+  // The smallest limit there is: one unit within one ledger.
+  const least = setup();
+  await least.flow.prepare({ ...SET, units: 1n, periodLedgers: 1 });
+  assert.equal(least.flow.getState().phase, 'ready');
+  assert.ok(least.log.includes('build add-rule under rule 0 limit 1/1'));
+});
+
+test('a limit belongs to one key: another key\'s limit neither stops a new one nor is removed as one\'s own', async () => {
+  const rules = [WAY_IN, OTHER_WAY_IN, OTHER_LIMIT];
+  const set = setup({ rules: [rules] });
+  await set.flow.prepare(SET);
+  assert.equal(set.flow.getState().phase, 'ready');
+  const change = set.flow.getState().prepared?.change;
+  assert.deepEqual(change?.type === 'add-rule' ? change.rule.signers : null, [PASSKEY]);
+  assert.deepEqual(set.flow.getState().prepared?.after.map((rule) => rule.id), [0, 6, 7, -1]);
+
+  const remove = setup({ rules: [rules] });
+  await remove.flow.prepare(REMOVE);
+  assert.equal(remove.flow.getState().error?.kind, 'change-not-possible');
+  assert.match(remove.flow.getState().error?.detail ?? '', /XLM has no spending limit to remove/);
+  assert.deepEqual(remove.log, ['read rules']);
+});
+
+test('a limit rule that has ended counts as no limit, one in its last ledger still counts', async () => {
+  const ended = setup({ rules: [[WAY_IN, { ...LIMIT, validUntil: 999_999 }]] });
+  await ended.flow.prepare(SET);
+  assert.equal(ended.flow.getState().phase, 'ready');
+  const gone = setup({ rules: [[WAY_IN, { ...LIMIT, validUntil: 999_999 }]] });
+  await gone.flow.prepare(REMOVE);
+  assert.match(gone.flow.getState().error?.detail ?? '', /no spending limit to remove/);
+
+  const last = setup({ rules: [[WAY_IN, { ...LIMIT, validUntil: 1_000_000 }]] });
+  await last.flow.prepare(SET);
+  assert.match(last.flow.getState().error?.detail ?? '', /already has a spending limit/);
+  const lastRemoved = setup({ rules: [[WAY_IN, { ...LIMIT, validUntil: 1_000_000 }]] });
+  await lastRemoved.flow.prepare(REMOVE);
+  assert.deepEqual(lastRemoved.flow.getState().prepared?.change, { type: 'remove-rule', id: 3 });
+});
+
+test('a change is signed under the way in of the key in use, whatever its number, and the first passkey can be taken off by a later one', async () => {
+  const { flow, log } = setup({ rules: [[WAY_IN, OTHER_WAY_IN], [OTHER_WAY_IN]], signer: OTHER_KEY });
+  await flow.prepare({ type: 'remove-rule', ruleId: 0 });
+  const review = flow.getState().prepared;
+  assert.equal(flow.getState().phase, 'ready');
+  assert.equal(review?.ruleId, 6);
+  assert.equal(review?.effect, 'Removes another passkey as a way into this wallet (rule 0). That key can no longer open the wallet or change it.');
+  assert.deepEqual(review?.risks.map((risk) => [risk.code, risk.level]), [['one-way-in-left', 'caution']]);
+  assert.deepEqual(review?.waysIn, ['The passkey you are using now']);
+  assert.equal(review?.expiresAtLedger, 1_000_060);
+  assert.equal(review?.summary.kind, 'wallet');
+  await flow.confirm();
+  assert.deepEqual(flow.getState().finding, { ok: true, newRuleId: null, differences: [] });
+  assert.deepEqual(log, ['read rules', 'build remove-rule under rule 6', 'sign h1', 'submit', 'read rules']);
+});
+
+test('what removing a rule means is said for every kind of rule', async () => {
+  const cases: [WalletRule, RegExp, string[]][] = [
+    [{ ...LIMIT, id: 9, signers: [PASSKEY, OTHER_KEY] }, /^Removes the rule that lets several keys pay XLM within a spending limit \(rule 9\)\./, []],
+    [{ ...OTHER_LIMIT, id: 9, scope: { type: 'contract', contract: ACCOUNT } }, /lets another passkey pay one token within a spending limit \(rule 9\)/, []],
+    [{ ...LIMIT, id: 9, signers: [CODE_KEY] }, /lets the recovery code pay XLM within a spending limit/, []],
+    [{ id: 9, scope: { type: 'contract', contract: ACCOUNT }, name: 'odd', signers: [PASSKEY], policies: [], validUntil: null }, /^Removes rule 9 \("odd"\), which belongs to this passkey\.$/, []],
+    [{ id: 9, scope: { type: 'any' }, name: 'theirs', signers: [{ type: 'address', address: ACCOUNT }], policies: [], validUntil: null }, /^Removes another key as a way into this wallet \(rule 9\)\./, ['one-way-in-left']],
+    [{ id: 9, scope: { type: 'any' }, name: 'ends', signers: [OTHER_KEY], policies: [], validUntil: 2_000_000 }, /^Removes rule 9 \("ends"\), which belongs to another passkey\.$/, []],
+  ];
+  for (const [rule, words, cautions] of cases) {
+    const { flow } = setup({ rules: [[WAY_IN, rule]] });
+    await flow.prepare({ type: 'remove-rule', ruleId: 9 });
+    const review = flow.getState().prepared;
+    assert.equal(flow.getState().phase, 'ready', rule.name);
+    assert.match(review?.effect ?? '', words);
+    assert.deepEqual(review?.risks.map((risk) => risk.code), cautions, rule.name);
+    assert.equal(review?.blocked, false);
+  }
+});
+
+test('a removal whose preview is almost the expected call blocks the review', async () => {
+  const wrong: [string, Invocation][] = [
+    ['a second argument', { ...removeCall(3), args: [{ type: 'int', value: 3n }, { type: 'int', value: 0n }] }],
+    ['no argument', { ...removeCall(3), args: [] }],
+    ['the number as text', { ...removeCall(3), args: [{ type: 'text', value: '3' }] }],
+    ['the call that adds a rule', addCall()],
+    ['the function that removes a key', { ...removeCall(3), fn: 'remove_signer' }],
+  ];
+  for (const [what, call] of wrong) {
+    const { flow, log } = setup({ rules: [[WAY_IN, LIMIT]], simulation: () => preview(call) });
+    await flow.prepare(REMOVE);
+    assert.equal(flow.getState().prepared?.blocked, true, what);
+    assert.equal(flow.getState().prepared?.risks[0]?.code, 'does-not-match', what);
+    await flow.confirm();
+    assert.ok(!log.some((line) => line.startsWith('sign')), what);
+  }
+  const right = setup({ rules: [[WAY_IN, LIMIT]], simulation: () => preview(removeCall(3)) });
+  await right.flow.prepare(REMOVE);
+  assert.equal(right.flow.getState().prepared?.blocked, false);
+});
+
+test('funds that arrive, a preview that is no call, and a call on another wallet block as well', async () => {
+  const wrong: [string, SimulationRecord][] = [
+    ['funds arrive', preview(addCall(), { moves: [{ token: XLM.contract, from: ACCOUNT, to: WALLET, units: 5n }] })],
+    ['not a contract call', preview(addCall(), { call: null })],
+    ['the same call on another contract', (() => { const call = { ...addCall(), contract: XLM.contract }; return preview(call); })()],
+    ['approved by the wallet twice', (() => { const call = addCall(); return preview(call, { auth: [{ signer: WALLET, root: call }, { signer: WALLET, root: call }] }); })()],
+    ['approved by the account that submits', (() => { const call = addCall(); return preview(call, { auth: [{ signer: WALLET, root: call }, { signer: null, root: call }] }); })()],
+  ];
+  for (const [what, simulation] of wrong) {
+    const { flow, log } = setup({ simulation: () => simulation });
+    await flow.prepare(SET);
+    const review = flow.getState().prepared;
+    assert.equal(review?.blocked, true, what);
+    assert.equal(review?.risks[0]?.code, 'does-not-match', what);
+    assert.equal(review?.risks[0]?.level, 'block', what);
+    await flow.confirm();
+    assert.equal(flow.getState().phase, 'ready', what);
+    assert.ok(!log.some((line) => line.startsWith('sign') || line === 'submit'), what);
+  }
+});
+
+test('a blocked change keeps its caution, the stop comes first, and starting over drops the signature', async () => {
+  const { flow, log, changed } = setup({ simulation: () => preview({ ...addCall(), fn: 'add_signer' }) });
+  await flow.prepare({ type: 'add-code', key: CODE_KEY });
+  const review = flow.getState().prepared;
+  assert.equal(review?.blocked, true);
+  assert.deepEqual(review?.risks.map((risk) => risk.code), ['does-not-match', 'adds-way-in']);
+  // The review still says what was asked for and who could open the wallet.
+  assert.deepEqual(review?.waysIn, ['The passkey you are using now', 'A recovery code']);
+  await flow.confirm();
+  await flow.confirm();
+  assert.equal(flow.getState().phase, 'ready');
+  flow.reset();
+  assert.equal(flow.getState().phase, 'idle');
+  assert.deepEqual(log, ['read rules', 'build add-rule under rule 0', 'discard h1']);
+  assert.equal(changed(), 0);
+});
+
+test('a change the network turns down is a failure: nothing is said to have changed and the rules are not compared', async () => {
+  const { flow, log, changed } = made({ submit: async () => { throw Object.assign(new Error('Transaction abc failed on the network.'), { name: 'TransactionFailed' }); } });
+  await flow.prepare(SET);
+  await flow.confirm();
+  const state = flow.getState();
+  assert.equal(state.phase, 'failed');
+  assert.equal(state.error?.kind, 'failed-on-network');
+  assert.equal(state.prepared, null);
+  assert.equal(state.result, null);
+  assert.equal(state.verifying, false);
+  assert.equal(state.finding, null);
+  assert.equal(changed(), 0);
+  assert.deepEqual(log, ['read rules', 'build add-rule', 'sign h1', 'submit']);
+  // Nothing is left to confirm.
+  await flow.confirm();
+  assert.equal(log.filter((line) => line.startsWith('sign')).length, 1);
+});
+
+test('a sponsor that refuses the change is reported as such, with nothing changed', async () => {
+  const { flow, changed } = made({ submit: async () => { throw Object.assign(new Error('403 fee-too-high'), { name: 'SponsorRefused' }); } });
+  await flow.prepare({ type: 'add-code', key: CODE_KEY });
+  await flow.confirm();
+  assert.equal(flow.getState().phase, 'failed');
+  assert.equal(flow.getState().error?.kind, 'sponsor-refused');
+  assert.equal(changed(), 0);
+});
+
+test('after a closed prompt the rules are read and the change is built again, and the second press goes through', async () => {
+  let first = true;
+  const { flow, log, changed } = made({
+    lists: [[WAY_IN], [WAY_IN], [WAY_IN, { ...LIMIT, id: 4 }]],
+    sign: async (handle) => { if (first) { first = false; throw Object.assign(new Error('The device prompt was closed'), { name: 'PromptCancelled' }); } return { func: 'FUNC', auth: [handle] }; },
+  });
+  await flow.prepare(SET);
+  await flow.confirm();
+  assert.equal(flow.getState().phase, 'ready');
+  assert.equal(flow.getState().error?.kind, 'prompt-cancelled');
+  assert.equal(changed(), 0);
+  assert.deepEqual(log, ['read rules', 'build add-rule', 'sign h1', 'read rules', 'build add-rule']);
+  await flow.confirm();
+  assert.equal(flow.getState().phase, 'done');
+  assert.equal(flow.getState().error, null);
+  assert.equal(flow.getState().finding?.newRuleId, 4);
+  assert.equal(changed(), 1);
+  assert.deepEqual(log.slice(5), ['sign h2', 'submit', 'read rules']);
+});
+
+test('an old review is not signed: the rules are read again, and a change that no longer fits stops there', async () => {
+  // While the review lay open, the limit was set from somewhere else.
+  const { flow, log, clock } = made({ lists: [[WAY_IN], [WAY_IN, LIMIT]] });
+  await flow.prepare(SET);
+  assert.equal(flow.getState().prepared?.staleAt, 65_000);
+  clock.at = 65_000;
+  await flow.confirm();
+  const state = flow.getState();
+  assert.equal(state.phase, 'failed');
+  assert.equal(state.error?.kind, 'change-not-possible');
+  assert.match(state.error?.detail ?? '', /already has a spending limit/);
+  assert.deepEqual(log, ['read rules', 'build add-rule', 'discard h1', 'read rules']);
+});
+
+test('an old review that still fits is made anew and waits for a second press', async () => {
+  const { flow, log, clock } = made();
+  await flow.prepare(SET);
+  clock.at += 60_000;
+  await flow.confirm();
+  assert.equal(flow.getState().phase, 'ready');
+  assert.equal(flow.getState().refreshed, true);
+  assert.equal(flow.getState().prepared?.preparedAt, 65_000);
+  assert.deepEqual(log, ['read rules', 'build add-rule', 'discard h1', 'read rules', 'build add-rule']);
+});
+
+test('rules that cannot be read, and a preview the network refuses, end before anything can be signed', async () => {
+  const unread = made({ listFails: () => true });
+  await unread.flow.prepare(SET);
+  assert.equal(unread.flow.getState().phase, 'failed');
+  assert.equal(unread.flow.getState().error?.kind, 'network');
+  assert.deepEqual(unread.log, ['read rules']);
+
+  const refused = made({ prepare: async () => { throw Object.assign(new Error('HostError: Error(Auth, InvalidAction)'), { name: 'SimulationFailed' }); } });
+  await refused.flow.prepare(SET);
+  assert.equal(refused.flow.getState().error?.kind, 'would-fail');
+  assert.deepEqual(refused.log, ['read rules', 'build add-rule']);
+  await refused.flow.confirm();
+  assert.ok(!refused.log.some((line) => line.startsWith('sign')));
+});
+
+test('a preview that cannot be read at all drops the prepared signature', async () => {
+  const broken = { ...preview(addCall()), auth: undefined } as unknown as SimulationRecord;
+  const { flow, log } = made({ prepare: async () => ({ handle: 'h1', simulation: broken, expiresAtLedger: 1 }) });
+  await flow.prepare(SET);
+  assert.equal(flow.getState().phase, 'failed');
+  assert.equal(flow.getState().prepared, null);
+  assert.deepEqual(log, ['read rules', 'build add-rule', 'discard h1']);
+});
+
+test('a difference that stays is believed after the last try and no sooner, and the change is still said to be made', async () => {
+  const { flow, log, changed } = made();
+  await flow.prepare(SET);
+  await flow.confirm();
+  const state = flow.getState();
+  assert.equal(state.phase, 'done');
+  assert.deepEqual(state.finding, { ok: false, newRuleId: null, differences: ['The new rule "limit XLM" is not there.'] });
+  assert.equal(state.verifyError, null);
+  assert.deepEqual(log.slice(4), ['read rules', 'wait', 'read rules', 'wait', 'read rules']);
+  assert.equal(changed(), 1);
+});
+
+test('after a change is done, the next one starts from nothing', async () => {
+  const { flow } = made({ lists: [[WAY_IN], [WAY_IN, { ...LIMIT, id: 4 }]] });
+  await flow.prepare(SET);
+  await flow.confirm();
+  assert.equal(flow.getState().finding?.ok, true);
+  await flow.prepare(REMOVE);
+  const state = flow.getState();
+  assert.equal(state.phase, 'ready');
+  assert.equal(state.result, null);
+  assert.equal(state.finding, null);
+  assert.deepEqual(state.prepared?.change, { type: 'remove-rule', id: 4 });
+});
+
+test('a recovery code that is already on the wallet is told whatever the letter case of its key', async () => {
+  const { flow, log } = setup({ rules: [[WAY_IN, CODE_RULE]] });
+  await flow.prepare({ type: 'add-code', key: { ...CODE_KEY, keyHex: 'AA'.repeat(32) } as RuleSigner });
+  assert.equal(flow.getState().error?.kind, 'change-not-possible');
+  assert.match(flow.getState().error?.detail ?? '', /already a key of this wallet/);
+  assert.deepEqual(log, ['read rules']);
+});

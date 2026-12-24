@@ -6,7 +6,7 @@ import type { RuleSigner, WalletRule } from '../rules/index.ts';
 import { TESTNET } from '../network/index.ts';
 import type { FeePayer, HostCall } from '../fees/index.ts';
 import type { SimulationRecord } from '../decode/index.ts';
-import { ACCOUNT, OTHER_ACCOUNT, WALLET, XLM, recordedTransfer } from '../testing/fixtures.ts';
+import { ACCOUNT, OTHER_ACCOUNT, OTHER_WALLET, WALLET, XLM, recordedTransfer } from '../testing/fixtures.ts';
 
 const UNITS = 125_000_000n;
 const INTENT: TransferIntent = { token: XLM, to: ACCOUNT, units: UNITS };
@@ -499,4 +499,326 @@ test('rules: a token with a spending limit is paid under the limit, by the passk
   assert.deepEqual(togethers, [false]);
   assert.deepEqual(reads, ['list wallet', 'limit 4']);
   assert.equal(pipeline.getState().prepared?.rule?.together, undefined);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Amounts at their edges, every stop in front of the device prompt, and what the ports are
+// given and asked when something on the way does not answer.
+// ---------------------------------------------------------------------------------------------
+
+type Parts = {
+  balance?: () => Promise<bigint>;
+  prepare?: (intent: TransferIntent) => PreparedTransfer;
+  sign?: (handle: string) => Promise<HostCall>;
+  discard?: (handle: string) => void;
+  paysFor?: PipelineOptions['paysFor'];
+  paidBefore?: PipelineOptions['paidBefore'];
+  onPaid?: PipelineOptions['onPaid'];
+  rules?: PipelineOptions['rules'];
+  kind?: FeePayer['kind'];
+};
+
+/** A pipeline with every option open to a stand-in, and a record of what the network port was given. */
+function direct(parts: Parts = {}) {
+  const log: string[] = [];
+  const given: { from: string; intent: TransferIntent; named: unknown }[] = [];
+  let handles = 0;
+  let clock = 1_000_000;
+  const pipeline = createPipeline({
+    wallet: WALLET,
+    transfers: {
+      prepare: async (from, intent, named) => {
+        given.push({ from, intent, named });
+        log.push('prepare');
+        if (parts.prepare) return parts.prepare(intent);
+        return { handle: `h${++handles}`, simulation: recordedTransfer(intent.to, intent.units), expiresAtLedger: 6_354_940, recipient: 'account' };
+      },
+      sign: (handle) => { log.push(`sign ${handle}`); return parts.sign ? parts.sign(handle) : Promise.resolve(CALL); },
+      discard: (handle) => { log.push(`discard ${handle}`); parts.discard?.(handle); },
+    },
+    fees: { kind: parts.kind ?? 'sponsor', prepare: async () => {}, submit: async () => { log.push('submit'); return { hash: 'HASH', ledger: 6_354_890 }; } },
+    ledger: { balance: parts.balance ?? (async () => 20_000_000_000n) },
+    paysFor: parts.paysFor, paidBefore: parts.paidBefore ?? (() => true), onPaid: parts.onPaid, rules: parts.rules,
+    now: () => clock, staleAfterMs: 90_000,
+  });
+  const count = (start: string): number => log.filter((line) => line.startsWith(start)).length;
+  return { pipeline, log, given, count, advance: (ms: number) => { clock += ms; } };
+}
+
+const codesOf = (pipeline: { getState(): { prepared: { risks: { level: string; code: string }[] } | null } }): string[] =>
+  (pipeline.getState().prepared?.risks ?? []).map((risk) => `${risk.level}:${risk.code}`);
+
+test('the whole balance can be sent, with a caution, and one unit more than the balance cannot be prepared', async () => {
+  const all = setup({ balance: UNITS });
+  await all.pipeline.prepare(INTENT);
+  assert.equal(all.pipeline.getState().phase, 'ready');
+  assert.equal(all.pipeline.getState().prepared?.balance, UNITS);
+  assert.deepEqual(codesOf(all.pipeline), ['caution:whole-balance']);
+  assert.equal(all.pipeline.getState().prepared?.blocked, false);
+  await all.pipeline.confirm();
+  assert.equal(all.pipeline.getState().phase, 'done');
+
+  const over = setup({ balance: UNITS });
+  await over.pipeline.prepare({ ...INTENT, units: UNITS + 1n });
+  assert.equal(over.pipeline.getState().phase, 'failed');
+  assert.equal(over.pipeline.getState().error?.kind, 'not-enough-funds');
+  assert.deepEqual(over.log, []);
+
+  const empty = setup({ balance: 0n });
+  await empty.pipeline.prepare({ ...INTENT, units: 1n });
+  assert.equal(empty.pipeline.getState().error?.kind, 'not-enough-funds');
+});
+
+test('the smallest amount there is can be sent, and an amount that is no whole number of units cannot', async () => {
+  const least = setup();
+  await least.pipeline.prepare({ ...INTENT, units: 1n });
+  assert.equal(least.pipeline.getState().phase, 'ready');
+  assert.equal(least.pipeline.getState().prepared?.summary.transfer?.units, 1n);
+  for (const units of [5, 5.5, '5', Number.NaN, null, undefined]) {
+    const { pipeline, log } = setup();
+    await pipeline.prepare({ ...INTENT, units: units as unknown as bigint });
+    assert.equal(pipeline.getState().phase, 'failed', String(units));
+    assert.equal(pipeline.getState().error?.kind, 'invalid-input', String(units));
+    assert.deepEqual(log, []);
+  }
+});
+
+test('an address that is almost one is refused before the balance is even read', async () => {
+  const mistyped = ACCOUNT.slice(0, 30) + (ACCOUNT[30] === 'A' ? 'B' : 'A') + ACCOUNT.slice(31);
+  for (const to of ['', '   ', mistyped, ACCOUNT.slice(0, 55), `${ACCOUNT}A`, `${ACCOUNT} ${ACCOUNT}`]) {
+    let reads = 0;
+    const { pipeline, log } = direct({ balance: async () => { reads++; return 20_000_000_000n; } });
+    await pipeline.prepare({ token: XLM, to, units: UNITS });
+    assert.equal(pipeline.getState().phase, 'failed', to);
+    assert.equal(pipeline.getState().error?.kind, 'invalid-input', to);
+    assert.equal(reads, 0);
+    assert.deepEqual(log, []);
+  }
+});
+
+test('the network port is given the wallet, the tidied request and the rule, and nothing about a second key unless one signs', async () => {
+  const { pipeline, given } = direct();
+  await pipeline.prepare({ token: XLM, to: ` ${ACCOUNT.toLowerCase()}\n`, units: UNITS });
+  assert.deepEqual(given, [{ from: WALLET, intent: { token: XLM, to: ACCOUNT, units: UNITS }, named: { ruleId: null } }]);
+
+  const ruled = direct({ rules: withRules([MAIN, LIMIT], [20_000_000n]).option });
+  await ruled.pipeline.prepare({ ...INTENT, units: 5n, pastLimit: false });
+  assert.deepEqual(ruled.given[0]?.named, { ruleId: 4 });
+  assert.equal(ruled.given[0]?.intent.pastLimit, false);
+
+  const paired = direct({ rules: { ...withRules([MAIN, PAIR]).option, partner: () => PQ_KEY, kinds: PQ_KINDS } });
+  await paired.pipeline.prepare(INTENT);
+  assert.deepEqual(paired.given[0]?.named, { ruleId: 6, together: true });
+});
+
+test('a contract can be paid as well, and what the preview says is at the address is carried into the review', async () => {
+  const { pipeline } = direct({ kind: 'development', prepare: (intent) => ({ handle: 'h1', simulation: recordedTransfer(intent.to, intent.units), expiresAtLedger: 77, recipient: 'wallet' }) });
+  await pipeline.prepare({ token: XLM, to: OTHER_WALLET, units: UNITS });
+  const prepared = pipeline.getState().prepared;
+  assert.equal(prepared?.intent.to, OTHER_WALLET);
+  assert.equal(prepared?.recipient, 'wallet');
+  assert.equal(prepared?.expiresAtLedger, 77);
+  assert.equal(prepared?.feePaidBy, 'development');
+  assert.deepEqual(prepared?.risks, []);
+  assert.equal(prepared?.blocked, false);
+});
+
+test('whether the address was paid before is asked with the tidied address, and the same one is remembered afterwards', async () => {
+  const asked: string[] = [];
+  const paid: string[] = [];
+  const { pipeline } = direct({ paidBefore: (address) => { asked.push(address); return false; }, onPaid: (address) => { paid.push(address); } });
+  await pipeline.prepare({ token: XLM, to: `  ${ACCOUNT.toLowerCase()}`, units: UNITS });
+  assert.deepEqual(asked, [ACCOUNT]);
+  assert.deepEqual(codesOf(pipeline), ['info:first-time']);
+  assert.deepEqual(paid, []);
+  await pipeline.confirm();
+  assert.deepEqual(paid, [ACCOUNT]);
+});
+
+test('a payment that is confirmed stays confirmed when remembering the address fails', async () => {
+  const { pipeline } = direct({ onPaid: () => { throw new Error('storage is full'); } });
+  await pipeline.prepare(INTENT);
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().phase, 'done');
+  assert.equal(pipeline.getState().error, null);
+  assert.deepEqual(pipeline.getState().result, { hash: 'HASH', ledger: 6_354_890 });
+});
+
+test('a token the fee payer will not pay for is stopped at the review, and the question is about that token', async () => {
+  const asked: string[] = [];
+  const { pipeline, count } = direct({ paysFor: (token) => { asked.push(token.symbol); return false; } });
+  await pipeline.prepare(INTENT);
+  assert.deepEqual(asked, ['XLM']);
+  assert.equal(pipeline.getState().phase, 'ready');
+  assert.equal(pipeline.getState().prepared?.blocked, true);
+  assert.deepEqual(codesOf(pipeline), ['block:not-paid-for']);
+  await pipeline.confirm();
+  assert.equal(count('sign'), 0);
+
+  const paidFor = direct({ paysFor: () => true });
+  await paidFor.pipeline.prepare(INTENT);
+  assert.equal(paidFor.pipeline.getState().prepared?.blocked, false);
+});
+
+test('a review with a stop is never signed, whatever the stop is, pressed once, twice or after it grew old', async () => {
+  const jtest = TESTNET.tokens[1]!;
+  const full = Array.from({ length: 815 }, () => 1n);
+  const stops: [string, Parts, TransferIntent][] = [
+    ['recipient-is-token', { prepare: (intent) => ({ handle: 'h1', simulation: recordedTransfer(intent.to, intent.units), expiresAtLedger: 1, recipient: 'token' }) }, INTENT],
+    ['recipient-needs-memo', { prepare: (intent) => ({ handle: 'h1', simulation: recordedTransfer(intent.to, intent.units), expiresAtLedger: 1, recipient: 'memo-account' }) }, INTENT],
+    ['does-not-match', { prepare: (intent) => ({ handle: 'h1', simulation: recordedTransfer(intent.to, intent.units + 1n), expiresAtLedger: 1, recipient: 'account' }) }, INTENT],
+    ['does-not-match', { prepare: (intent) => ({ handle: 'h1', simulation: recordedTransfer(intent.to, intent.units), expiresAtLedger: 1, recipient: 'account' }) }, { ...INTENT, token: jtest }],
+    ['unverified', { prepare: (intent) => ({ handle: 'h1', simulation: { ...recordedTransfer(intent.to, intent.units), auth: [] }, expiresAtLedger: 1, recipient: 'account' }) }, INTENT],
+    ['unverified', { prepare: (intent) => ({ handle: 'h1', simulation: { ...recordedTransfer(intent.to, intent.units), moves: [] }, expiresAtLedger: 1, recipient: 'account' }) }, INTENT],
+    ['not-paid-for', { paysFor: () => false }, INTENT],
+    ['over-limit', { rules: withRules([MAIN, LIMIT], [20_000_000n]).option }, { ...INTENT, units: 30_000_001n }],
+    ['limit-full', { rules: withRules([MAIN, LIMIT], full).option }, { ...INTENT, units: 1n }],
+  ];
+  for (const [code, parts, intent] of stops) {
+    const { pipeline, count, advance } = direct(parts);
+    await pipeline.prepare(intent);
+    const prepared = pipeline.getState().prepared;
+    assert.equal(pipeline.getState().phase, 'ready', code);
+    assert.equal(prepared?.blocked, true, code);
+    assert.ok(prepared?.risks.some((risk) => risk.code === code && risk.level === 'block'), code);
+    await pipeline.confirm();
+    await pipeline.confirm();
+    advance(90_000);
+    await pipeline.confirm();
+    assert.equal(pipeline.getState().phase, 'ready', code);
+    assert.equal(pipeline.getState().prepared, prepared, code);
+    assert.equal(count('sign'), 0, code);
+    assert.equal(count('submit'), 0, code);
+    assert.equal(count('prepare'), 1, code);
+    // The signature that waited is dropped when the review is left.
+    pipeline.reset();
+    assert.equal(count('discard'), 1, code);
+  }
+});
+
+test('rules: one unit more than the limit leaves is stopped, and "anyway" must be said as exactly that', async () => {
+  const limited = () => withRules([MAIN, LIMIT], [20_000_000n]).option;
+  const fits = direct({ rules: limited() });
+  await fits.pipeline.prepare({ ...INTENT, units: 30_000_000n });
+  assert.equal(fits.pipeline.getState().prepared?.blocked, false);
+  const over = direct({ rules: limited() });
+  await over.pipeline.prepare({ ...INTENT, units: 30_000_001n });
+  assert.deepEqual(codesOf(over.pipeline), ['block:over-limit']);
+  // Anything but the plain yes does not open it.
+  for (const pastLimit of [1, 'true', {}, false, undefined]) {
+    const { pipeline } = direct({ rules: limited() });
+    await pipeline.prepare({ ...INTENT, units: 30_000_001n, pastLimit: pastLimit as unknown as boolean });
+    assert.equal(pipeline.getState().prepared?.blocked, true, String(pastLimit));
+  }
+  const onPurpose = direct({ rules: limited() });
+  await onPurpose.pipeline.prepare({ ...INTENT, units: 30_000_001n, pastLimit: true });
+  assert.deepEqual(codesOf(onPurpose.pipeline), ['caution:over-limit-on-purpose']);
+});
+
+test('rules: a limit whose list of payments is full stops a payment that would fit, and "anyway" does not open it', async () => {
+  const full = Array.from({ length: 815 }, () => 1n);
+  const { pipeline, count } = direct({ rules: withRules([MAIN, LIMIT], full).option });
+  await pipeline.prepare({ ...INTENT, units: 1n, pastLimit: true });
+  const rule = pipeline.getState().prepared?.rule;
+  assert.equal(rule?.limit?.full, true);
+  assert.equal(rule?.limit?.left, 50_000_000n - 815n);
+  assert.deepEqual(codesOf(pipeline), ['block:limit-full']);
+  await pipeline.confirm();
+  assert.equal(count('sign'), 0);
+  // One entry fewer and it goes through.
+  const room = direct({ rules: withRules([MAIN, LIMIT], full.slice(1)).option });
+  await room.pipeline.prepare({ ...INTENT, units: 1n });
+  assert.equal(room.pipeline.getState().prepared?.blocked, false);
+});
+
+test('rules: when the limit cannot be read, or the balance, nothing is previewed', async () => {
+  const { option } = withRules([MAIN, LIMIT]);
+  const unread = direct({ rules: { ...option, port: { list: option.port.list, limit: async () => { throw new TypeError('Failed to fetch'); } } } });
+  await unread.pipeline.prepare(INTENT);
+  assert.equal(unread.pipeline.getState().phase, 'failed');
+  assert.equal(unread.pipeline.getState().error?.kind, 'network');
+  assert.equal(unread.pipeline.getState().prepared, null);
+  assert.deepEqual(unread.log, []);
+
+  const noBalance = direct({ balance: async () => { throw new TypeError('Failed to fetch'); }, rules: withRules([MAIN]).option });
+  await noBalance.pipeline.prepare(INTENT);
+  assert.equal(noBalance.pipeline.getState().error?.kind, 'network');
+  assert.deepEqual(noBalance.log, []);
+});
+
+test('rules: a limit that was set while the review lay open is found when it is prepared again', async () => {
+  const rules: WalletRule[] = [MAIN];
+  const { option } = withRules(rules, [20_000_000n]);
+  const { pipeline, given, count, advance } = direct({ rules: option });
+  await pipeline.prepare({ ...INTENT, units: 40_000_000n });
+  assert.deepEqual(pipeline.getState().prepared?.rule, { id: 0, limit: null });
+  assert.equal(pipeline.getState().prepared?.blocked, false);
+  rules.push(LIMIT);
+  advance(90_000);
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().refreshed, true);
+  assert.equal(pipeline.getState().prepared?.rule?.id, 4);
+  assert.deepEqual(codesOf(pipeline), ['block:over-limit']);
+  assert.deepEqual(given.map((one) => one.named), [{ ruleId: 0 }, { ruleId: 4 }]);
+  await pipeline.confirm();
+  assert.equal(count('sign'), 0);
+});
+
+test('after a closed prompt the balance is read again: funds that are gone by then end the payment', async () => {
+  let balance = 20_000_000_000n;
+  let reads = 0;
+  const { pipeline, count } = direct({ balance: async () => { reads++; return balance; }, sign: () => Promise.reject(cancelled()) });
+  await pipeline.prepare(INTENT);
+  balance = UNITS - 1n;
+  await pipeline.confirm();
+  assert.equal(reads, 2);
+  assert.equal(pipeline.getState().phase, 'failed');
+  assert.equal(pipeline.getState().error?.kind, 'not-enough-funds');
+  assert.equal(pipeline.getState().prepared, null);
+  assert.equal(count('prepare'), 1);
+  assert.equal(count('submit'), 0);
+});
+
+test('a prompt the browser refused to open is treated like a closed one: nothing sent, ready for the next press', async () => {
+  let first = true;
+  const refused = () => Object.assign(new Error('The device prompt was refused by the browser'), { name: 'PromptBlocked' });
+  const { pipeline, log } = direct({ sign: () => { if (first) { first = false; return Promise.reject(refused()); } return Promise.resolve(CALL); } });
+  await pipeline.prepare(INTENT);
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().phase, 'ready');
+  assert.equal(pipeline.getState().error?.kind, 'prompt-blocked');
+  assert.deepEqual(log, ['prepare', 'sign h1', 'prepare']);
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().phase, 'done');
+  assert.deepEqual(log.slice(3), ['sign h2', 'submit']);
+});
+
+test('a preview that cannot be read at all fails with its own reason, also when the signature cannot be dropped', async () => {
+  const broken = { ...recordedTransfer(), auth: undefined } as unknown as SimulationRecord;
+  const { pipeline, log } = direct({
+    prepare: () => ({ handle: 'h1', simulation: broken, expiresAtLedger: 1, recipient: 'account' }),
+    discard: () => { throw new Error('already gone'); },
+  });
+  await pipeline.prepare(INTENT);
+  assert.equal(pipeline.getState().phase, 'failed');
+  assert.equal(pipeline.getState().prepared, null);
+  assert.doesNotMatch(pipeline.getState().error?.detail ?? '', /already gone/);
+  assert.deepEqual(log, ['prepare', 'discard h1']);
+  await pipeline.confirm();
+  assert.deepEqual(log, ['prepare', 'discard h1']);
+});
+
+test('a failed payment leaves nothing to press: the next one is prepared from the start', async () => {
+  const { pipeline, log, paid } = setup({ submit: async () => { throw Object.assign(new Error('403 not-covered'), { name: 'SponsorRefused' }); } });
+  await pipeline.prepare(INTENT);
+  await pipeline.confirm();
+  assert.equal(pipeline.getState().error?.kind, 'sponsor-refused');
+  assert.equal(pipeline.getState().prepared, null);
+  await pipeline.confirm();
+  assert.deepEqual(log, ['prepare account 125000000', 'sign h1', 'submit']);
+  await pipeline.prepare({ ...INTENT, to: OTHER_ACCOUNT });
+  assert.equal(pipeline.getState().phase, 'ready');
+  assert.equal(pipeline.getState().error, null);
+  assert.equal(pipeline.getState().result, null);
+  assert.deepEqual(paid, []);
 });
