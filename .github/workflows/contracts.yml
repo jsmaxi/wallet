@@ -1,0 +1,56 @@
+# The tests of the two contracts. They need the Rust toolchain and a few minutes to compile,
+# and the contracts change seldom. So this runs only when something under contracts/ changes,
+# or when it is started by hand, and the checks of every push stay short.
+# No secrets are used. The job can only read the repository. Nothing is deployed.
+name: Contracts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/contracts.yml'
+  pull_request:
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/contracts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests of ${{ matrix.contract }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # One contract failing says nothing about the other.
+      fail-fast: false
+      matrix:
+        contract: [test-token, test-pool]
+    defaults:
+      run:
+        working-directory: contracts/${{ matrix.contract }}
+    steps:
+      # Pinned to a commit, not a tag, so a moved tag cannot change what runs here.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The version is the one named in the contract's rust-toolchain.toml. rustup comes with the runner.
+      # A rustup that installs the named version by itself makes the first command a no-op.
+      - name: Install the Rust version the contract names
+        run: |
+          rustup toolchain install || rustup show
+          rustc --version
+          cargo --version
+
+      # --locked: fails instead of changing Cargo.lock, so the versions and checksums in the repository are the ones tested.
+      - name: Run the tests
+        run: cargo test --locked

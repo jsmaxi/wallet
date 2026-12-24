@@ -244,8 +244,18 @@ export function Body({ children }: { children: ReactNode }) {
   return <Text style={styles.body}>{children}</Text>;
 }
 
-export function Hint({ children }: { children: ReactNode }) {
-  return <Text style={styles.hint}>{children}</Text>;
+/**
+ * `room`: words that are not shown but whose space is kept. For a hint whose final words are still
+ * being read: the hint already takes the lines it will need, so nothing under it moves when they arrive.
+ */
+export function Hint({ children, room }: { children: ReactNode; room?: string }) {
+  if (room === undefined) return <Text style={styles.hint}>{children}</Text>;
+  return (
+    <View>
+      <Text style={[styles.hint, styles.hintRoom]} aria-hidden>{room}</Text>
+      <Text style={[styles.hint, styles.hintOverRoom]}>{children}</Text>
+    </View>
+  );
 }
 
 export function Mono({ children }: { children: ReactNode }) {
@@ -557,6 +567,8 @@ const styles = StyleSheet.create({
   h2: { ...body, color: colors.text, fontSize: sizes.heading, fontWeight: weights.bold },
   body: { ...body, color: colors.soft, fontSize: sizes.body, lineHeight: 22, marginTop: space.s },
   hint: { ...body, color: colors.faint, fontSize: sizes.hint, lineHeight: 19, marginTop: space.s },
+  hintRoom: { opacity: 0, userSelect: 'none' },
+  hintOverRoom: { position: 'absolute', top: 0, left: 0, right: 0 },
   mono: { color: colors.soft, fontSize: sizes.hint, lineHeight: 20, marginTop: space.s, fontFamily: fonts.mono },
   // A part of the page, not a box: a thin line above it and room around it. It has the page's own ground.
   card: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.l, paddingBottom: space.xs, marginTop: space.xl },

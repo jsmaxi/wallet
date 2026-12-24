@@ -71,7 +71,7 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
   const getState = useCallback(() => (pipeline ? pipeline.getState() : IDLE), [pipeline]);
   const state = useSyncExternalStore(subscribe, getState, getState);
 
-  const { funds } = useBalances(wallet.address);
+  const { balances: balanceStore, funds } = useBalances(wallet.address);
   // The tokens that can be chosen: the wallet's list without the hidden ones.
   const tokenList = useTokens(wallet.address);
   const choices = tokenList.shown;
@@ -111,6 +111,8 @@ export function Send({ wallet, onClose, pasted }: { wallet: Wallet; onClose: () 
   // A payment that went through, or one the contract refused, changes what the limit leaves. Read it again.
   const settled = state.phase === 'done' || state.phase === 'failed';
   useEffect(() => { if (settled) void limitStore?.refresh(); }, [settled, limitStore]);
+  // It changes the balance too. Read here, the first screen has the new figure the moment it comes back.
+  useEffect(() => { if (settled) void balanceStore?.refresh(); }, [settled, balanceStore]);
 
   // How long Prepare took, from the press to "ready".
   const prepareStarted = useRef<number | null>(null);

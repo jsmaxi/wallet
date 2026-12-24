@@ -303,6 +303,23 @@ Known, not done:
   - A field for longer text grows with its text from 64 to 240 points and scrolls inside from there. It shrinks again when the text goes
   - Seen at phone size in both colour schemes: line, focus, growth, shrinking, the amount field
 
+- **The same screen after a reload (asked by the owner as a question, then "Build both").** Which screen is open lived only in the page's memory, so a reload ended on the first screen. Now it is kept for the tab (`src/openScreen.ts`, the tab's own storage) and the app shell starts from it
+  - Kept: the hub with its kind, Tokens, Contacts, Security, Post-quantum, Wallets, Test funds, Receive, and over them About, Terms, Privacy Policy and Network. Two layers are kept as two, so Back still closes the upper one first
+  - Never kept: Send, Paste, a pasted payment, the recovery, the build check. A reload there starts clean, so nothing half-prepared comes back
+  - A wallet's screen is kept with the wallet's address. It comes back only when that wallet opens again by itself. It goes on sign-out and when another wallet opens
+  - Found while checking: after a reload both layers open in the same moment, and the Back steps were taken in the order the shell names them, which put the hub over Network. The shell now names the overlying screens last
+  - Seen in the test page: hub at its kind, Tokens, Send not kept, Network over the hub with two Back presses, another wallet's screen not shown, About on the signed-out screen. Not seen: a phone
+- **Contract tests in the checks (same day).** `.github/workflows/contracts.yml` runs `cargo test --locked` for both contracts, only when something under `contracts/` changes or by hand. The checks of every push stay short. The step that ran all JavaScript tests was still named after the engine and is now named "Tests"
+
+- **A first screen that stands still (reported by the owner: on coming back from another screen the elements move, mostly the total and the activity).** Cause: each visit of the first screen made its balances, activity, keys and limits stores anew, so it stood empty for a second and then grew. Measured at phone size: the main buttons moved by 55 points, the hub tiles and the activity by 291
+  - Coming back: `src/lastSeen.ts` keeps, in the page's memory, the last complete state of each of the four stores for a wallet. The hooks take an option `quick`, and with it the screen gets that state while the first read of the visit runs. Only the first screen asks for it: Send, Security, Tokens and Test funds decide by what they read and always wait
+  - The hooks set their store before the first paint (`useLayoutEffect`), so there is no frame without a store, and the activity list kept from the last visit is in the first frame after a reload
+  - Fresh load: the total has a box of one height, with a grey bar while it is read. The hint keeps the lines its final words will take (`Hint room`). Every token of the list has its line from the start, with a small bar for the amount. The link that hides tiny balances has its room
+  - Activity: the note of a running read moved into the title line ("Reading 40%"). With an empty list it stands where "Nothing came in" will stand
+  - Send reads the balances again when a payment has gone through, so the first screen has the new figure when it comes back
+  - Not removed: the 6-point slide of the fade that every screen arrives with. Still able to change height once on a fresh load: the tiny-balances link when there is none, the list when tiny balances are hidden, and the safety card at the end
+  - Seen in the test page by reading positions every 30 ms: no movement on coming back and none on a fresh load, apart from the fade
+
 ### Panel state, all tokens at once, token kinds, where the passkey is kept: a ninth pass (2026-12-23)
 
 - **The panel comes back as it was left.** Reported by the owner: closing the side panel, opening another screen and pressing Back showed it open again. The open or closed state lived in the first screen, which is built anew on every return. Now a panel that stands **beside** the page keeps its state with the other display settings (`panelOpen`, in the browser, also across a reload). A panel that lies **over** the page is a layer of the visit and still starts closed, so that the page is what a person sees first on a phone

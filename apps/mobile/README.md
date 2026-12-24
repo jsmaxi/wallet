@@ -38,7 +38,7 @@ An About screen shows the network's protocol version as read from the network, w
 
 An existing cloud environment can be reused: `git pull`, then `pnpm install` and `pnpm web`. `pnpm install` changes nothing when `pnpm-lock.yaml` is up to date.
 
-The tests and the type check also run on GitHub for every push and pull request (`.github/workflows/ci.yml`, see the **Actions** tab). A second job checks the dependencies against known security advisories and fails on high or critical ones. In the cloud environment they are only needed when you want the answer before pushing.
+The tests and the type check also run on GitHub for every push and pull request (`.github/workflows/ci.yml`, see the **Actions** tab). A second job checks the dependencies against known security advisories and fails on high or critical ones. The tests of the contracts have a file of their own (`.github/workflows/contracts.yml`) and run only when a contract changes. In the cloud environment they are only needed when you want the answer before pushing.
 
 ## What to check
 
@@ -795,6 +795,42 @@ Good to know about the network settings:
 - A hosted fee sponsor keeps its own connection to the test network. These settings do not change it
 - The screen is not offered in a window that a site opened to ask the wallet something
 - Seen in a test browser with a simulated passkey: all of the above. With a marked address kept, every request of the wallet to the network carried the mark, also when the wallet was opened again with its passkey. Not seen: a service of another operator, a network other than the test network, a real passkey, a phone
+
+### The same screen after a reload
+
+Loading the page again used to end on the first screen, whatever was open. Now a screen that only shows things comes back.
+
+311. **The hub comes back.** Open **Loans** from the tiles under DEFI HUB and reload the page. After the short "Opening" screen the DeFi Hub is there again, with **Loans** as the chosen tab. Press the browser's Back button: the first screen shows, as it would have without the reload
+312. **Other screens too.** Do the same on **Tokens**, **Contacts**, **Security**, **Test funds**, **Receive**, **About** and **Network**. Each one is back after the reload. After **Reload now** in the network settings the Network screen is the one that shows
+313. **A payment is not brought back.** Open **Send**, type an address and reload. The first screen shows, and the next Send starts empty. The same holds for **Paste**
+314. **Two layers.** Open the hub, press TESTNET at the top right, then **Network settings**, and reload. Network shows. Press Back: the hub is under it. Press Back again: the first screen
+315. **For this tab and this wallet.** Open **Tokens** and open the wallet's address in a second tab: that tab starts on the first screen. Back in the first tab, sign out and sign in again: the first screen shows, not Tokens
+
+Good to know about the reload:
+
+- What was open is kept in the tab's own storage. It is gone when the tab closes, and another tab does not see it
+- A wallet's screen is kept with that wallet's address and comes back for that wallet only
+- About, Terms, Privacy Policy and Network also come back when no wallet is open
+- A screen comes back at its start. What was typed into it, or a step inside it, is not kept
+- Send, Paste and the recovery of a wallet never come back. Nothing is kept in a window that a site opened to ask the wallet something
+- Seen in a test browser with a simulated passkey: the hub at its kind, Tokens, Network over the hub with Back twice, About without a wallet, Send not brought back, and a screen kept for another wallet not shown. The other screens use the same code and were not each tried. Not seen: a second tab, a phone, and a browser that restores a closed tab
+
+### A first screen that stands still
+
+The first screen used to start empty on every visit and then jump as the figures arrived. Now it holds its place.
+
+316. **Coming back moves nothing.** Open the hub from a tile under DEFI HUB and press **Back to the wallet**. The first screen is there at once with the total, the balances, the activity and the safety steps it had before. Nothing shifts down after a moment. The whole screen still arrives with its short fade, as every screen does
+317. **A fresh load keeps its place.** Reload the page on the first screen. For about a second a grey bar stands where the total will be, each token has its line with a small grey bar in place of the amount, and the activity list shows what it had on the last visit. When the figures arrive they take those places. The buttons **Send**, **Receive** and **Paste** and the tiles under DEFI HUB do not move
+318. **The activity's note.** While the activity list reads what is new, the words "Reading" and a percentage stand in its title line, beside "7 days". No line appears and disappears under the list
+319. **After a payment.** Send a small amount and go back to the first screen from the result. The balance is the new one
+
+Good to know about the still first screen:
+
+- On coming back, the first screen shows what it last read on this page and reads again behind it. A figure that changed in between is replaced after about a second, in the same place
+- Only the first screen does this. Send, Security, Tokens and Test funds always wait for their own read, since they decide by what they read
+- What was last read is kept in the page's memory only. A reload or a closed tab forgets it
+- On a fresh load three things can still change height once: the line that hides tiny balances when no balance is tiny, the balance list when tiny balances are hidden, and the card "Make this wallet safer" at the end, which is there only for a wallet that holds something
+- Seen in a test browser at phone size, by reading the positions every 30 ms: before, the buttons moved by 55 points and the hub tiles and the activity by 291. After, by none, on coming back and on a fresh load. Not seen: a phone, a slow network
 
 Good to know about the hub:
 

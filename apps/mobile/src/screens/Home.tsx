@@ -47,6 +47,8 @@ const HUB_ROWS: (HubGroup | null)[][] = [HUB_GROUPS.slice(0, 5), [...HUB_GROUPS.
 // The balance list: every line is this high, this many lines are in view, and this many are put on the
 // page at a time. More tokens than fit are reached by scrolling inside the list, which keeps its height.
 const BALANCE_LINE = 64;
+/** The height of the line that hides or shows tiny balances: a link is as tall as a finger needs. */
+const TINY_LINE = 44;
 const LINES_IN_VIEW = 3;
 const LINES_AT_A_TIME = 20;
 // How long the copy button shows that it worked, and its line of words stays.
@@ -71,12 +73,14 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
 }) {
   // The wallet's own token list. Hidden tokens are read like the others and left off this screen.
   const tokenList = useTokens(wallet.address);
-  const { balances, funds } = useBalances(wallet.address);
-  const { activity, state: recent } = useActivity(wallet.address);
-  const keys = useKeys(wallet.address).state;
+  // This screen shows figures and decides nothing by them. So while it reads them again it shows
+  // what it last had (`quick`), and coming back from another screen moves nothing.
+  const { balances, funds } = useBalances(wallet.address, { quick: true });
+  const { activity, state: recent } = useActivity(wallet.address, { quick: true });
+  const keys = useKeys(wallet.address, { quick: true }).state;
   // When this wallet was signed in to on this browser before the visit going on now.
   const lastSignIn = useLastSignIn(wallet.address);
-  const limits = useLimits(wallet.address).state;
+  const limits = useLimits(wallet.address, { quick: true }).state;
   const name = useWalletName(wallet.address);
   const picture = usePictureVariation(wallet.address);
   const priced = usePrices();
@@ -116,6 +120,9 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
   useBackCloses(open && covers, () => setOver(false));
 
   const ready = funds.status === 'ready';
+  // The first read of this page is still running. What will be shown then already has its place.
+  const pending = funds.status === 'loading' && !funds.error;
+  const pricesPending = QUOTE !== null && priced.pricedAt === null && (pending || priced.reading);
   const empty = ready && funds.items.every((item) => item.units === 0n);
   // An empty wallet offers test funds right here. The card then stays until what the request did has been read.
   const fundsCard = empty || funds.funding !== 'idle' || funds.arrived !== null || funds.fundingError !== null;
@@ -144,7 +151,10 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
   // and so does a token that could not be read. The worth in all still counts every one of them.
   const tinyOnes = ordered.filter((item) => !item.token.native && isTiny(item.token, item.units, rates));
   const kept = hideTinyBalances ? ordered.filter((item) => !tinyOnes.includes(item)) : ordered;
-  const holdings: { token: TokenInfo; units: bigint | null }[] = [...kept, ...(ready ? unread : [])];
+  // Before the first read every token of the list has its line, with the amount still to come.
+  const holdings: { token: TokenInfo; units: bigint | null }[] = pending
+    ? tokenList.shown.map((token) => ({ token, units: null }))
+    : [...kept, ...(ready ? unread : [])];
   const hiddenTokens = tokenList.hidden.length;
   const listed = holdings.slice(0, lines);
   const notListed = holdings.length - listed.length;
@@ -202,7 +212,10 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
             onPress={() => { void balances?.refresh(); void activity?.read(); void prices?.refresh(); }}
           />
         </View>
-        {QUOTE === null ? null : totalFigure !== null ? (
+        {/* A box of one height for the figure, for the words that stand in for it and for the wait. */}
+        {QUOTE === null ? null : (
+          <View style={styles.heroBox}>
+        {totalFigure !== null ? (
           <Text
             style={[styles.hero, { fontSize: heroSize(hidden ? HIDDEN_AMOUNT : totalFigure), lineHeight: heroSize(hidden ? HIDDEN_AMOUNT : totalFigure) + 4 }]}
             numberOfLines={1} accessibilityLabel={hidden ? 'Worth hidden' : `About ${total}`}
@@ -211,13 +224,20 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
             {hidden ? null : <Text style={styles.heroPart}>{totalPart}</Text>}
             <Text style={styles.heroUnit}> {unitSymbol}</Text>
           </Text>
-        ) : ready ? (
+        ) : ready && !pricesPending ? (
           // The balances are read and there is no price to count them with. Nothing is shown in a wrong unit.
           <Text style={styles.heroNone}>No prices right now</Text>
         ) : (
-          <Placeholder label="Reading the balances" />
+          <View style={styles.heroWait} accessibilityRole="progressbar" accessibilityLabel="Reading the balances" />
         )}
-        <Hint>
+          </View>
+        )}
+        <Hint
+          // While the figures are read the hint keeps the lines its final words will take.
+          room={pending || pricesPending
+            ? `Test funds, no real value. Updated ${clock(Date.now())}.${QUOTE !== null ? ` Worth is what the same amounts of the real tokens would fetch, at ${QUOTE.source}'s prices of ${minute(Date.now())}.` : ''}`
+            : undefined}
+        >
           {funds.status === 'loading' && !funds.error ? 'Reading the balances from the test network.' : null}
           {funds.updatedAt ? `Test funds, no real value. Updated ${clock(funds.updatedAt)}.` : null}
           {total !== null && QUOTE !== null && priced.pricedAt !== null
@@ -270,7 +290,9 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
                 </Pressable>
                 <View style={styles.balanceSide}>
                   {item.units === null ? (
-                    <Text style={styles.unreadValue}>could not be read</Text>
+                    pending
+                      ? <View style={styles.balanceWait} accessibilityRole="progressbar" accessibilityLabel="Reading the balance" />
+                      : <Text style={styles.unreadValue}>could not be read</Text>
                   ) : (
                     <Text
                       style={styles.balanceValue} numberOfLines={1}
@@ -315,6 +337,9 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
             label={`${hideTinyBalances ? 'Show' : 'Hide'} tiny and empty (${tinyOnes.length})`}
             onPress={() => prefs.set({ hideTinyBalances: !hideTinyBalances })}
           />
+        ) : pending && tokenList.shown.length > 1 ? (
+          // Room for that line while it is not known yet whether there will be one.
+          <View style={styles.tinyRoom} />
         ) : null}
         {/* The way to other projects on Stellar, by kind. A tile opens that kind's list inside the wallet.
             The sites themselves open from there, in a new tab. */}
@@ -503,6 +528,10 @@ const styles = StyleSheet.create({
   label: { flex: 1, fontFamily: fonts.text, color: colors.faint, fontSize: sizes.small, fontWeight: weights.strong, letterSpacing: 0.8 },
   // The figure the screen is about. The whole units are the strongest thing on the page, the part after the point and the unit step back.
   // One figure alone needs no figures of equal width: it takes the face's own, which are the better drawn.
+  heroBox: { height: sizes.hero + 4, justifyContent: 'center' },
+  heroWait: { height: 40, width: '55%', borderRadius: radius.m, backgroundColor: colors.line },
+  balanceWait: { height: 18, width: 88, borderRadius: radius.s, backgroundColor: colors.line },
+  tinyRoom: { height: TINY_LINE },
   hero: { fontFamily: fonts.display, color: colors.text, fontWeight: weights.strong, letterSpacing: -1.5 },
   heroPart: { color: colors.dim },
   heroUnit: { fontFamily: fonts.text, color: colors.dim, fontSize: sizes.input, fontWeight: weights.strong, letterSpacing: 0 },

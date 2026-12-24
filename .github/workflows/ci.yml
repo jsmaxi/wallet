@@ -1,6 +1,7 @@
-# Runs on every push and pull request: install from the lockfile, engine tests, type check,
+# Runs on every push and pull request: install from the lockfile, all JavaScript tests, type check,
 # and a check of the dependencies against known security advisories.
 # The advisory check also runs once a week, because new advisories appear without a code change.
+# The tests of the contracts need Rust and have a file of their own: contracts.yml.
 # No secrets are used. The jobs can only read the repository.
 name: CI
 
@@ -54,7 +55,8 @@ jobs:
       - name: Install from the lockfile
         run: pnpm install --frozen-lockfile
 
-      - name: Engine tests
+      # The engine, the fee sponsor and the demo site.
+      - name: Tests
         run: pnpm test
 
       - name: Type check

@@ -95,6 +95,8 @@ GitHub Actions runs two jobs for every push to `main` and every pull request, de
 
 Run the same commands before you push.
 
+A second file, [.github/workflows/contracts.yml](.github/workflows/contracts.yml), runs `cargo test --locked` for both contracts. It needs the Rust toolchain and a few minutes, so it runs only when something under `contracts/` changes. It can also be started by hand from the **Actions** tab.
+
 ## Where things are
 
 - [packages/core/](packages/core/): the wallet engine. Plain TypeScript with no dependencies and no network code. Its README lists the modules and the code rules.

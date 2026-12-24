@@ -8,7 +8,7 @@ import type { ActivityItem, ActivityKind, ActivityState } from '@jayx/core';
 import { useContacts } from './contacts';
 import { Icon } from './icons';
 import { TARGET, colors, figures, fonts, radius, sizes, space, weights } from './theme';
-import { Card, Heading, Hint, Problem, Progress, TextButton } from './ui';
+import { Card, Heading, Hint, Problem, TextButton } from './ui';
 
 /** How many lines show before "Show all". */
 const FIRST_LINES = 5;
@@ -59,6 +59,10 @@ export function ActivityCard({ state, hiddenAs, onRead, onExplore, isTiny, hideT
     <Card>
       <View style={styles.head}>
         <View style={styles.headTitle}><Heading>Activity</Heading></View>
+        {/* A read that adds to a list already on the page says so here, in the title line, where it takes no room of its own. */}
+        {reading && state.items.length > 0 ? (
+          <Text style={styles.reading} accessibilityLiveRegion="polite">Reading {Math.round(state.covered * 100)}%</Text>
+        ) : null}
         <Pressable
           accessibilityRole="button" accessibilityLabel={`Shows ${KEPT}. Why`} aria-expanded={why}
           onPress={() => setWhy(!why)} style={styles.spanTarget}
@@ -102,7 +106,8 @@ export function ActivityCard({ state, hiddenAs, onRead, onExplore, isTiny, hideT
         <TextButton icon={hideTiny ? 'eye' : 'eye-off'} label={`${hideTiny ? 'Show' : 'Hide'} tiny amounts (${tiny})`} onPress={() => onHideTiny(!hideTiny)} />
       ) : null}
       {reading ? (
-        <Progress>Reading {KEPT} from the network: {Math.round(state.covered * 100)}% read.</Progress>
+        // One line, in the place of the line that says nothing came in: whichever follows, nothing moves.
+        state.items.length === 0 ? <Hint>Reading {KEPT}: {Math.round(state.covered * 100)}% read.</Hint> : null
       ) : state.error ? (
         <>
           <Problem>Not all of {KEPT} could be read, so something may be missing here.</Problem>
@@ -126,6 +131,7 @@ const text = { fontFamily: fonts.text };
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET, marginTop: -space.s },
   headTitle: { flex: 1 },
+  reading: { ...text, ...figures, color: colors.faint, fontSize: sizes.hint, marginRight: space.m },
   // The time the list covers, as a small press-me sign. Its outline says it can be pressed.
   // What takes the press is taller than the sign, so that a finger finds it.
   spanTarget: { minHeight: TARGET, justifyContent: 'center' },

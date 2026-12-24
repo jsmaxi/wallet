@@ -1,5 +1,5 @@
 // App shell: shows the screen that matches the sign-in state held by the engine.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Linking } from 'react-native';
 import type { TokenInfo } from '@jayx/core';
 import { session } from './src/wallet';
@@ -19,6 +19,7 @@ import { Hub } from './src/screens/Hub';
 import { Network } from './src/screens/Network';
 import { networkScreen, useNetworkScreenOpen } from './src/networkScreen';
 import type { HubGroupId } from './src/hubList';
+import { CAME_BACK, keepScreens } from './src/openScreen';
 import { Recover } from './src/screens/Recover';
 import { Send } from './src/screens/Send';
 import { Settings } from './src/screens/Settings';
@@ -32,24 +33,28 @@ import { setPageHead } from './src/pageHead';
 
 // The page's title, icon and colours, before the first screen is drawn.
 setPageHead();
+// A reload comes back to the screen that was open. This one is opened through a store of its own.
+if (CAME_BACK.over === 'network' && networkScreen.offered) networkScreen.open();
 
 export default function App() {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
-  const [showAbout, setShowAbout] = useState(false);
+  // The screens start as they were when the page was loaded again: see openScreen. Flows start closed.
+  const back = CAME_BACK.under;
+  const [showAbout, setShowAbout] = useState(CAME_BACK.over === 'about');
   const [showBuildCheck, setShowBuildCheck] = useState(false);
-  const [showTerms, setShowTerms] = useState(false);
-  const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showTerms, setShowTerms] = useState(CAME_BACK.over === 'terms');
+  const [showPrivacy, setShowPrivacy] = useState(CAME_BACK.over === 'privacy');
   const showNetwork = useNetworkScreenOpen();
-  const [showWallets, setShowWallets] = useState(false);
+  const [showWallets, setShowWallets] = useState(back?.screen === 'wallets');
   const [showSend, setShowSend] = useState(false);
-  const [showReceive, setShowReceive] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showPostQuantum, setShowPostQuantum] = useState(false);
-  const [showFunds, setShowFunds] = useState(false);
-  const [showContacts, setShowContacts] = useState(false);
+  const [showReceive, setShowReceive] = useState(back?.screen === 'receive');
+  const [showSettings, setShowSettings] = useState(back?.screen === 'security');
+  const [showPostQuantum, setShowPostQuantum] = useState(back?.screen === 'post-quantum');
+  const [showFunds, setShowFunds] = useState(back?.screen === 'funds');
+  const [showContacts, setShowContacts] = useState(back?.screen === 'contacts');
   // The DeFi Hub, open at one kind of project. Null: closed.
-  const [hubGroup, setHubGroup] = useState<HubGroupId | null>(null);
-  const [showTokens, setShowTokens] = useState(false);
+  const [hubGroup, setHubGroup] = useState<HubGroupId | null>(back?.screen === 'hub' ? back.group : null);
+  const [showTokens, setShowTokens] = useState(back?.screen === 'tokens');
   const [showPaste, setShowPaste] = useState(false);
   const [showRecover, setShowRecover] = useState(false);
   // A pasted transaction that is a plain payment is reviewed by Send, like any other payment.
@@ -60,17 +65,34 @@ export default function App() {
   useEffect(() => { if (state.status === 'signed-in') setShowRecover(false); }, [state.status]);
   // The screens of an open wallet go with it: when it is closed, and when another takes its place.
   const openWallet = state.status === 'signed-in' && state.wallet ? state.wallet.address : null;
+  const starting = state.status === 'starting';
+  // The wallet screen a reload brought back waits here until it is known which wallet opens, if any.
+  const waiting = useRef(back);
   useEffect(() => {
+    if (starting) return;
+    const cameBack = waiting.current;
+    waiting.current = null;
+    // The same wallet opened again: its screen stays. Another wallet or none: it goes, like any other.
+    if (cameBack !== null && cameBack.wallet === openWallet) return;
     setShowWallets(false);
     setShowSend(false); setShowReceive(false); setShowSettings(false); setShowPostQuantum(false); setShowFunds(false); setShowContacts(false); setHubGroup(null); setShowTokens(false); setShowPaste(false); setPastedPayment(null);
-  }, [openWallet]);
+  }, [openWallet, starting]);
+
+  // What is open is kept for this tab. Send and Paste are flows: under them nothing is kept, so a reload starts clean.
+  const over = showTerms ? 'terms' : showPrivacy ? 'privacy' : showNetwork ? 'network' : showAbout ? 'about' : null;
+  const inFlow = showSend || showPaste || pastedPayment !== null;
+  const under = openWallet === null || inFlow ? null
+    : showWallets ? 'wallets' : showReceive ? 'receive' : showSettings ? 'security' : showPostQuantum ? 'post-quantum'
+      : showFunds ? 'funds' : showContacts ? 'contacts' : hubGroup !== null ? 'hub' : showTokens ? 'tokens' : null;
+  useEffect(() => {
+    // While the wallet is still being looked for, what came back must not be overwritten.
+    if (starting) return;
+    keepScreens({ over, under: under !== null && openWallet !== null ? { wallet: openWallet, screen: under, group: under === 'hub' ? hubGroup : null } : null });
+  }, [starting, over, under, hubGroup, openWallet]);
 
   // Each full screen is one step for the browser's Back button, which closes the top one.
-  useBackCloses(showAbout, () => setShowAbout(false));
-  useBackCloses(showBuildCheck, () => setShowBuildCheck(false));
-  useBackCloses(showTerms, () => setShowTerms(false));
-  useBackCloses(showPrivacy, () => setShowPrivacy(false));
-  useBackCloses(showNetwork, networkScreen.close);
+  // The order matters once: after a reload two screens can open in the same moment, and the one
+  // named later here lies on top. So the screens of a wallet come first and those that lie over them last.
   useBackCloses(showWallets, () => setShowWallets(false));
   useBackCloses(showSend, () => setShowSend(false));
   useBackCloses(showReceive, () => setShowReceive(false));
@@ -83,6 +105,11 @@ export default function App() {
   useBackCloses(showPaste, () => setShowPaste(false));
   useBackCloses(pastedPayment !== null, () => setPastedPayment(null));
   useBackCloses(showRecover, () => setShowRecover(false));
+  useBackCloses(showAbout, () => setShowAbout(false));
+  useBackCloses(showNetwork, networkScreen.close);
+  useBackCloses(showBuildCheck, () => setShowBuildCheck(false));
+  useBackCloses(showPrivacy, () => setShowPrivacy(false));
+  useBackCloses(showTerms, () => setShowTerms(false));
 
   // Inside another site's page the wallet shows nothing of itself and does nothing.
   if (FRAMED) {
