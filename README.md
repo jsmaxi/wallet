@@ -37,6 +37,12 @@ Start the wallet and the demo site as described under [How to run](#how-to-run).
 
 [`apps/mobile/README.md`](apps/mobile/README.md) has the full list of checks, screen by screen.
 
+## How it fits together
+
+The picture is in [`docs/architecture.svg`](docs/architecture.svg): what runs in the browser, what runs beside it, what lives on the test network, and the five steps of a payment.
+
+The engine decides and explains, and never talks to the network itself. The adapters are the only code that reaches outside. The fee sponsor pays fees and cannot change what was signed. The account contract on the network has the last word on every key, rule and limit.
+
 ## Status
 
 - **Hackathon prototype**, built during Stellar Hacks: Full Orbit in December 2026. It runs in a browser, on a phone or a computer. There are no store apps.
@@ -75,6 +81,7 @@ Everything below runs on the Stellar test network.
 
 - More than a thousand unit tests cover the wallet engine, the fee sponsor and the demo site's own code. They run with a type check on every push to the main branch, together with a check of the dependencies against known security advisories.
 - Each of the two contracts has tests of its own. A separate check runs them when a contract changes.
+- Browser tests open the built wallet and the demo site in a real browser and press what a person would press. Among them is the second window a site opens to ask the wallet. They run in a check of their own, and one of them can create a wallet on the test network with a simulated passkey when asked to.
 - [`apps/mobile/README.md`](apps/mobile/README.md) lists what to check by hand, screen by screen. The checks up to and including the post-quantum key were gone through on a phone, with no failure reported. What came after that was seen in a test browser with a simulated passkey: the hub, the swap on the demo site, the network settings and the screens that keep their place.
 
 ## How to run
@@ -114,6 +121,8 @@ Open `http://localhost:4180` and press **Connect a wallet**. The wallet opens in
 pnpm test
 pnpm typecheck
 ```
+
+Browser tests are in [`tests/browser/`](tests/browser/). They run in the repository's checks or in a cloud development environment, and its README has the commands.
 
 ### Settings
 
@@ -170,6 +179,8 @@ The fee sponsor is a small service, not a contract. It pays the network fee of a
 
 Planning notes live in [`docs/`](docs/). Start with the [product brief](docs/01-product-brief.md), the [hackathon plan](docs/09-hackathon-plan.md) and the [roadmap](docs/07-roadmap.md). Brand files are in [`brand/`](brand/) with notes in [`docs/10-brand.md`](docs/10-brand.md).
 
+Ideas for later are collected in [`docs/24-future-ideas.md`](docs/24-future-ideas.md). They are possibilities, not the roadmap. The one worked out furthest there is a wallet that a person's own software agent can shape: the agent gets a key of its own under a narrow rule, and the wallet's contract holds it to that rule.
+
 ## Repository
 
 - [`packages/core/`](packages/core/): the wallet engine. Its tests run with Node alone, no install needed.
@@ -178,6 +189,7 @@ Planning notes live in [`docs/`](docs/). Start with the [product brief](docs/01-
 - [`contracts/test-token/`](contracts/test-token/): the project's own test token.
 - [`contracts/test-pool/`](contracts/test-pool/): a small pool that trades XLM for the test token, for the demo site's swap example. On the test network at `CB5VI2G4QF75HGNC4YT6KOJUJGNUEB4FWLEX3DZHERYZMS3NRY7DTWTP`.
 - [`demo/dapp/`](demo/dapp/): the demo site that asks the wallet.
+- [`tests/browser/`](tests/browser/): browser tests of the built wallet and the demo site. Outside the workspace, with a lockfile of their own.
 - [`api/`](api/) and [`vercel.json`](vercel.json): what a host needs to serve the app and the fee sponsor from one address.
 - [`spikes/`](spikes/): the three feasibility tests that came first.
 

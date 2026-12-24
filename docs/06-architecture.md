@@ -2,6 +2,18 @@
 
 Proposed 2026-12-20. Nothing here is built or installed yet. Items marked **DECIDE** need the owner's call (collected in `07-roadmap.md`).
 
+## As built (2026-12-24)
+
+The text above and below is the proposal of the first day and is kept as written. This picture shows what exists now, on the test network:
+
+![How the wallet fits together](architecture.svg)
+
+- **In the browser:** the app (`apps/mobile`), the engine (`packages/core`, plain TypeScript, no dependencies), the adapters (the only code that reaches the network or the device), the passkey, and what the browser stores
+- **Beside it:** the demo site (`demo/dapp`) that asks the wallet in a window of its own, and the fee sponsor (`services/api`), which pays fees and holds no key of any person
+- **On the network:** one account contract per wallet, the checks and policies it calls, the tokens, the test pool and the price feeds
+- **A payment:** preview, review and sign, hand over, the sponsor pays, the contract decides
+- Not built from the proposal: classic accounts, native apps, a key-hiding proxy, remote configuration, notifications
+
 ## Positioning (what the architecture must serve)
 
 - Not "another seed-phrase wallet with swap" — Varial, LOBSTR and MetaMask own that

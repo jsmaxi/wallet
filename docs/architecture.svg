@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1010" width="1600" height="1010" role="img" aria-labelledby="t d">
+<title id="t">How everything fits together</title>
+<desc id="d">In the browser: the app, the engine, the adapters, the passkey and the browser storage. Beside it: a demo site that asks the wallet, the fee sponsor, and services the app reads. On the Stellar test network: the wallet account contract, the checks and policies, the tokens, a test pool and price feeds. A blue outline marks a part that decides, a red outline the key that signs, a grey outline a part that carries, shows or stores. A payment is previewed, reviewed and signed with the passkey, handed to the fee sponsor, paid for and submitted, and decided by the account contract.</desc>
+<defs>
+  <marker id="end-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5 L8.5 5 L1 8.5" fill="none" stroke="#78A2FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="start-blue" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M9 1.5 L1.5 5 L9 8.5" fill="none" stroke="#78A2FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="end-grey" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1.5 L8.5 5 L1 8.5" fill="none" stroke="#7A7A85" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="start-grey" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M9 1.5 L1.5 5 L9 8.5" fill="none" stroke="#7A7A85" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+<rect width="1600" height="1010" fill="#000000"/>
+<text x="48" y="72" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="30" font-weight="700" fill="#F5F5F6" text-anchor="start" letter-spacing="-0.4">How everything fits together</text>
+<text x="48" y="102" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="400" fill="#B4B4BC" text-anchor="start">A passkey smart wallet on the Stellar test network. As built, December 2026.</text>
+<rect x="1194" y="58" width="358" height="28" rx="14" fill="#141417" stroke="#2B2B31"/>
+<circle cx="1209" cy="72" r="3.5" fill="#78A2FF"/>
+<text x="1220" y="76.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Limits and recovery are enforced on the network</text>
+<rect x="950" y="58" width="234" height="28" rx="14" fill="#141417" stroke="#2B2B31"/>
+<circle cx="965" cy="72" r="3.5" fill="#78A2FF"/>
+<text x="976" y="76.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B4B4BC" text-anchor="start">The sponsor cannot move funds</text>
+<rect x="720" y="58" width="220" height="28" rx="14" fill="#141417" stroke="#2B2B31"/>
+<circle cx="735" cy="72" r="3.5" fill="#78A2FF"/>
+<text x="746" y="76.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Keys never leave the device</text>
+<text x="1552" y="113" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B4B4BC" text-anchor="end">Carries, shows or stores</text>
+<rect x="1392" y="101" width="16" height="16" fill="#17171A" stroke="#2B2B31" stroke-width="1.5"/>
+<text x="1366" y="113" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B4B4BC" text-anchor="end">The key that signs</text>
+<rect x="1239" y="101" width="16" height="16" fill="#17171A" stroke="#F2495C" stroke-width="1.5"/>
+<text x="1213" y="113" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="400" fill="#B4B4BC" text-anchor="end">Decides</text>
+<rect x="1148" y="101" width="16" height="16" fill="#17171A" stroke="#78A2FF" stroke-width="1.5"/>
+<text x="1130" y="113" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="600" fill="#7A7A85" text-anchor="end" letter-spacing="1.4">OUTLINES</text>
+<rect x="40" y="140" width="700" height="640" fill="#0C0C0E" stroke="#232328"/>
+<text x="64" y="176" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#7A7A85" text-anchor="start" letter-spacing="1.6">IN YOUR BROWSER</text>
+<rect x="64" y="196" width="652" height="104" fill="#17171A" stroke="#2B2B31"/>
+<text x="84" y="230" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">App</text>
+<text x="696" y="229" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#7A7A85" text-anchor="end">apps/mobile</text>
+<text x="84" y="254" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Expo and React Native for the web. The screens: balances, Send, Receive, Security,</text>
+<text x="84" y="273" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Tokens, Wallets, the hub, pasted transactions and requests from sites.</text>
+<rect x="64" y="324" width="652" height="162" fill="#17171A" stroke="#78A2FF" stroke-width="1.5"/>
+<rect x="65" y="342" width="3" height="22" rx="1.5" fill="#78A2FF"/>
+<text x="84" y="358" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Engine</text>
+<text x="696" y="357" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#78A2FF" text-anchor="end">packages/core</text>
+<text x="84" y="382" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Plain TypeScript with no dependencies. It decides and explains, and never talks to the</text>
+<text x="84" y="401" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">network or the device itself. Covered by more than a thousand unit tests.</text>
+<rect x="84" y="414" width="78" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="123" y="429.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">pipeline</text>
+<rect x="170" y="414" width="64" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="202" y="429.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">decode</text>
+<rect x="242" y="414" width="49" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="266.5" y="429.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">risk</text>
+<rect x="299" y="414" width="56" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="327" y="429.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">rules</text>
+<rect x="363" y="414" width="78" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="402" y="429.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">recovery</text>
+<rect x="449" y="414" width="64" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="481" y="429.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">intake</text>
+<rect x="521" y="414" width="78" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="560" y="429.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">requests</text>
+<rect x="607" y="414" width="64" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="639" y="429.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">tokens</text>
+<rect x="84" y="444" width="64" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="116" y="459.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">prices</text>
+<rect x="156" y="444" width="78" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="195" y="459.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">activity</text>
+<rect x="64" y="510" width="652" height="86" fill="#17171A" stroke="#2B2B31"/>
+<text x="84" y="544" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Adapters</text>
+<text x="696" y="543" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#7A7A85" text-anchor="end">apps/mobile/src/adapters</text>
+<text x="84" y="568" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">The only code that reaches outside: Stellar SDK, the smart account library, WebAuthn.</text>
+<rect x="64" y="644" width="316" height="112" fill="#17171A" stroke="#F2495C" stroke-width="1.5"/>
+<rect x="65" y="662" width="3" height="22" rx="1.5" fill="#F2495C"/>
+<text x="84" y="678" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Passkey</text>
+<text x="84" y="702" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Kept by the device. Signs the approval</text>
+<text x="84" y="721" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">for one exact call, after the review.</text>
+<rect x="400" y="644" width="316" height="112" fill="#17171A" stroke="#2B2B31"/>
+<text x="420" y="678" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Browser storage</text>
+<text x="420" y="702" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Names, contacts, settings, token list,</text>
+<text x="420" y="721" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">the post-quantum key. Nothing on a server.</text>
+<path d="M390 300 L390 322" fill="none" stroke="#7A7A85" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-grey)"/>
+<path d="M390 486 L390 508" fill="none" stroke="#7A7A85" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-grey)"/>
+<path d="M222 598 L222 642" fill="none" stroke="#78A2FF" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-blue)" marker-start="url(#start-blue)"/>
+<path d="M558 598 L558 642" fill="none" stroke="#7A7A85" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-grey)" marker-start="url(#start-grey)"/>
+<rect x="780" y="140" width="320" height="150" fill="#17171A" stroke="#2B2B31"/>
+<text x="800" y="174" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Demo site</text>
+<text x="1080" y="173" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#7A7A85" text-anchor="end">demo/dapp</text>
+<text x="800" y="198" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Stands in for any site. Opens the wallet</text>
+<text x="800" y="217" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">in a window of its own and asks, with</text>
+<text x="800" y="236" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">messages after the open SEP-43 draft.</text>
+<text x="800" y="255" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">The wallet reviews every request.</text>
+<rect x="780" y="400" width="320" height="220" fill="#17171A" stroke="#78A2FF" stroke-width="1.5"/>
+<rect x="781" y="418" width="3" height="22" rx="1.5" fill="#78A2FF"/>
+<text x="800" y="434" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Fee sponsor</text>
+<text x="1080" y="433" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#78A2FF" text-anchor="end">services/api</text>
+<text x="800" y="458" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">A small serverless function. Checks</text>
+<text x="800" y="477" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">each signed call against its rules,</text>
+<text x="800" y="496" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">pays the network fee and submits it.</text>
+<text x="800" y="515" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">It holds no key of any person and</text>
+<text x="800" y="534" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">cannot change what was signed.</text>
+<rect x="800" y="547" width="71" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="835.5" y="562.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">wallets</text>
+<rect x="879" y="547" width="78" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="918" y="562.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">payments</text>
+<rect x="965" y="547" width="56" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="993" y="562.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">rules</text>
+<rect x="1029" y="547" width="49" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="1053.5" y="562.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">swap</text>
+<rect x="780" y="660" width="320" height="120" fill="#17171A" stroke="#2B2B31"/>
+<text x="800" y="694" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Also read by the app</text>
+<text x="800" y="718" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">A public token list, explorer pages</text>
+<text x="800" y="737" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">and the faucets for test funds.</text>
+<text x="800" y="756" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Read only. None can sign anything.</text>
+<rect x="1140" y="140" width="420" height="640" fill="#0C0C0E" stroke="#232328"/>
+<text x="1164" y="176" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#7A7A85" text-anchor="start" letter-spacing="1.6">STELLAR TEST NETWORK</text>
+<rect x="1164" y="196" width="372" height="84" fill="#17171A" stroke="#2B2B31"/>
+<text x="1184" y="230" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">RPC and Horizon</text>
+<text x="1184" y="254" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Preview, submit, read. Addresses can be set.</text>
+<rect x="1164" y="304" width="372" height="136" fill="#17171A" stroke="#78A2FF" stroke-width="1.5"/>
+<rect x="1165" y="322" width="3" height="22" rx="1.5" fill="#78A2FF"/>
+<text x="1184" y="338" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Wallet account</text>
+<text x="1516" y="337" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#78A2FF" text-anchor="end">contract</text>
+<text x="1184" y="362" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">One per wallet, from the OpenZeppelin smart</text>
+<text x="1184" y="381" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">account. Its rules say which key may do what,</text>
+<text x="1184" y="400" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">under which limit, until when.</text>
+<rect x="1184" y="413" width="71" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="1219.5" y="428.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">signers</text>
+<rect x="1263" y="413" width="56" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="1291" y="428.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">rules</text>
+<rect x="1327" y="413" width="78" height="23" rx="11.5" fill="#1F1F24" stroke="#33333B"/>
+<text x="1366" y="428.5" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#B4B4BC" text-anchor="middle">policies</text>
+<rect x="1164" y="464" width="372" height="124" fill="#17171A" stroke="#2B2B31"/>
+<text x="1184" y="498" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Checks and policies</text>
+<text x="1516" y="497" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#7A7A85" text-anchor="end">contracts</text>
+<text x="1184" y="522" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">Passkey check, plain key check for the</text>
+<text x="1184" y="541" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">recovery code, post-quantum check (ML-DSA),</text>
+<text x="1184" y="560" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">spending limit.</text>
+<rect x="1164" y="612" width="372" height="84" fill="#17171A" stroke="#2B2B31"/>
+<text x="1184" y="646" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start">Tokens and a test pool</text>
+<text x="1184" y="670" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="400" fill="#B4B4BC" text-anchor="start">XLM, JTEST and the pool (this project), USDC, EURC.</text>
+<rect x="1164" y="716" width="372" height="40" fill="#17171A" stroke="#2B2B31"/>
+<text x="1184" y="750" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" fill="#F5F5F6" text-anchor="start"></text>
+<text x="1184" y="741" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#F5F5F6" text-anchor="start">Price feeds</text>
+<text x="1516" y="741" font-family="ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="400" fill="#7A7A85" text-anchor="end">read only</text>
+<path d="M1350 280 L1350 302" fill="none" stroke="#7A7A85" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-grey)"/>
+<path d="M1350 440 L1350 462" fill="none" stroke="#7A7A85" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-grey)"/>
+<path d="M716 536 L748 536 Q760 536 760 524 L760 357 Q760 345 772 345 L1100 345 Q1112 345 1112 333 L1112 244 Q1112 232 1124 232 L1162 232" fill="none" stroke="#78A2FF" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-blue)" marker-start="url(#start-blue)"/>
+<path d="M716 572 L778 572" fill="none" stroke="#78A2FF" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-blue)"/>
+<path d="M1100 510 L1116 510 Q1128 510 1128 498 L1128 270 Q1128 258 1140 258 L1162 258" fill="none" stroke="#78A2FF" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-blue)"/>
+<path d="M780 236 L718 236" fill="none" stroke="#7A7A85" stroke-width="1.75" stroke-linecap="round" marker-end="url(#end-grey)" marker-start="url(#start-grey)"/>
+<circle cx="222" cy="620" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="222" y="624.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<circle cx="922" cy="345" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="922" y="349.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<circle cx="952" cy="345" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="952" y="349.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">5</text>
+<circle cx="748" cy="572" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="748" y="576.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<circle cx="1128" cy="420" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="1128" y="424.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text>
+<rect x="40" y="806" width="1520" height="180" fill="#0C0C0E" stroke="#232328"/>
+<text x="64" y="842" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="600" fill="#7A7A85" text-anchor="start" letter-spacing="1.6">A PAYMENT, STEP BY STEP</text>
+<rect x="64" y="856" width="281" height="106" fill="#17171A" stroke="#2B2B31"/>
+<circle cx="92" cy="886" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="92" y="890.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="114" y="891.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="600" fill="#F5F5F6" text-anchor="start">Preview</text>
+<text x="82" y="922" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">The app asks the network what the</text>
+<text x="82" y="940" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">payment would do. Nothing is signed.</text>
+<rect x="361.75" y="856" width="281" height="106" fill="#17171A" stroke="#2B2B31"/>
+<circle cx="389.75" cy="886" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="389.75" y="890.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="411.75" y="891.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="600" fill="#F5F5F6" text-anchor="start">Review and sign</text>
+<text x="379.75" y="922" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">The engine explains it and stops what</text>
+<text x="379.75" y="940" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">is risky. The passkey signs that call.</text>
+<rect x="659.5" y="856" width="281" height="106" fill="#17171A" stroke="#2B2B31"/>
+<circle cx="687.5" cy="886" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="687.5" y="890.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="709.5" y="891.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="600" fill="#F5F5F6" text-anchor="start">Hand over</text>
+<text x="677.5" y="922" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">The signed call goes to the fee</text>
+<text x="677.5" y="940" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">sponsor. No key travels with it.</text>
+<rect x="957.25" y="856" width="281" height="106" fill="#17171A" stroke="#2B2B31"/>
+<circle cx="985.25" cy="886" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="985.25" y="890.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="1007.25" y="891.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="600" fill="#F5F5F6" text-anchor="start">The sponsor pays</text>
+<text x="975.25" y="922" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">It checks its rules, pays the fee and</text>
+<text x="975.25" y="940" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">submits. It cannot change the call.</text>
+<rect x="1255" y="856" width="281" height="106" fill="#17171A" stroke="#2B2B31"/>
+<circle cx="1283" cy="886" r="12" fill="#3F4CF5" stroke="#000000" stroke-width="3"/>
+<text x="1283" y="890.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="1305" y="891.5" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="600" fill="#F5F5F6" text-anchor="start">The contract decides</text>
+<text x="1273" y="922" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">The account checks signature, rule</text>
+<text x="1273" y="940" font-family="Inter, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="400" fill="#B4B4BC" text-anchor="start">and limit. The app reads the result.</text>
+</svg>

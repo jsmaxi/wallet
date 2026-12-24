@@ -97,6 +97,8 @@ Run the same commands before you push.
 
 A second file, [.github/workflows/contracts.yml](.github/workflows/contracts.yml), runs `cargo test --locked` for both contracts. It needs the Rust toolchain and a few minutes, so it runs only when something under `contracts/` changes. It can also be started by hand from the **Actions** tab.
 
+A third file, [.github/workflows/browser.yml](.github/workflows/browser.yml), builds the wallet and runs the browser tests in [tests/browser](tests/browser/README.md) against the built files and the demo site. It runs when the app, the engine, the demo site or the tests change. Started by hand, it has a box that adds a run on the real test network with a simulated passkey. The test tool is installed there from a lockfile of its own, with install scripts off, and is not part of the workspace. Do not run these tests on a personal computer: the tool downloads a browser.
+
 ## Where things are
 
 - [packages/core/](packages/core/): the wallet engine. Plain TypeScript with no dependencies and no network code. Its README lists the modules and the code rules.

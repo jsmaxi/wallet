@@ -1,0 +1,13 @@
+{
+  "name": "browser-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests of the built wallet and the demo site. Kept outside the workspace, so the wallet's own install never fetches the test tool.",
+  "scripts": {
+    "test": "playwright test",
+    "test:testnet": "RUN_TESTNET=true playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
