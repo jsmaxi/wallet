@@ -1,5 +1,7 @@
 # 16 — Plan for step 5: Submission
 
+**The project was submitted on 2026-12-27.** The plan below is kept as it was written.
+
 Written 2026-12-22 after slice 17, on the user's "Plan step 5". **Status: plan only. Nothing in it is started. The hackathon's rules were read on 2026-12-22 and are written in below ("What the rules ask"). It waits for the choices at the end.** Deadline: 2026-12-29, 20:00 UTC. Scope source: step 5 and step 6 of the work order in `09-hackathon-plan.md` ("demo script, 2–3 minute video, README with screenshots, live link, list of testnet contract IDs and transaction hashes as proof", "a recorded fallback in case testnet or the RPC is down during judging").
 
 ## Done when

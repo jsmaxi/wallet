@@ -104,6 +104,8 @@ stellar keys secret sponsor-testnet
 
 Optional: add `EXPO_PUBLIC_SUPPORT_URL` with the full `https` address where people report questions and faults, such as the repository's issue list. The app then shows a **Support** line in the wallet panel that opens it. Without the variable the line is not there. It is read when the app is built, so redeploy after setting it.
 
+Optional: add `EXPO_PUBLIC_DEMO_SITE_URL` with the `https` address of the demo site (`demo/dapp`), and nothing after the site's name. The first screen of an open wallet then shows **Try it on a site**, whose button opens the demo site in a new tab, set to this wallet. Without the variable the part is not there. It needs a redeploy as well.
+
 The function allows calls from the project's own addresses, which Vercel provides. `ALLOWED_ORIGINS` is only needed for a further address, such as a custom domain.
 
 A passkey belongs to the address it was created on. Wallets made on the project's address open only there. Use the production address for anything you want to keep, because every preview deployment has an address of its own.

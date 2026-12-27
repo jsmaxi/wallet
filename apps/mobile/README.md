@@ -824,6 +824,17 @@ The first screen used to start empty on every visit and then jump as the figures
 318. **The activity's note.** While the activity list reads what is new, the words "Reading" and a percentage stand in its title line, beside "7 days". No line appears and disappears under the list
 319. **After a payment.** Send a small amount and go back to the first screen from the result. The balance is the new one
 
+### The way to the demo site
+
+Shown only when the build has `EXPO_PUBLIC_DEMO_SITE_URL` (see `services/api/README.md`).
+
+320. **Try it on a site.** On the first screen, under the DeFi Hub and the test funds, a part named **Try it on a site** has the button **Open the demo site**. Press it: the demo site opens in a new tab and names this wallet's address after "The wallet this page opens". Press **Connect a wallet** there: the wallet opens in a window of its own with the same wallet open. Press **Share the address**: the demo site shows the address
+321. **Without the setting.** In a build without the variable the first screen has no such part, and nothing else on it changes
+
+Good to know about the way to the demo site:
+
+- Seen in a test browser at phone size with a simulated passkey, in both themes, with a real second window up to the shared address. Not seen: the hosted build, a phone
+
 Good to know about the still first screen:
 
 - On coming back, the first screen shows what it last read on this page and reads again behind it. A figure that changed in between is replaced after about a second, in the same place

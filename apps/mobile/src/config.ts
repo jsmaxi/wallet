@@ -2,7 +2,7 @@
 
 // The app's build tool replaces `process.env.EXPO_PUBLIC_…` with the value it was started with.
 // Outside such a build there is no `process` at all, which is why reading it is guarded.
-declare const process: { env: { EXPO_PUBLIC_SPONSOR_URL?: string; EXPO_PUBLIC_SUPPORT_URL?: string } };
+declare const process: { env: { EXPO_PUBLIC_SPONSOR_URL?: string; EXPO_PUBLIC_SUPPORT_URL?: string; EXPO_PUBLIC_DEMO_SITE_URL?: string } };
 
 function sponsorUrl(): string | null {
   let value: string | undefined;
@@ -35,6 +35,25 @@ function supportUrl(): string | null {
  * Opened in the browser. The app sends nothing to it.
  */
 export const SUPPORT_URL: string | null = supportUrl();
+
+function demoSiteUrl(): string | null {
+  let value: string | undefined;
+  try {
+    value = process.env.EXPO_PUBLIC_DEMO_SITE_URL;
+  } catch {
+    value = undefined;
+  }
+  const trimmed = (value ?? '').trim().replace(/\/+$/, '');
+  // The site's own address and nothing after it. Plain http only for a demo site on this computer.
+  return /^(https:\/\/[^\s/?#]+|http:\/\/localhost(:\d+)?)$/.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * The demo site that asks this wallet for an address, a permission or a swap (`demo/dapp`). It comes from
+ * the build, because where it is hosted is not the code's business. Null when none is set: then the app
+ * does not offer it. Opened in a new tab.
+ */
+export const DEMO_SITE_URL: string | null = demoSiteUrl();
 
 /** The wallet app's version, as in this folder's package.json. Changed by hand, together with it. */
 export const APP_VERSION = '0.1.0';

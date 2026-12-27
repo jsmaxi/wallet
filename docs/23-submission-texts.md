@@ -1,8 +1,10 @@
 # Texts for the submission form
 
+**Used for the submission of 2026-12-27.** The wording in the form may differ in places, since it was finished by hand.
+
 Written 2026-12-24 for Stellar Hacks: Full Orbit (deadline 2026-12-29 20:00 UTC). Drafts to paste into the form. Every claim here can be confirmed from the repository or on the test network. Plan: `16-submission-plan.md`, section D.
 
-- Two places are left open on purpose and are filled in by hand in the form: `REPOSITORY LINK` and `LIVE LINK`
+- Two links are left open on purpose and are filled in by hand in the form: `LIVE LINK`, and `REPOSITORY LINK`, which stands in two places under "How to try it"
 - If a field has a length limit, cut from the end of a text. Each text puts its most important sentence first
 
 ## Name
@@ -63,6 +65,7 @@ Everything runs on the Stellar test network. The project deployed two contracts 
 - **Live:** `LIVE LINK`. Open it on a phone or a computer with a screen lock, press **Create wallet**, then get test funds on the first screen
 - **From the source:** `REPOSITORY LINK`, section "How to run": `corepack enable`, `pnpm install`, `pnpm web`. No account, key or secret is needed
 - **What to try:** the README's "Try it in ten minutes" walks through a payment, a refused payment over a limit, a pasted transaction that is stopped, a site's request and a recovery
+- **Screenshots:** `REPOSITORY LINK/tree/main/brand/screenshots`. Twelve screens at phone size, each in the light and the dark theme, taken from the running app on the test network
 
 ## On the network
 

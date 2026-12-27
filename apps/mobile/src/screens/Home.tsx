@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TESTNET, WORTH_DECIMALS, explorerLink, formatUnits, isTiny, orderHoldings, ratesPer, sumWorth, tokenKind, tokenOrigin, truncateMiddle } from '@jayx/core';
 import type { SessionState, TokenInfo, Wallet } from '@jayx/core';
-import { SUPPORT_URL } from '../config';
+import { DEMO_SITE_URL, SUPPORT_URL } from '../config';
 import { forgetRecoveredHere, prices, session, wasRecoveredHere } from '../wallet';
 import { useBackCloses } from '../back';
 import { CoinIcon, Icon, IconButton, useTurn } from '../icons';
@@ -62,6 +62,11 @@ const showScrollbar = (node: any): void => {
 const unpricedWords = (symbols: string[]): string => (symbols.length > 3
   ? `${symbols.length} tokens have`
   : `${symbols.join(' and ')} ${symbols.length > 1 ? 'have' : 'has'}`);
+/** The demo site, told which wallet to open: this one, at the address it runs on. */
+const demoSiteLink = (site: string): string => {
+  const here = (globalThis as any).location?.origin;
+  return typeof here === 'string' && /^https?:/.test(here) ? `${site}/?wallet=${encodeURIComponent(here)}` : site;
+};
 const worthText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 2 });
 const priceText = (units: bigint) => formatUnits(units, WORTH_DECIMALS, { minFraction: 2, maxFraction: 4 });
 // The large figure is set smaller the longer it is, so that it stays on one line on a narrow phone.
@@ -379,6 +384,18 @@ export function Home({ state, wallet, onSend, onReceive, onPaste, onWallets, onF
         {funds.error ? <ErrorNotice error={funds.error} /> : null}
 
         {fundsCard ? <TestFundsCard balances={balances} funds={funds} empty={empty} /> : null}
+
+        {/* Next to the test funds: with some in the wallet, this is where to use them. It does not wait for
+            the balances, so that nothing below it moves. */}
+        {DEMO_SITE_URL !== null ? (
+          <Card>
+            <Heading>Try it on a site</Heading>
+            <Hint>
+              A demo site for this wallet. Connect it there, then swap test XLM and JTEST. Each request opens here first, and nothing is signed before you confirm.
+            </Hint>
+            <Button label="Open the demo site" onPress={() => void Linking.openURL(demoSiteLink(DEMO_SITE_URL as string))} />
+          </Card>
+        ) : null}
 
         <ActivityCard
           state={recent} hiddenAs={hidden ? HIDDEN_AMOUNT : null} onRead={() => void activity?.read()}

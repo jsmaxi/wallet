@@ -1,6 +1,8 @@
 # 09 — Hackathon plan
 
-Owner direction (2026-12-20): **the wallet is built for a hackathon first**; legal and other heavy topics are settled later if the project continues. This file is the plan for that first version. Nothing is built or installed yet.
+Owner direction (2026-12-20): **the wallet is built for a hackathon first**; legal and other heavy topics are settled later if the project continues. This file is the plan for that first version.
+
+**Submitted on 2026-12-27**, two days before the deadline. The judges look at the repository as it stands at the deadline, 2026-12-29 20:00 UTC, so a fix pushed before then still counts.
 
 **The hackathon is known since 2026-12-22: Stellar Hacks: Full Orbit, submission deadline 2026-12-29.** Its facts and rules are in the next section. The scope further down was written before that and is ordered so it can be cut from the bottom.
 
@@ -294,7 +296,7 @@ Fits the first users (Stellar DeFi users): steps 3–5 are exactly what no Stell
 2. **Core:** build → simulate → decode → preview pipeline; send / receive; faucet; balances → planned in `12-core-plan.md`; **started 2026-12-20, complete 2026-12-21** (slices 0 to 8 done: engine basics, workspace, account with a real passkey, balances and test funds, the signing pipeline, the Send screens with real payments, Receive with a QR code that scans, the fee sponsor service, deployed with the app on Vercel 2026-12-21 with a real sponsored payment; the test token, deployed on testnet, which the wallet shows, claims and sends; all 34 checks in `apps/mobile/README.md` passed). Next: step 3
 3. **Edge:** external XDR + risk rules; spending limit; recovery signer + lock-out guard → planned in `14-edge-plan.md` (2026-12-21; decisions taken, spike passed, slices 10 to 12 of 14 done; slice 13, recovery code and guard, written and passed in the test page, the user's run pending; slice 14: the second passkey (14a) written and passed in the test page, "Lock the limit" (14b) planned, not started)
 4. **Shell:** brand (`brand/`, `10-brand.md`), wallet sheet, About, disclaimers; UI/UX top picks from `11-ui-ux.md` → `15-shell-plan.md` (2026-12-21: all five choices as recommended; slices 15 to 17, the look, canvas and wallet sheet, About and Back, are written and wait for their checks; slice 18, extras, was not chosen; 2026-12-22 added on request: five-colour scheme with dark / light / system, the brand fonts, an own number pad, an activity list of the past 7 days)
-5. **Submission:** public repository, README with "How to run" and what is unfinished, live link, list of testnet contract IDs and transaction hashes as proof, entry on the hackathon's platform; video optional → planned in `16-submission-plan.md` (2026-12-22; rules read and written in, plan not started, waits for its choices)
+5. **Submission:** public repository, README with "How to run" and what is unfinished, live link, list of testnet contract IDs and transaction hashes as proof, entry on the hackathon's platform; video optional → planned in `16-submission-plan.md` (2026-12-22; rules read and written in) → **entered on the platform 2026-12-27**
 6. Always: a recorded fallback in case testnet or the RPC is down during judging. Judges run the project themselves, at a time we do not choose
 
 ## Installs the owner would run (nothing has been installed)

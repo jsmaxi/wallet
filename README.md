@@ -126,12 +126,13 @@ Browser tests are in [`tests/browser/`](tests/browser/). They run in the reposit
 
 ### Settings
 
-None is required. Two are optional and are read when the app is built:
+None is required. Three are optional and are read when the app is built:
 
 | Setting | What it does |
 |---|---|
 | `EXPO_PUBLIC_SPONSOR_URL` | Address of the fee sponsor. Without it the test account in the browser pays |
 | `EXPO_PUBLIC_SUPPORT_URL` | Address the **Support** line opens. Without it the line is not shown |
+| `EXPO_PUBLIC_DEMO_SITE_URL` | Address of the demo site. The first screen then has a button that opens it. For a local run: `http://localhost:4180` |
 
 The fee sponsor has settings of its own, listed in [`services/api/README.md`](services/api/README.md). Its secret key belongs in the host's secret store and never in this repository.
 
